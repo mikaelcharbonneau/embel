@@ -134,6 +134,36 @@ async function setup(page: Page, { admin = true, catalog = { edits: [], added: [
       };
       return json({ catalog: fixture.catalog }, 201);
     }
+    if (path === "/api/admin/inspiration" && method === "PATCH") {
+      const body = request.postDataJSON() as { ids: string[]; hidden?: boolean; addTags?: string[]; position?: number };
+      fixture.requests.push({ method, path, body });
+      const entries = resolveInspirationCatalog(fixture.catalog).entries,
+        moved = entries.filter((item) => body.ids.includes(item.design.id)),
+        others = entries.filter((item) => item.section === moved[0]!.section && !body.ids.includes(item.design.id));
+      const at = Math.min(body.position ?? 0, others.length);
+      const before = others[at - 1]?.rank,
+        after = others[at]?.rank;
+      moved.forEach((entry, index) =>
+        put({
+          ...edit(entry.design.id),
+          ...(body.hidden !== undefined ? { hidden: body.hidden } : {}),
+          ...(body.addTags
+            ? { overrides: { ...entry.overrides, tags: [...new Set([...entry.design.tags, ...body.addTags])] } }
+            : {}),
+          ...(body.position !== undefined
+            ? {
+                rank:
+                  before === undefined
+                    ? (after ?? 0) - (moved.length - index)
+                    : after === undefined
+                      ? before + index + 1
+                      : before + ((after - before) * (index + 1)) / (moved.length + 1),
+              }
+            : {}),
+        }),
+      );
+      return json({ catalog: fixture.catalog });
+    }
     if (path.startsWith("/api/admin/inspiration/") && method === "PATCH") {
       const id = path.split("/").at(-1)!,
         body = request.postDataJSON();
@@ -202,6 +232,14 @@ async function setup(page: Page, { admin = true, catalog = { edits: [], added: [
   return fixture;
 }
 const tiles = (page: Page) => page.locator(".admin-tile");
+const tile = (page: Page, name: string) => tiles(page).filter({ hasText: name });
+const openEditor = async (page: Page, index: number) => {
+  await tiles(page).nth(index).hover();
+  await tiles(page)
+    .nth(index)
+    .getByRole("button", { name: /^Edit / })
+    .click();
+};
 
 test("an admin finds the page from the account menu and sees every brand and logo", async ({ page }) => {
   await setup(page);
@@ -240,7 +278,7 @@ test("other accounts see no Admin link and no admin page", async ({ page }) => {
 test("editing saves only what changed, and removing asks first", async ({ page }) => {
   const fixture = await setup(page);
   await page.goto("/admin/inspiration");
-  await tiles(page).first().getByRole("button").click();
+  await openEditor(page, 0);
   const dialog = page.getByRole("dialog", { name: first.brand });
   await dialog.getByLabel("Name").fill("Renamed Brand");
   await dialog.getByLabel(/^Position/u).fill("3");
@@ -257,7 +295,7 @@ test("editing saves only what changed, and removing asks first", async ({ page }
   await expect(tiles(page).nth(2)).toContainText("Renamed Brand");
   await expect(tiles(page).nth(2)).toContainText("Edited");
 
-  await tiles(page).nth(0).getByRole("button").click();
+  await openEditor(page, 0);
   const removal = page.getByRole("dialog", { name: second.brand });
   await removal.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(removal.getByText(`Remove ${second.brand} from the gallery?`)).toBeVisible();
@@ -314,4 +352,114 @@ test("the gallery shows the catalog as edited: removed brands are gone and renam
   const cards = page.locator(".inspiration-brand");
   await expect(cards.first()).toContainText("Renamed Brand");
   await expect(page.getByText(first.brand, { exact: true })).toHaveCount(0);
+});
+
+test("the X on an image removes it at once, with Undo, and the same button puts it back", async ({ page }) => {
+  const fixture = await setup(page);
+  await page.goto("/admin/inspiration");
+  await tiles(page).first().hover();
+  await page.getByRole("button", { name: `Remove ${first.brand} from the gallery` }).click();
+  await expect(tile(page, first.brand)).toContainText("Removed");
+  expect(fixture.requests.at(-1)).toMatchObject({ path: `/api/admin/inspiration/${first.id}`, body: { hidden: true } });
+  await expect(page.getByText(`${first.brand} removed from the gallery`)).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(tile(page, first.brand)).not.toContainText("Removed");
+  expect(fixture.requests.at(-1)).toMatchObject({ body: { hidden: false } });
+
+  await tile(page, second.brand).hover();
+  await page.getByRole("button", { name: `Remove ${second.brand} from the gallery` }).click();
+  await expect(tile(page, second.brand)).toContainText("Removed");
+  await page.getByRole("button", { name: `Put ${second.brand} back in the gallery` }).click();
+  await expect(tile(page, second.brand)).not.toContainText("Removed");
+  // Neither button selected the image under it.
+  await expect(page.getByRole("region", { name: "Selected images" })).toHaveCount(0);
+});
+
+test("clicking selects images; the bar removes, puts back and edits them together", async ({ page }) => {
+  const fixture = await setup(page);
+  await page.goto("/admin/inspiration");
+  const check = (name: string) => page.getByRole("checkbox", { name: new RegExp(`^${name}, position`, "u") });
+  await check(first.brand).click();
+  await check(third.brand).click({ modifiers: ["Shift"] });
+  const bar = page.getByRole("region", { name: "Selected images" });
+  await expect(bar).toContainText("3 selected");
+  await expect(check(second.brand)).toBeChecked();
+  await check(second.brand).click();
+  await expect(bar).toContainText("2 selected");
+
+  await bar.getByRole("button", { name: "Remove" }).click();
+  const confirm = page.getByRole("dialog", { name: "Remove 2 brands from the gallery?" });
+  await expect(confirm).toContainText("likes saved on them are cleared");
+  expect(fixture.requests).toHaveLength(0);
+  await confirm.getByRole("button", { name: "Remove 2" }).click();
+  await expect(confirm).toHaveCount(0);
+  expect(fixture.requests.at(-1)).toMatchObject({
+    method: "PATCH",
+    path: "/api/admin/inspiration",
+    body: { ids: [first.id, third.id], hidden: true },
+  });
+  await expect(tile(page, first.brand)).toContainText("Removed");
+  await expect(tile(page, third.brand)).toContainText("Removed");
+  await expect(tile(page, second.brand)).not.toContainText("Removed");
+  await expect(bar).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(tile(page, first.brand)).not.toContainText("Removed");
+
+  await check(first.brand).click();
+  await check(second.brand).click();
+  await bar.getByRole("button", { name: "Edit" }).click();
+  const editor = page.getByRole("dialog", { name: "Edit 2 brands" });
+  await expect(editor.getByRole("button", { name: "Save" })).toBeDisabled();
+  await editor.getByLabel("Add tags").fill("Bold, fresh");
+  await editor.getByLabel("Position").selectOption("last");
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(editor).toHaveCount(0);
+  expect(fixture.requests.at(-1)).toMatchObject({
+    body: { ids: [first.id, second.id], addTags: ["bold", "fresh"], position: 100000 },
+  });
+  await expect(tiles(page).nth(inspirationBrands.length - 2)).toContainText(first.brand);
+  await expect(tiles(page).last()).toContainText(second.brand);
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+
+  await page.getByRole("button", { name: `Select all ${inspirationBrands.length}` }).click();
+  await expect(bar).toContainText(`${inspirationBrands.length} selected`);
+  await bar.getByRole("button", { name: "Clear selection" }).click();
+  await expect(bar).toHaveCount(0);
+});
+
+test("dragging across images selects them, and dragging selected images moves them", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Dragging is for a mouse; touch selects by tapping.");
+  const fixture = await setup(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/admin/inspiration");
+  const boxOf = async (index: number) => (await tiles(page).nth(index).boundingBox())!;
+  const a = await boxOf(0),
+    b = await boxOf(1);
+  // From the gap left of the first image, across the first two.
+  await page.mouse.move(a.x + 20, a.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 60, a.y + 60, { steps: 3 });
+  await expect(page.locator(".admin-box")).toBeVisible();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });
+  await page.mouse.up();
+  const bar = page.getByRole("region", { name: "Selected images" });
+  await expect(bar).toContainText("2 selected");
+  await expect(tiles(page).nth(0)).toHaveAttribute("data-selected", "true");
+  await expect(tiles(page).nth(1)).toHaveAttribute("data-selected", "true");
+  await expect(tiles(page).nth(2)).not.toHaveAttribute("data-selected", "true");
+  await expect(page.locator(".admin-box")).toHaveCount(0);
+
+  // Drag the two selected images onto the fifth: they land just before it.
+  const target = await boxOf(4);
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+  await expect(tiles(page).nth(4)).toHaveAttribute("data-drop", "true");
+  await page.mouse.up();
+  await expect(tiles(page).nth(0)).toContainText(third.brand);
+  expect(fixture.requests.at(-1)).toMatchObject({ body: { ids: [first.id, second.id], position: 2 } });
+  await expect(tiles(page).nth(2)).toContainText(first.brand);
+  await expect(tiles(page).nth(3)).toContainText(second.brand);
+  await expect(bar).toContainText("2 selected");
 });

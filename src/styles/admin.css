@@ -37,8 +37,33 @@
   flex: 0 1 190px;
 }
 .admin .admin-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
   font: var(--text-small);
   color: var(--color-text-muted);
+}
+/* The frame takes mouse drags (a box that selects, or a move), so its text is not selectable. */
+.admin .admin-grid-frame {
+  position: relative;
+  user-select: none;
+}
+.admin .admin-box {
+  position: absolute;
+  z-index: var(--z-raised);
+  border: 1px solid var(--color-border-selected);
+  border-radius: var(--radius-inset);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  pointer-events: none;
+}
+body[data-admin-drag="move"],
+body[data-admin-drag="move"] .admin .admin-tile__open {
+  cursor: grabbing;
+}
+body[data-admin-drag="select"] .admin .admin-tile__open {
+  cursor: crosshair;
 }
 .admin .admin-grid {
   display: grid;
@@ -53,6 +78,7 @@
   height: auto;
 }
 .admin .admin-tile {
+  position: relative;
   min-width: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
@@ -60,13 +86,18 @@
   overflow: hidden;
   transition:
     border-color var(--duration-fast) ease,
-    opacity var(--duration-fast) ease;
-}
-.admin .admin-tile[data-dragged] {
-  opacity: 0.4;
+    box-shadow var(--duration-fast) ease;
 }
 .admin .admin-tile[data-hidden] .admin-tile__media {
   opacity: 0.35;
+}
+.admin .admin-tile[data-selected] {
+  border-color: var(--color-border-selected);
+  box-shadow: 0 0 0 1px var(--color-border-selected);
+}
+/* Where dragged images will land: before this one. */
+.admin .admin-tile[data-drop] {
+  box-shadow: calc(var(--space-1) * -1) 0 0 0 var(--color-accent);
 }
 .admin .admin-tile:has(.admin-tile__open:focus-visible) {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
@@ -75,6 +106,9 @@
 @media (hover: hover) and (pointer: fine) {
   .admin .admin-tile:hover {
     border-color: var(--color-border-strong);
+  }
+  .admin .admin-tile[data-selected]:hover {
+    border-color: var(--color-border-selected);
   }
 }
 .admin .admin-tile__open {
@@ -86,8 +120,76 @@
   color: inherit;
   font: inherit;
   text-align: start;
-  cursor: grab;
+  cursor: pointer;
   outline: none;
+}
+.admin .admin-tile[data-selected] .admin-tile__open {
+  cursor: grab;
+}
+/* Top left: the mark of a selected image. Top right: edit, and remove or put back. */
+.admin .admin-tile__check {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  display: none;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  pointer-events: none;
+}
+.admin .admin-tile[data-selected] .admin-tile__check {
+  display: grid;
+}
+.admin .admin-tile__actions {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  gap: var(--space-1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .admin .admin-tile__actions {
+    opacity: 0;
+    transition: opacity var(--duration-fast) ease;
+  }
+  .admin .admin-tile:hover .admin-tile__actions,
+  .admin .admin-tile__actions:focus-within {
+    opacity: 1;
+  }
+  body[data-admin-drag] .admin .admin-tile__actions {
+    opacity: 0;
+  }
+}
+/* The bar for the selected images floats above the page, like the navigation pill. */
+.admin .admin-selection {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-6);
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: calc(100vw - var(--space-8));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-bg-paper);
+  box-shadow: var(--shadow-overlay);
+  transform: translateX(-50%);
+}
+.admin .admin-selection__count {
+  margin-inline-end: var(--space-2);
+  font: var(--text-title-sm);
+  white-space: nowrap;
+}
+/* Room below the last row, so the bar never covers it. */
+.admin .admin-inspiration[data-selecting] {
+  padding-bottom: var(--space-24);
 }
 .admin .admin-tile__media {
   display: block;

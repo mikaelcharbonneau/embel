@@ -23,7 +23,7 @@ vi.mock("@/server/account/admin", () => ({
   }),
 }));
 import { GET as access } from "@/app/api/admin/access/route";
-import { GET, POST } from "@/app/api/admin/inspiration/route";
+import { GET, PATCH as bulkPatch, POST } from "@/app/api/admin/inspiration/route";
 import { POST as upload } from "@/app/api/admin/inspiration/images/route";
 import { PATCH } from "@/app/api/admin/inspiration/[referenceId]/route";
 import { GET as media } from "@/app/inspiration/uploads/[file]/route";
@@ -265,6 +265,74 @@ describe("admin Inspiration entries", () => {
         : { data: name === "get_admin_access" ? true : state, error: null },
     );
     expect((await patch(brand.id, { hidden: true })).status).toBe(404);
+  });
+
+  it("applies one change to several entries: remove, add tags, or move them together in order", async () => {
+    const [first, second, third, fourth] = inspirationBrands;
+    const bulk = (body: unknown) => bulkPatch(json("/api/admin/inspiration", "PATCH", body));
+    const edits = () =>
+      Object.fromEntries(
+        calls("admin_set_inspiration_edit").map(([, args]) => {
+          const { p_reference_id, p_edit } = args as { p_reference_id: string; p_edit: unknown };
+          return [p_reference_id, p_edit];
+        }),
+      );
+    expect((await bulk({ ids: [third!.id, first!.id], hidden: true })).status).toBe(200);
+    expect(edits()).toEqual({ [first!.id]: { hidden: true }, [third!.id]: { hidden: true } });
+
+    mocks.rpc.mockClear();
+    // Named in any order, they keep their gallery order and land between the neighbours.
+    await bulk({ ids: [third!.id, first!.id], position: 1 });
+    const moved = edits() as Record<string, { rank: number }>;
+    expect(Object.keys(moved).sort()).toEqual([first!.id, third!.id].sort());
+    expect(moved[first!.id]!.rank).toBeCloseTo(1 + 2 / 3, 10);
+    expect(moved[third!.id]!.rank).toBeCloseTo(2 + 1 / 3, 10);
+    mocks.rpc.mockClear();
+    await bulk({ ids: [first!.id, second!.id], position: 0 });
+    expect(edits()).toEqual({ [first!.id]: { rank: 0 }, [second!.id]: { rank: 1 } });
+    mocks.rpc.mockClear();
+    await bulk({ ids: [first!.id, second!.id], position: 100_000 });
+    expect(edits()).toEqual({
+      [first!.id]: { rank: inspirationBrands.length },
+      [second!.id]: { rank: inspirationBrands.length + 1 },
+    });
+
+    mocks.rpc.mockClear();
+    state = {
+      edits: [{ referenceId: fourth!.id, hidden: false, rank: null, overrides: { brand: "Kept" } }],
+      added: [],
+    };
+    await bulk({ ids: [fourth!.id], addTags: ["New", fourth!.tags[0]] });
+    expect(edits()).toEqual({ [fourth!.id]: { overrides: { brand: "Kept", tags: [...fourth!.tags, "new"] } } });
+
+    mocks.rpc.mockClear();
+    for (const invalid of [
+      { ids: [first!.id] },
+      { ids: [], hidden: true },
+      { ids: [first!.id, first!.id], hidden: true },
+      { ids: [first!.id, inspirationLogoLibrary[0]!.id], position: 0 },
+      { ids: [first!.id], addTags: ["a", "b", "c", "d", "e", "f", "g", "h"] },
+    ])
+      expect((await bulk(invalid)).status).toBe(422);
+    expect((await bulk({ ids: ["cccccccc-cccc-4ccc-8ccc-cccccccccccc"], hidden: true })).status).toBe(404);
+    expect(calls("admin_set_inspiration_edit")).toHaveLength(0);
+    admin = false;
+    expect((await bulk({ ids: [first!.id], hidden: true })).status).toBe(404);
+    expect(
+      (await bulkPatch(send("/api/admin/inspiration", "PATCH", "{}", "application/json", "https://x.invalid"))).status,
+    ).toBe(403);
+  });
+
+  it("stops a bulk change at the first failure and reports it", async () => {
+    const ids = inspirationBrands.slice(0, 20).map((brand) => brand.id);
+    let applied = 0;
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name === "get_admin_access") return { data: true, error: null };
+      if (name !== "admin_set_inspiration_edit") return { data: state, error: null };
+      return ++applied === 3 ? { data: null, error: { code: "57014" } } : { data: state, error: null };
+    });
+    expect((await bulkPatch(json("/api/admin/inspiration", "PATCH", { ids, hidden: true }))).status).toBe(503);
+    expect(applied).toBeLessThan(ids.length);
   });
 
   it("lists the catalog state for the admin screen", async () => {
