@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  inspirationCatalog,
+  resolveInspirationCatalog,
   inspirationLabels,
   inspirationPartElements,
   inspirationPartLabels,
@@ -115,8 +115,9 @@ export function deriveSavedLogoInputs(
   const supplied = context.intake.suppliedName.trim();
   const name = selected || supplied;
   const choices = inspiration.choices.filter(hasInspirationChoice);
+  const catalog = resolveInspirationCatalog(inspiration.catalog);
   const designs = choices.map((choice) => {
-    const design = inspirationCatalog.find((item) => item.id === choice.referenceId);
+    const design = catalog.find(choice.referenceId);
     if (!design) throw new ApiError("integration_unavailable");
     return { choice, design };
   });

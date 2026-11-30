@@ -7,14 +7,13 @@ import {
   filterInspirationBrands,
   filterInspirationParts,
   hasInspirationChoice,
-  inspirationBrands,
   inspirationCategories,
-  inspirationGallery,
   inspirationLikeCount,
   partLiked,
   type InspirationBrand,
   type InspirationCategory,
   type InspirationPart,
+  type InspirationPartImage,
   type InspirationPreferences,
 } from "@/domain/inspiration";
 import { AccountStatus, useAccountSession } from "@/components/workspace/account-session";
@@ -30,6 +29,7 @@ import {
   type BentoBox,
 } from "@/domain/inspiration-layout";
 import { useInspiration, type InspirationController } from "./use-inspiration";
+import { useInspirationCatalog } from "./use-inspiration-catalog";
 import { BrandCard, BrandOverlay, PartCard, type BrandLikes } from "./inspiration-brands";
 import { useYourReferences, type YourReferences } from "./your-references";
 import "./inspiration.css";
@@ -38,14 +38,17 @@ const noChoice: InspirationPreferences = { ensemble: false, elements: [] };
 const catalogPendingNote = "You can browse this brand now. Liking it will be available soon.";
 // Brands and part images shown at first, and added each time the end of the gallery comes near.
 const PAGE = { brands: 8, parts: 24 } as const;
-// Each brand's image rows and card shape depend only on its images.
-const brandLayouts = new Map(
-  inspirationBrands.map((brand) => {
+// Each brand's image rows and card shape depend only on its images, which never change for an id.
+const brandLayouts = new Map<string, { rows: InspirationPartImage[][]; shape: ReturnType<typeof cardShape> }>();
+function brandLayout(brand: InspirationBrand) {
+  let layout = brandLayouts.get(brand.id);
+  if (!layout) {
     const rows = brandRows(brand.parts);
-    return [brand.id, { rows, shape: cardShape(rows) }];
-  }),
-);
-const brandIds = new Set(inspirationGallery.map((brand) => brand.id));
+    layout = { rows, shape: cardShape(rows) };
+    brandLayouts.set(brand.id, layout);
+  }
+  return layout;
+}
 function Recovery({ id, controller }: { id: string; controller: InspirationController }) {
   const intent = controller.intents.get(id);
   if (!intent) return null;
@@ -108,7 +111,7 @@ function BrandBento({
     () =>
       width > 0
         ? bentoLayout(
-            brands.map((brand) => brandLayouts.get(brand.id)!.shape),
+            brands.map((brand) => brandLayout(brand).shape),
             width,
           )
         : null,
@@ -310,6 +313,8 @@ export function InspirationView({
     [liked, setLiked] = useState(false);
   const [limit, setLimit] = useState<number>(PAGE.brands);
   const [open, setOpen] = useState<{ brand: InspirationBrand; part?: InspirationPart } | null>(null);
+  // The catalog as an admin edited it: hidden entries are gone, the rest are in their order.
+  const catalog = useInspirationCatalog(controller.overview);
   const saved = useMemo(
     () => new Map(controller.overview?.choices.map((choice) => [choice.referenceId, choice]) ?? []),
     [controller.overview],
@@ -323,7 +328,7 @@ export function InspirationView({
   // Each liked image of your own counts once too.
   const count =
     [...saved.values()]
-      .filter((choice) => brandIds.has(choice.referenceId))
+      .filter((choice) => catalog.shows(choice.referenceId))
       .reduce((total, choice) => total + inspirationLikeCount(choice), 0) + (references?.liked ?? 0);
   const counted = Boolean(controller.overview);
   useEffect(() => {
@@ -374,17 +379,17 @@ export function InspirationView({
   const brands = useMemo(
     () =>
       category === "brands"
-        ? filterInspirationBrands(inspirationBrands, query).filter(
+        ? filterInspirationBrands(catalog.brands, query).filter(
             (brand) => !liked || hasInspirationChoice(displayed.get(brand.id)),
           )
         : [],
-    [category, query, liked, displayed],
+    [category, query, liked, displayed, catalog],
   );
   const shownBrands = useMemo(() => brands.slice(0, limit), [brands, limit]);
   const parts =
     category === "brands"
       ? []
-      : filterInspirationParts(inspirationGallery, category, query).filter(
+      : filterInspirationParts(catalog.gallery, category, query).filter(
           (item) => !liked || partLiked(displayed.get(item.brand.id), category),
         );
   const total = category === "brands" ? brands.length : parts.length;
@@ -495,7 +500,7 @@ export function InspirationView({
                 <BrandCard
                   key={brand.id}
                   brand={brand}
-                  rows={brandLayouts.get(brand.id)!.rows}
+                  rows={brandLayout(brand).rows}
                   box={box}
                   likes={likesFor(brand, true)}
                   onOpen={(part) => setOpen({ brand, part })}

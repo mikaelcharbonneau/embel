@@ -62,6 +62,10 @@ technical dependencies when changing them.
   Each direction shows the logo, colors, typography and example uses. Choosing
   a direction leads to the final brand board and downloadable logo files, color
   palette, font links, social profile images, post templates and banners.
+- Admin area (November 30): `/admin`, for the owner's account only (the list is in
+  the database). Its first page edits the Inspiration gallery: add, remove, edit and
+  reorder images. Uploaded brands get no automatic logo style note for now
+  (`docs/admin.md`).
 - All AI work runs on the generation engine: Vercel Workflow inside the web app
   (`docs/generation-engine.md`). The old worker, its daemon, the API-text worker
   and ChatGPT-plan mode no longer exist; do not add separate workers or job

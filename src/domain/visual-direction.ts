@@ -1,9 +1,10 @@
 import { z } from "zod";
 import {
   INSPIRATION_CATALOG_VERSION,
-  inspirationCatalog,
   inspirationOverviewSchema,
   hasInspirationChoice,
+  resolveInspirationCatalog,
+  type InspirationDesign,
   type InspirationOverview,
 } from "./inspiration";
 import { referenceElementSchema } from "./identity-references";
@@ -30,6 +31,25 @@ export const emptyVisualGuidance = (): VisualDirectionGuidance => ({
 });
 export const sameVisualGuidance = (a: VisualDirectionGuidance, b: VisualDirectionGuidance) =>
   (Object.keys(a) as (keyof VisualDirectionGuidance)[]).every((key) => a[key] === b[key]);
+const DESCRIPTOR_MESSAGE = "Reference must retain its exact attributed catalog descriptor and selected aspects";
+function retainsDescriptor(
+  design: InspirationDesign,
+  value: {
+    brand: string;
+    creator: string | null;
+    description: string;
+    sourceUrl: string | null;
+    contentHash: string;
+    elements: string[];
+  },
+) {
+  return (
+    value.elements.every((element) => (design.elements as string[]).includes(element)) &&
+    (["brand", "creator", "description", "sourceUrl", "contentHash"] as const).every(
+      (key) => (design[key] ?? null) === value[key],
+    )
+  );
+}
 /** Catalog text is attributed guidance, never an owned asset or proof of rights. */
 const visualDirectionReferenceSchema = z
   .strictObject({
@@ -44,20 +64,15 @@ const visualDirectionReferenceSchema = z
     elements: z.array(referenceElementSchema).max(6),
   })
   .superRefine((value, ctx) => {
-    const design = inspirationCatalog.find((item) => item.id === value.referenceId);
+    // An uploaded entry is not in the shipped catalog: the overview checks it below,
+    // where the catalog state that describes it is at hand.
+    const design = resolveInspirationCatalog().base(value.referenceId);
     if (
-      !design ||
       !hasInspirationChoice(value) ||
       new Set(value.elements).size !== value.elements.length ||
-      value.elements.some((element) => !design.elements.includes(element)) ||
-      (["brand", "creator", "description", "sourceUrl", "contentHash"] as const).some(
-        (key) => (design[key] ?? null) !== value[key],
-      )
+      (design && !retainsDescriptor(design, value))
     )
-      ctx.addIssue({
-        code: "custom",
-        message: "Reference must retain its exact attributed catalog descriptor and selected aspects",
-      });
+      ctx.addIssue({ code: "custom", message: DESCRIPTOR_MESSAGE });
   });
 export const reviewedVisualDirectionSchema = z
   .strictObject({
@@ -88,10 +103,11 @@ export const reviewVisualDirectionSchema = z.strictObject({
   guidance: visualDirectionGuidanceSchema,
 });
 export function visualDirectionReferences(inspiration: InspirationOverview) {
+  const catalog = resolveInspirationCatalog(inspiration.catalog);
   return inspiration.choices
     .filter(hasInspirationChoice)
     .map((choice) => {
-      const design = inspirationCatalog.find((item) => item.id === choice.referenceId)!;
+      const design = catalog.base(choice.referenceId)!;
       return visualDirectionReferenceSchema.parse({
         referenceId: choice.referenceId,
         brand: design.brand,
@@ -124,6 +140,12 @@ export const visualDirectionOverviewSchema = z
   })
   .superRefine((value, ctx) => {
     const rows = [value.current, ...value.history].filter((row): row is ReviewedVisualDirection => !!row);
+    const catalog = resolveInspirationCatalog(value.inspiration.catalog);
+    for (const reference of rows.flatMap((row) => row.references)) {
+      const design = catalog.base(reference.referenceId);
+      if (!design || !retainsDescriptor(design, reference))
+        ctx.addIssue({ code: "custom", message: DESCRIPTOR_MESSAGE });
+    }
     if (
       rows.some((row) => row.ownerId !== value.inspiration.ownerId || row.projectId !== value.inspiration.projectId) ||
       new Set(rows.map((row) => row.id)).size !== rows.length ||

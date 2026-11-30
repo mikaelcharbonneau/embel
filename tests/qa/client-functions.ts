@@ -74,6 +74,12 @@ export const reviewedAccountWorkflowFunctions = [
   // choices, immutable direction review and owner-authored screening evidence.
   // Read-only authenticated discovery of public catalog IDs; no owner data or execution authority.
   "public.get_inspiration_reference_ids()",
+  // 20261130120000_admin_inspiration: every signed-in reader gets the catalog's edits and
+  // whether it is an admin; the two admin functions check the admin list themselves.
+  "public.get_inspiration_catalog_edits()",
+  "public.get_admin_access()",
+  "public.admin_set_inspiration_edit(uuid, jsonb)",
+  "public.admin_add_inspiration_reference(jsonb, double precision)",
   "public.get_project_inspiration(uuid)",
   "public.set_project_inspiration_reaction(uuid, uuid, jsonb)",
   "public.get_project_visual_direction(uuid)",
