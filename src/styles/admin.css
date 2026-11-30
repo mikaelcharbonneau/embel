@@ -1,0 +1,202 @@
+/* Admin area (docs/admin.md). The layout comes from the design system's e- classes; these rules only
+   place them. All rules are scoped because global CSS persists across routes. */
+.admin .admin-heading__title {
+  font: var(--text-title-lg);
+  letter-spacing: var(--tracking-title-lg);
+}
+.admin .admin-tabs {
+  margin-block: var(--space-8);
+}
+.admin .admin-tabs .e-tab {
+  text-decoration: none;
+}
+.admin .admin-tabs .e-tab[aria-current="page"] {
+  color: var(--color-text);
+  border-bottom-color: var(--color-border-selected);
+}
+.admin .admin-inspiration {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.admin .admin-lead {
+  max-width: var(--measure);
+  color: var(--color-text-muted);
+}
+.admin .admin-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.admin .admin-bar__search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.admin .admin-bar__filter {
+  flex: 0 1 190px;
+}
+.admin .admin-count {
+  font: var(--text-small);
+  color: var(--color-text-muted);
+}
+.admin .admin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin .admin-tile-skeleton {
+  aspect-ratio: 4 / 3;
+  height: auto;
+}
+.admin .admin-tile {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-paper);
+  overflow: hidden;
+  transition:
+    border-color var(--duration-fast) ease,
+    opacity var(--duration-fast) ease;
+}
+.admin .admin-tile[data-dragged] {
+  opacity: 0.4;
+}
+.admin .admin-tile[data-hidden] .admin-tile__media {
+  opacity: 0.35;
+}
+.admin .admin-tile:has(.admin-tile__open:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+@media (hover: hover) and (pointer: fine) {
+  .admin .admin-tile:hover {
+    border-color: var(--color-border-strong);
+  }
+}
+.admin .admin-tile__open {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: grab;
+  outline: none;
+}
+.admin .admin-tile__media {
+  display: block;
+  aspect-ratio: 4 / 3;
+  background: var(--color-bg-sunken);
+}
+.admin .admin-tile__media > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.admin .admin-tile__body {
+  display: grid;
+  gap: var(--space-1-5);
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+.admin .admin-tile__name {
+  font: var(--text-title-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin .admin-tile__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: var(--space-6);
+}
+.admin .admin-tile__position {
+  font: var(--text-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+.admin .admin-more {
+  display: flex;
+  justify-content: center;
+}
+
+/* The dialogs are rendered inside .admin, so these stay scoped too. */
+.admin .admin-form {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.admin .admin-parts {
+  display: grid;
+  gap: var(--space-4);
+}
+.admin .admin-part {
+  display: grid;
+  grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.admin .admin-part:has(> :only-child) {
+  grid-template-columns: minmax(0, 320px);
+}
+.admin .admin-part__media {
+  display: block;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-bg-sunken);
+  overflow: hidden;
+}
+.admin .admin-part__media > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.admin .admin-note {
+  font: var(--text-small);
+}
+.admin .admin-progress {
+  margin-inline-end: auto;
+  font: var(--text-small);
+}
+.admin .admin-slot {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.admin .admin-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--button-height);
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-paper);
+}
+.admin .admin-file > input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: var(--text-small);
+  color: var(--color-text);
+}
+.admin .admin-file:has(> input:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+@media (max-width: 639px) {
+  .admin .admin-part {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

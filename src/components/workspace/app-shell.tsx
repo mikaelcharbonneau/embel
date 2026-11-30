@@ -9,6 +9,7 @@ import { MainNavContent, NavFrame, type NavItem } from "@/components/journey/flo
 import { ProjectBarContent, ProjectMenu } from "@/components/journey/project-capsule";
 import { ProjectHeaderContext, projectDocumentTitle, type ProjectHeader } from "@/components/journey/project-header";
 import { AccountSessionProvider, useAccountSession } from "./account-session";
+import { useAdminAccess } from "@/components/admin/use-admin-access";
 import {
   isSignOutUnconfirmed,
   isSigningIn,
@@ -225,6 +226,8 @@ function WorkspaceAccountMenu({ pathname }: { pathname: string }) {
     <span>{line}</span>
   );
 
+  // Shown only to admin accounts (docs/admin.md); the server checks every admin request itself.
+  const admin = useAdminAccess(session.status === "ready" ? session.userId : null);
   const signOutRow: MenuItem = {
     kind: "action",
     label: signOutLabel(activity),
@@ -240,6 +243,9 @@ function WorkspaceAccountMenu({ pathname }: { pathname: string }) {
         ...(outOfCredits ? [] : [{ kind: "link", label: "Plans", icon: "credit-card", href: "/plans" } as const]),
         { kind: "action", label: "Activity", icon: "clock", onSelect: () => setActivityOpen(true) },
         { kind: "link", label: "Help", icon: "info", href: "/help" },
+        ...(admin
+          ? [{ kind: "link", label: "Admin", icon: "sliders-horizontal", href: "/admin/inspiration" } as const]
+          : []),
         { kind: "separator" },
         signOutRow,
       ]

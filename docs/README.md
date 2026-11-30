@@ -47,6 +47,10 @@ the document.
 - [project-deletion.md](project-deletion.md): recoverable project deletion (the lock and job sections are historical).
 - [recoverable-error-boundaries.md](recoverable-error-boundaries.md): what shows when a screen fails to render.
 
+## Admin
+
+- [admin.md](admin.md): the admin area at `/admin` and its Inspiration page (add, remove, edit and reorder gallery images).
+
 ## Brand and product references
 
 - [logo-style-notes.md](logo-style-notes.md): how liked logos shape logo concepts.

@@ -51,7 +51,7 @@ export function createInspirationClient(
         throw new AccountRequestError(502);
       const reader = response.body?.getReader();
       if (!reader) throw new AccountRequestError(502);
-      const bytes = new Uint8Array(131072);
+      const bytes = new Uint8Array(1048576);
       let size = 0;
       try {
         for (let chunks = 0; ; chunks++) {

@@ -31,7 +31,8 @@ this repository, like those for the brand boards.
 Names come from the saved file names ("nfl-plus.webp" → "NFL Plus"), so a few
 may be cased differently from the real brand.
 
-To add or replace logos, put the images in a folder and run
+A few logos are easier to add, rename, reorder or remove in the admin area
+([admin.md](admin.md)), without a release. For a large batch, put the images in a folder and run
 `node scripts/build-inspiration-logos.mjs <folder> <new migration name>`. It
 rewrites the images and JSON, and writes a new migration with one immutable
 catalog row per logo (existing rows are left alone). Catalog rows cannot be

@@ -6,9 +6,17 @@ import {
   sameVisualGuidance,
   type VisualDirectionOverview,
 } from "@/domain/visual-direction";
+import type { InspirationCatalogState } from "@/domain/inspiration";
 import type { AuthenticatedContext } from "@/server/auth/context";
+import { readInspirationCatalogState } from "./inspiration";
 import { ApiError } from "@/server/http/errors";
 
+/** The catalog state rides inside the inspiration overview, as in ./inspiration. */
+function withCatalog(data: unknown, catalog: InspirationCatalogState | undefined): unknown {
+  if (!catalog || !data || typeof data !== "object" || !("inspiration" in data)) return data;
+  const inspiration = data.inspiration;
+  return inspiration && typeof inspiration === "object" ? { ...data, inspiration: { ...inspiration, catalog } } : data;
+}
 function projectId(value: string) {
   const parsed = z.uuid().safeParse(value);
   if (!parsed.success) throw new ApiError("not_found");
@@ -20,14 +28,17 @@ async function call(
   method: string,
   input?: unknown,
 ): Promise<VisualDirectionOverview> {
+  // Read beside the request; it never rejects (an unreadable catalog is the shipped one).
+  const catalogRead = readInspirationCatalogState(auth);
   const result = await auth.client.rpc(method, { p_project_id: id, ...(input ? { p_input: input } : {}) });
+  const catalog = await catalogRead;
   if (result.error) {
     if (result.error.code === "P0002") throw new ApiError("not_found");
     if (["PT409", "40001", "23505"].includes(result.error.code)) throw new ApiError("conflict");
     if (["22023", "23514", "22P02"].includes(result.error.code)) throw new ApiError("invalid_input");
     throw new ApiError("integration_unavailable");
   }
-  const parsed = visualDirectionOverviewSchema.safeParse(result.data);
+  const parsed = visualDirectionOverviewSchema.safeParse(withCatalog(result.data, catalog));
   if (!parsed.success) throw new ApiError("integration_unavailable");
   if (parsed.data.inspiration.ownerId !== auth.userId || parsed.data.inspiration.projectId !== id)
     throw new ApiError("not_found");
