@@ -100,7 +100,8 @@ test("only a listed admin opens the admin area; an uploaded logo reaches the gal
   });
 
   await test.step("rename it, then remove it from the gallery", async () => {
-    await page.locator(".admin-tile").first().getByRole("button").click();
+    await page.locator(".admin-tile").first().hover();
+    await page.getByRole("button", { name: `Edit ${name}` }).click();
     const dialog = page.getByRole("dialog", { name });
     await dialog.getByLabel("Name").fill(`${name} Renamed`);
     await dialog.getByRole("button", { name: "Save" }).click();
@@ -109,13 +110,30 @@ test("only a listed admin opens the admin area; an uploaded logo reaches the gal
     await expect(tile).toContainText(`${name} Renamed`);
     await expect(tile).toContainText("Edited");
 
-    await tile.getByRole("button").click();
-    const renamed = page.getByRole("dialog", { name: `${name} Renamed` });
-    await renamed.getByRole("button", { name: "Remove", exact: true }).click();
-    await renamed.getByRole("button", { name: "Remove from the gallery" }).click();
-    await expect(renamed.getByRole("button", { name: "Put back in the gallery" })).toBeVisible();
-    await renamed.getByRole("button", { name: "Close" }).click();
-    await expect(page.locator(".admin-tile").first()).toContainText("Removed");
+    // The X on the image removes it at once; Undo and the same button put it back.
+    await tile.hover();
+    await page.getByRole("button", { name: `Remove ${name} Renamed from the gallery` }).click();
+    await expect(tile).toContainText("Removed");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(tile).not.toContainText("Removed");
+
+    // Selected with a shipped logo, both are removed together.
+    const shipped = page.locator(".admin-tile").filter({ hasText: "001prototype" });
+    await tile.getByRole("checkbox").click();
+    await shipped.getByRole("checkbox").click();
+    const bar = page.getByRole("region", { name: "Selected images" });
+    await expect(bar).toContainText("2 selected");
+    await bar.getByRole("button", { name: "Remove" }).click();
+    await page
+      .getByRole("dialog", { name: "Remove 2 logos from the gallery?" })
+      .getByRole("button", { name: "Remove 2" })
+      .click();
+    await expect(shipped).toContainText("Removed");
+    await expect(tile).toContainText("Removed");
+    // Put the shipped logo back, so the brand journey sees the library as it was.
+    await shipped.hover();
+    await shipped.getByRole("button", { name: "Put 001prototype back in the gallery" }).click();
+    await expect(shipped).not.toContainText("Removed");
     const hidden = await database((client) =>
       client.query<{ hidden: boolean }>(
         `select e.hidden from fluid_private.inspiration_catalog_edits e join fluid_private.inspiration_catalog c on c.id=e.reference_id

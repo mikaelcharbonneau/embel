@@ -62,5 +62,22 @@ export const updateInspirationSchema = z
   .refine((value) => Object.keys(value).length > 0, "Nothing to change");
 export type UpdateInspiration = z.infer<typeof updateInspirationSchema>;
 
+/** The most entries one bulk change may name. */
+export const INSPIRATION_BULK_LIMIT = 500;
+/** The same change for several entries of one list: remove or put back, add tags, or move
+ * them together (in their current order) to `position` among the list's other entries. */
+export const bulkUpdateInspirationSchema = z
+  .strictObject({
+    ids: z.array(z.uuid()).min(1).max(INSPIRATION_BULK_LIMIT),
+    hidden: z.boolean().optional(),
+    addTags: z.array(text(40)).min(1).max(8).optional(),
+    position: z.number().int().min(0).max(100_000).optional(),
+  })
+  .refine(
+    (value) => new Set(value.ids).size === value.ids.length && Object.keys(value).length > 1,
+    "Name each entry once, with something to change",
+  );
+export type BulkUpdateInspiration = z.infer<typeof bulkUpdateInspirationSchema>;
+
 export const adminInspirationSchema = z.strictObject({ catalog: inspirationCatalogStateSchema });
 export type AdminInspiration = z.infer<typeof adminInspirationSchema>;

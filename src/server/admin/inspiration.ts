@@ -15,6 +15,7 @@ import {
 } from "@/domain/inspiration";
 import {
   addInspirationSchema,
+  bulkUpdateInspirationSchema,
   updateInspirationSchema,
   type AdminInspiration,
   type UpdateInspiration,
@@ -218,17 +219,22 @@ export async function addInspirationReference(auth: AuthenticatedContext, value:
   return { catalog: catalogState(result.data) };
 }
 
-/** A rank that sorts the entry at `position` among the others of its section. */
-function rankAt(others: InspirationEntry[], position: number) {
+/** Ranks that sort `count` entries, in order, at `position` among the others of their section. */
+function ranksAt(others: InspirationEntry[], position: number, count: number): number[] {
   const at = Math.min(position, others.length),
     before = others[at - 1]?.rank,
     after = others[at]?.rank;
-  if (before === undefined) return (after ?? 0) - 1;
-  if (after === undefined) return before + 1;
-  const rank = (before + after) / 2;
-  // Neighbours too close to fit a number between them: the entry cannot be placed here.
-  if (!(rank > before && rank < after)) throw new ApiError("conflict");
-  return rank;
+  const ranks = Array.from({ length: count }, (_, index) =>
+    before === undefined
+      ? (after ?? 0) - (count - index)
+      : after === undefined
+        ? before + index + 1
+        : before + ((after - before) * (index + 1)) / (count + 1),
+  );
+  // Neighbours too close to fit distinct numbers between them: the entries cannot be placed here.
+  const sequence = [...(before === undefined ? [] : [before]), ...ranks, ...(after === undefined ? [] : [after])];
+  if (sequence.some((rank, index) => index > 0 && !(rank > sequence[index - 1]!))) throw new ApiError("conflict");
+  return ranks;
 }
 /** Keep only what differs from the catalog descriptor, so undoing a change removes it. */
 function changedOverrides(entry: InspirationEntry, overrides: InspirationOverrides): InspirationOverrides {
@@ -275,14 +281,68 @@ export async function updateInspirationReference(
       : {}),
     ...(input.position !== undefined
       ? {
-          rank: rankAt(
+          rank: ranksAt(
             sectionEntries(state, entry.section).filter((item) => item.design.id !== referenceId),
             input.position,
-          ),
+            1,
+          )[0],
         }
       : {}),
   };
   const result = await auth.client.rpc("admin_set_inspiration_edit", { p_reference_id: referenceId, p_edit: edit });
   if (result.error) fail(result.error);
   return { catalog: catalogState(result.data) };
+}
+
+/** The same change for several entries. Each entry is one database call; they are not one
+ * transaction, so after a failure the caller reads the catalog again to see what was applied. */
+export async function updateInspirationReferences(
+  auth: AuthenticatedContext,
+  value: unknown,
+): Promise<AdminInspiration> {
+  await requireAdmin(auth);
+  const parsed = bulkUpdateInspirationSchema.safeParse(value);
+  if (!parsed.success) throw new ApiError("invalid_input");
+  const input = parsed.data,
+    state = await readState(auth),
+    byId = new Map(resolveInspirationCatalog(state).entries.map((entry) => [entry.design.id, entry]));
+  const named = new Set(input.ids);
+  if (input.ids.some((id) => !byId.has(id))) throw new ApiError("not_found");
+  // Moved together, the entries keep the order they have now.
+  const entries = [...byId.values()].filter((entry) => named.has(entry.design.id));
+  let ranks: number[] | undefined;
+  if (input.position !== undefined) {
+    const section = entries[0]!.section;
+    if (entries.some((entry) => entry.section !== section)) throw new ApiError("invalid_input");
+    ranks = ranksAt(
+      sectionEntries(state, section).filter((entry) => !named.has(entry.design.id)),
+      input.position,
+      entries.length,
+    );
+  }
+  const addTags = input.addTags?.map((tag) => tag.toLowerCase());
+  const edits = entries.map((entry, index) => {
+    const tags = addTags ? [...new Set([...entry.design.tags, ...addTags])] : undefined;
+    if (tags && tags.length > 8) throw new ApiError("invalid_input");
+    return {
+      id: entry.design.id,
+      edit: {
+        ...(input.hidden !== undefined ? { hidden: input.hidden } : {}),
+        ...(tags ? { overrides: changedOverrides(entry, { ...entry.overrides, tags }) } : {}),
+        ...(ranks ? { rank: ranks[index] } : {}),
+      },
+    };
+  });
+  let failed: { code?: string } | undefined,
+    next = 0;
+  const work = async () => {
+    while (next < edits.length && !failed) {
+      const { id, edit } = edits[next++]!;
+      const result = await auth.client.rpc("admin_set_inspiration_edit", { p_reference_id: id, p_edit: edit });
+      if (result.error) failed = result.error;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, edits.length) }, work));
+  if (failed) fail(failed);
+  return { catalog: await readState(auth) };
 }

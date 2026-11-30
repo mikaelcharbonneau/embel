@@ -5,6 +5,7 @@ import {
   INSPIRATION_UPLOAD_MAX_BYTES,
   INSPIRATION_UPLOAD_TYPES,
   type AddInspiration,
+  type BulkUpdateInspiration,
   type UpdateInspiration,
 } from "@/domain/inspiration-admin";
 
@@ -57,6 +58,8 @@ export const addAdminInspiration = (input: AddInspiration) =>
   request(adminInspirationSchema, "/api/admin/inspiration", json("POST", input));
 export const updateAdminInspiration = (referenceId: string, input: UpdateInspiration) =>
   request(adminInspirationSchema, `/api/admin/inspiration/${referenceId}`, json("PATCH", input));
+export const updateAdminInspirations = (input: BulkUpdateInspiration) =>
+  request(adminInspirationSchema, "/api/admin/inspiration", json("PATCH", input));
 
 /** A picture over the upload limit is scaled down in the browser first (WebP keeps transparency). */
 async function fitUpload(file: File): Promise<Blob> {

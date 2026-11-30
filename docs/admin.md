@@ -25,10 +25,15 @@ Two lists: **Brands** (brand boards) and **Logos** (the logo library).
 | --- | --- |
 | Add brand | A name, a description, tags, a logo image and up to four more images (colors, typefaces, socials, visuals), each with a description. It is added first in Brands. |
 | Add logo | One or more images; each becomes one logo in the Logos tab, named from its file name unless a name is given. Added first in the logo library. |
-| Edit | Name, description, tags and each image's description. |
-| Reorder | Drag an image onto another to place it before that one, or open it and set its position. |
-| Remove | The entry leaves the gallery and the likes saved on it are cleared (each affected brand's saved likes update). It stays in the admin list as Removed. |
-| Put back | The entry returns to the gallery. Cleared likes do not come back. |
+| Edit | The pencil on an image (or a double click): name, description, tags and each image's description. |
+| Remove | The X on an image removes it at once, with Undo. The entry leaves the gallery and the likes saved on it are cleared (each affected brand's saved likes update). It stays in the admin list as Removed. |
+| Put back | The same button on a removed image. The entry returns to the gallery; cleared likes do not come back. |
+| Select | Click images to select them (Shift and click selects a range), drag a box across several with a mouse, or use Select all. Escape clears the selection. |
+| Change several | The bar at the bottom removes or puts back the selected images (removing several asks first), or opens Edit to add tags to all of them and move them to the start or end. |
+| Reorder | Drag selected images onto another image to place them before it, or open one image and set its position. |
+
+Several images are changed one database call each, not as one transaction: if a change
+fails partway the page says so and shows what was applied.
 
 Changes show the next time the gallery is opened. The images themselves cannot be swapped:
 to replace a picture, remove the entry and add a new one.
