@@ -297,4 +297,24 @@ create trigger project_lifecycle_change before update on public.projects for eac
                        else fluid_private.account_purge_active() end)))
   execute function fluid_private.guard_project_lifecycle_change();
 
+-- 7. Retired API-text worker records belong to their brand's workspace ------------------------
+-- fluid_private.api_text_dispatches carries a project_id and a composite key into public.jobs:
+-- brand data, not a person's. Its owner pointed at auth.users, so a brand with such records
+-- could not move to another workspace and a workspace's deletion would skip them. It now
+-- points at public.workspaces with the same cascade it had (every existing row names a first
+-- workspace, whose id is the account's id).
+
+do $$
+declare missing bigint;
+begin
+  select count(*) into missing from fluid_private.api_text_dispatches d
+   where not exists (select 1 from public.workspaces w where w.id = d.owner_id);
+  if missing > 0 then
+    raise exception 'workspace access: % api_text_dispatches rows whose owner has no workspace', missing;
+  end if;
+end $$;
+alter table fluid_private.api_text_dispatches drop constraint api_text_dispatches_owner_id_fkey;
+alter table fluid_private.api_text_dispatches add constraint api_text_dispatches_owner_id_fkey
+  foreign key (owner_id) references public.workspaces (id) on delete cascade;
+
 commit;

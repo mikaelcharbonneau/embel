@@ -217,6 +217,8 @@ export const helperFunctions = [
 
 // Tables whose owner_id names the workspace that owns the row.
 export const workspaceTables = [
+  // Retired worker records tied to a brand (project_id; composite key into public.jobs).
+  "fluid_private.api_text_dispatches",
   "public.asset_heads",
   "public.asset_selection_receipts",
   "public.asset_selections",
@@ -330,7 +332,6 @@ export const personTables = {
   "fluid_private.home_attachment_principals": "a login bound to a person (legacy Home writer)",
   "fluid_private.logo_asset_web_principals": "a login bound to a person (legacy Logo writer)",
   "fluid_private.api_text_worker_principals": "retired worker principal (references auth.users)",
-  "fluid_private.api_text_dispatches": "retired worker record (references auth.users)",
   "fluid_private.api_text_gateway_context": "retired worker session context",
   "fluid_private.local_prototype_strategy_capabilities": "retired worker principal (references auth.users)",
   "fluid_private.logo_runtime_policies": "retired worker principal (references auth.users)",
