@@ -17,6 +17,7 @@ import { reviewedStrategy } from "../fixtures/reviewed-strategy";
 import { createSharedAccountFixture, sharedHttpRoles, type SharedAccountFixture } from "./shared-account-fixture";
 import { createSharedLogoFixture, type SharedLogoFixture } from "./shared-account-logo-fixture";
 import { workspaceTables } from "../../scripts/db/workspace-functions.mjs";
+import { laterParts } from "./workspace-later-parts";
 
 // Workspaces, part 2 (docs/workspaces.md): membership decides access. A shared workspace W
 // with a RANDOM id (never an account's id, so code that mixes up person and workspace
@@ -258,6 +259,9 @@ describe("a shared workspace: members reach its data, nobody else does", () => {
         .replace(/\d{4}-\d{2}-\d{2}[T ][0-9:.]+(?:Z|[+-]\d{2}(?::?\d{2})?)?/gu, "<time>");
     const real = { ...ids, workspace: W };
     const missing = Object.fromEntries(Object.keys(real).map((key) => [key, randomUUID()]));
+    // Functions a later part reserves for the workspace's owner: a member is refused like an
+    // outsider (scripts/db/person-functions/, ownerOnlyFunctions).
+    const ownerOnly = (await laterParts()).ownerOnlyFunctions;
     const memberDiffers: string[] = [],
       outsiderLeaks: string[] = [],
       inconclusive: string[] = [];
@@ -269,7 +273,8 @@ describe("a shared workspace: members reach its data, nobody else does", () => {
         member = normalize(await as(C, sql, args(real))),
         outsider = normalize(await as(B, sql, args(real))),
         outsiderMissing = normalize(await as(B, sql, args(missing)));
-      if (member !== owner) memberDiffers.push(`${fn.signature}\n  owner:  ${owner}\n  member: ${member}`);
+      if (ownerOnly.has(fn.signature) ? member !== outsider : member !== owner)
+        memberDiffers.push(`${fn.signature}\n  owner:  ${owner}\n  member: ${member}\n  outsider: ${outsider}`);
       if (outsider !== outsiderMissing)
         outsiderLeaks.push(`${fn.signature}\n  W:       ${outsider}\n  missing: ${outsiderMissing}`);
       if (owner === outsider) inconclusive.push(fn.signature);

@@ -13,6 +13,9 @@ export const personPolicies = { "public.workspace_invitations invitation_reader_
 // Tables with an owner_id or auth_user_id column the part adds:
 export const workspaceTables = ["public.example_workspace_table"];
 export const personTables = { "public.example_person_table": "why its owner column is a person" };
+// Functions only the workspace's owner may call (tests/database/workspace-isolation.test.ts then
+// expects a member to be refused exactly like an outsider, instead of answered like the owner):
+export const ownerOnlyFunctions = { "public.transfer_workspace_ownership(uuid,uuid)": "owner decision" };
 ```
 
 `scripts/db/workspace-convert.mjs` ignores this directory: it only converts what existed before
