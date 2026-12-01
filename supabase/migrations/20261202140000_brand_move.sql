@@ -445,7 +445,7 @@ $$;
 create function public.brand_move_rekey(p_move uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  m fluid_private.brand_moves; p public.projects; s uuid; t uuid; reason text;
+  m fluid_private.brand_moves; p public.projects; s uuid; t uuid; v_reason text;
   tbl regclass; cols text; sql text; n bigint; moved bigint := 0; pass_moved bigint; pass integer := 0;
   leftover text; tables jsonb := '{}'::jsonb;
 begin
@@ -458,7 +458,7 @@ begin
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('embel_generation:' || s::text, 0));
   select * into p from public.projects where id = m.project_id for update;
 
-  reason := case
+  v_reason := case
     when not found or p.owner_id <> s then 'brand_changed'
     when m.requested_by is null
       or not exists (select 1 from public.workspace_members x
@@ -467,8 +467,8 @@ begin
                       where x.workspace_id = t and x.user_id = m.requested_by) then 'target_unavailable'
     else fluid_private.brand_move_obstacle(p)
   end;
-  if reason is not null then
-    update fluid_private.brand_moves set state = 'cancelling', reason = reason, updated_at = clock_timestamp()
+  if v_reason is not null then
+    update fluid_private.brand_moves set state = 'cancelling', reason = v_reason, updated_at = clock_timestamp()
      where id = m.id returning * into m;
     return fluid_private.brand_move_json(m);
   end if;
