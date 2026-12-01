@@ -35,8 +35,11 @@ export async function migrationFiles() {
 }
 
 /** LOCAL TEST HARNESS ONLY: a disposable PGlite database with the fixture Auth/Storage
- * interfaces and every migration applied. */
-export async function createTestDatabase() {
+ * interfaces and every migration applied. `beforeMigration` runs a setup step just before the
+ * named migration, to test how that migration treats rows that already exist. */
+export async function createTestDatabase(
+  options: { beforeMigration?: { name: string; run: (db: PGlite) => Promise<void> } } = {},
+) {
   const db = new PGlite();
   await db.exec(`
     create role anon nologin;
@@ -48,7 +51,10 @@ export async function createTestDatabase() {
     ${fixtureSchemaSql}
   `);
   await installStorageOperationFixture(db);
-  for (const { url } of await migrationFiles()) await db.exec(await readFile(url, "utf8"));
+  for (const { name, url } of await migrationFiles()) {
+    if (options.beforeMigration?.name === name) await options.beforeMigration.run(db);
+    await db.exec(await readFile(url, "utf8"));
+  }
   await db.exec(afterMigrationsSql);
   // The local Supabase target; shared fixtures may replace it with a hosted origin.
   await db.query("insert into fluid_private.shared_http_target(mode, origin) values ('development', $1)", [
