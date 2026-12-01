@@ -22,6 +22,9 @@ function databaseFailure(error: { code?: unknown; message?: unknown } | null) {
   throw new ApiError("integration_unavailable");
 }
 
+/** What public.transfer_workspace_ownership answers. */
+const transferResultSchema = z.object({ workspaceId: z.uuid(), ownerId: z.uuid(), freeAllowanceEnded: z.boolean() });
+
 const candidateRowsSchema = z.array(
   z.object({
     user_id: z.uuid(),
@@ -64,7 +67,7 @@ export async function transferWorkspace(
     p_new_owner: chosen.userId,
   });
   databaseFailure(error);
-  const result = transferResponseSchema.safeParse(data);
+  const result = transferResultSchema.safeParse(data);
   if (!result.success || result.data.workspaceId.toLowerCase() !== workspaceId.toLowerCase())
     throw new ApiError("integration_unavailable");
   // The transfer stands whatever happens to billing; a failure there is logged.
@@ -73,5 +76,9 @@ export async function transferWorkspace(
   } catch (failure) {
     logServerError("workspace_transfer_billing", failure);
   }
-  return result.data;
+  return transferResponseSchema.parse({
+    workspaceId: result.data.workspaceId.toLowerCase(),
+    ownerId: result.data.ownerId.toLowerCase(),
+    freeAllowanceEnded: result.data.freeAllowanceEnded,
+  });
 }
