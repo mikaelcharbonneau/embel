@@ -3,6 +3,7 @@ import type { AuthenticatedContext } from "../../src/server/auth/context";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { getPrivateAssetDownload, verifyAssetBlob } from "../../src/server/data/downloads";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 // These tests verify local bytes only; no Supabase Storage service is connected.
 describe("private asset integrity guard", () => {
@@ -55,7 +56,8 @@ describe("download authorization before signing", () => {
       maybeSingle: vi.fn().mockResolvedValue({ data, error: null }),
     };
     const auth = {
-      userId: owner,
+      userId: SIGNED_IN_PERSON,
+      workspaceId: owner,
       client: {
         from: vi.fn().mockReturnValue(query),
         storage: { from: vi.fn().mockReturnValue({ download, createSignedUrl }) },

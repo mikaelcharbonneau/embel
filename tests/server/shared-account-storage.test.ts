@@ -3,6 +3,7 @@ vi.mock("server-only", () => ({}));
 import { createAccountHomeStorageTransport } from "../../src/server/runtime/account-home-storage";
 import { createSupabasePrivateAssetStorage } from "../../src/server/runtime/private-asset-storage";
 import type { AuthenticatedContext } from "../../src/server/auth/context";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   path = `${owner}/home/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/cccccccc-cccc-4ccc-8ccc-cccccccccccc`;
 const key = "sb_publishable_inertfixture",
@@ -12,7 +13,8 @@ function auth(
   verified: { id: string; is_anonymous: boolean; email_confirmed_at: string | null } = user,
 ): AuthenticatedContext {
   return {
-    userId: owner,
+    userId: SIGNED_IN_PERSON,
+    workspaceId: owner,
     client: {
       auth: {
         getSession: async () => ({ data: { session: { user, access_token: "inert.customer.token" } }, error: null }),

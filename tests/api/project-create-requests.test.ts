@@ -6,6 +6,7 @@ vi.mock("server-only", () => ({}));
 const doubles = vi.hoisted(() => ({ auth: vi.fn(), rpc: vi.fn(), single: vi.fn() }));
 vi.mock("../../src/server/auth/context", () => ({ getAuthenticatedContext: doubles.auth }));
 import { POST } from "../../src/app/api/projects/route";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const projectId = "11111111-1111-4111-8111-111111111111";
@@ -40,7 +41,7 @@ describe("replay-safe project creation HTTP contract", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.stubEnv("APP_ORIGIN", "https://fluid.example");
-    doubles.auth.mockResolvedValue({ userId: ownerId, client: { rpc: doubles.rpc } });
+    doubles.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: ownerId, client: { rpc: doubles.rpc } });
     doubles.rpc.mockReturnValue({ single: doubles.single });
     doubles.single.mockResolvedValue({ data: project, error: null });
   });

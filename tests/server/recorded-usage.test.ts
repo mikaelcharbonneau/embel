@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { listRecordedUsage } from "../../src/server/data/recorded-usage";
 import type { AuthenticatedContext } from "../../src/server/auth/context";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   project = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -9,7 +10,8 @@ const api = "11111111-1111-4111-8111-111111111111",
   subscription = "22222222-2222-4222-8222-222222222222";
 function auth(jobs: unknown[], steps: unknown[]) {
   return {
-    userId: owner,
+    userId: SIGNED_IN_PERSON,
+    workspaceId: owner,
     client: {
       from: (table: string) => {
         let rows = table === "jobs" ? jobs : table === "job_steps" ? steps : [];

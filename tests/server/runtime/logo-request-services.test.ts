@@ -12,6 +12,7 @@ const configureLogoRequestServices = (resolver: (...args: never[]) => unknown) =
 import { logoHttpFixture } from "../../fixtures/logo-http-runtime";
 import type { AuthenticatedContext } from "@/server/auth/context";
 import type { LogoServiceDependencies } from "@/server/runtime/logo-services";
+import { SIGNED_IN_PERSON } from "../../helpers/workspace-person";
 
 beforeEach(() => {
   slot.resolver = undefined;
@@ -105,7 +106,10 @@ describe("per-request logo runtime gate", () => {
       loadedRuntime.resolveLogoRequestServices({ ...f.auth, userId: "invalid" }, f.projectId),
     ).rejects.toMatchObject({ code: "unauthenticated" });
     await expect(
-      loadedRuntime.resolveLogoRequestServices({ userId: f.ownerId } as AuthenticatedContext, f.projectId),
+      loadedRuntime.resolveLogoRequestServices(
+        { userId: SIGNED_IN_PERSON, workspaceId: f.ownerId } as AuthenticatedContext,
+        f.projectId,
+      ),
     ).rejects.toMatchObject({ code: "unauthenticated" });
     await expect(loadedRuntime.resolveLogoRequestServices(f.auth, "invalid")).rejects.toMatchObject({
       code: "not_found",

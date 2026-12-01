@@ -27,6 +27,7 @@ import {
   projectId,
   selectedLogoJobInput,
 } from "../fixtures/identity-generation";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 // Creative directions' switch between the shared worker and the generation engine,
 // with mocked database calls only. The kind's enabled flag is the switch.
@@ -114,7 +115,11 @@ function fixture(options: {
     }),
     maybeSingle: async () => ({ data: { id: projectId, owner_id: ownerId }, error: null }),
   };
-  const auth = { userId: ownerId, client: { rpc, from: () => chain } } as unknown as AuthenticatedContext;
+  const auth = {
+    userId: SIGNED_IN_PERSON,
+    workspaceId: ownerId,
+    client: { rpc, from: () => chain },
+  } as unknown as AuthenticatedContext;
   return { auth, calls: () => calls.filter((name) => name !== "get_generation_catalog"), filters };
 }
 beforeEach(() => {

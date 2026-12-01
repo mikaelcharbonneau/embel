@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import type { AuthenticatedContext } from "@/server/auth/context";
 import { createLogoOwnerStorageTransport } from "@/server/runtime/logo-owner-storage";
+import { SIGNED_IN_PERSON } from "../../helpers/workspace-person";
 
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   project = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -26,7 +27,11 @@ function fixture() {
     return { data: { user: { id: owner, is_anonymous: false } }, error: null };
   });
   const fetcher = vi.fn<typeof fetch>(async () => new Response("synthetic bytes"));
-  const auth = { userId: owner, client: { auth: { getSession, getUser } } } as unknown as AuthenticatedContext;
+  const auth = {
+    userId: SIGNED_IN_PERSON,
+    workspaceId: owner,
+    client: { auth: { getSession, getUser } },
+  } as unknown as AuthenticatedContext;
   return { auth, getSession, getUser, fetcher, dependencies: { publishableKey, fetch: fetcher } };
 }
 describe("request-only authenticated logo Storage transport", () => {

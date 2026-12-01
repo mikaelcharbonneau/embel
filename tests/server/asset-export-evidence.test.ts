@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { getAssetLogoExport } from "@/server/data/asset-export-evidence";
 import type { AuthenticatedContext } from "@/server/auth/context";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const id = (n: number) => `97000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const asset = {
   id: id(9),
@@ -48,7 +49,8 @@ beforeEach(() => {
 });
 function auth() {
   return {
-    userId: id(1),
+    userId: SIGNED_IN_PERSON,
+    workspaceId: id(1),
     client: {
       from(table: string) {
         const q = {

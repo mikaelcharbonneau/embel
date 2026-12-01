@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import type { AuthenticatedContext } from "../../src/server/auth/context";
 import { issueSharedAccountRequest } from "../../src/server/shared-account/request";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const token = "a".repeat(64);
 function auth(data: unknown, error: unknown = null) {
@@ -10,7 +11,10 @@ function auth(data: unknown, error: unknown = null) {
     void args;
     return Promise.resolve({ data, error });
   });
-  return { context: { userId: owner, client: { rpc } } as unknown as AuthenticatedContext, rpc };
+  return {
+    context: { userId: SIGNED_IN_PERSON, workspaceId: owner, client: { rpc } } as unknown as AuthenticatedContext,
+    rpc,
+  };
 }
 const valid = () => ({ version: 1, token, ownerId: owner, expiresAt: new Date(Date.now() + 20_000).toISOString() });
 describe("shared request delegation remains provider-derived and request scoped", () => {

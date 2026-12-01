@@ -9,6 +9,8 @@ const delegation = z.strictObject({
   ownerId: z.uuid(),
   expiresAt: z.iso.datetime({ offset: true }),
 });
+const issuedBy = (auth: Pick<AuthenticatedContext, "userId">) => auth.userId.toLowerCase();
+
 export async function issueSharedAccountRequest(
   auth: AuthenticatedContext,
   lane: "identity" | "home",
@@ -34,7 +36,8 @@ export async function issueSharedAccountRequest(
       signal?.aborted ||
       result.error ||
       !parsed.success ||
-      parsed.data.ownerId !== auth.userId.toLowerCase() ||
+      // The delegation names the person who issued it (its ownerId is a person, not the workspace).
+      parsed.data.ownerId !== issuedBy(auth) ||
       Date.parse(parsed.data.expiresAt) <= Date.now() ||
       Date.parse(parsed.data.expiresAt) > Date.now() + 31_000
     )

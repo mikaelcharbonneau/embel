@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AuthenticatedContext } from "../../src/server/auth/context";
 vi.mock("server-only", () => ({}));
 import { getPrivateAssetPreview } from "../../src/server/data/asset-previews";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 // A local one-pixel fixture. These tests do not upload or access live Storage.
 const bytes = Buffer.from(
@@ -33,7 +34,8 @@ function fixture(record: unknown = manifest, blob: Blob | null = new Blob([bytes
     maybeSingle: vi.fn().mockResolvedValue({ data: record, error: null }),
   };
   const auth = {
-    userId: owner,
+    userId: SIGNED_IN_PERSON,
+    workspaceId: owner,
     client: {
       from: vi.fn().mockReturnValue(query),
       storage: { from: vi.fn().mockReturnValue({ download, createSignedUrl: sign }) },

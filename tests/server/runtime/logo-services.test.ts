@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { createLogoServices } from "@/server/runtime/logo-services";
 import type { AuthenticatedContext } from "@/server/auth/context";
+import { SIGNED_IN_PERSON } from "../../helpers/workspace-person";
 it("keeps private byte and transaction capabilities unavailable without explicit server dependencies", async () => {
   const runtime = createLogoServices(null);
   const auth = { userId: "d0000000-0000-4000-8000-000000000001", client: {} } as AuthenticatedContext;
@@ -54,7 +55,7 @@ it("validates actual font and export archive bytes before attempting the injecte
   const owner = "d0000000-0000-4000-8000-000000000001",
     project = "d0000000-0000-4000-8000-000000000002",
     key = "d0000000-0000-4000-8000-000000000003";
-  const auth = { userId: owner, client: {} } as AuthenticatedContext;
+  const auth = { userId: SIGNED_IN_PERSON, workspaceId: owner, client: {} } as AuthenticatedContext;
   const font = await readFreeCatalogFont("geist-sans-variable");
   await expect(
     runtime.assets.publishOwnedUpload(
@@ -172,7 +173,7 @@ it("isolates optional validator mutations from the reserved immutable publicatio
   });
   const outcome = await runtime.assets
     .publishOwnedUpload(
-      { userId: ownerId, client: {} } as AuthenticatedContext,
+      { userId: SIGNED_IN_PERSON, workspaceId: ownerId, client: {} } as AuthenticatedContext,
       projectId,
       {
         requestKey,

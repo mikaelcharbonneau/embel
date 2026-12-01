@@ -10,6 +10,7 @@ import { LogoInitializationRejectedError } from "@/server/data/existing-brand-lo
 import { initializeExistingBrandLogoInputSchema } from "@/features/logo-creation/model/existing-brand";
 import { ApiError } from "@/server/http/errors";
 import { POST } from "@/app/api/projects/[projectId]/logo/initialize/route";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const id = (n: number) => `d0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const context = { params: Promise.resolve({ projectId: id(2) }) };
 const body = {
@@ -32,7 +33,7 @@ const request = (value: unknown, origin = "https://fluid.invalid") =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("APP_ORIGIN", "https://fluid.invalid");
-  f.auth.mockResolvedValue({ userId: id(1), client: {} });
+  f.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: id(1), client: {} });
   f.initialize.mockResolvedValue({ fixture: "receipt" });
 });
 afterEach(() => vi.unstubAllEnvs());

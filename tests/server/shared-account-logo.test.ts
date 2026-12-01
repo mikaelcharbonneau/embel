@@ -4,6 +4,7 @@ import { readSharedLogoHttpConfiguration } from "../../src/server/shared-account
 import { issueSharedLogoRequest } from "../../src/server/shared-account/logo-request";
 import { createLogoOwnerStorageTransport } from "../../src/server/runtime/logo-owner-storage";
 import type { AuthenticatedContext } from "../../src/server/auth/context";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   project = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   origin = "https://fricsfwqibyhemknqgyf.supabase.co",
@@ -106,7 +107,7 @@ describe("separate finite Logo verifier and purpose-bound customer delegation", 
         error: null,
       });
     });
-    const auth = { userId: owner, client: { rpc } } as unknown as AuthenticatedContext;
+    const auth = { userId: SIGNED_IN_PERSON, workspaceId: owner, client: { rpc } } as unknown as AuthenticatedContext;
     const intent = { method: "acceptLogoVector", body: { requestKey: owner } };
     expect(await issueSharedLogoRequest(auth, "command_apply", project, intent)).toHaveLength(64);
     expect(rpc).toHaveBeenCalledWith("issue_shared_logo_request", {
@@ -135,7 +136,8 @@ describe("separate finite Logo verifier and purpose-bound customer delegation", 
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", staging);
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", key);
     const auth = {
-      userId: owner,
+      userId: SIGNED_IN_PERSON,
+      workspaceId: owner,
       client: {
         auth: {
           getSession: async () => ({ data: { session: { access_token: "inert.customer.token" } }, error: null }),

@@ -12,6 +12,7 @@ import { GET as customNames } from "../../src/app/api/projects/[projectId]/namin
 import { contextSnapshotSchema } from "../../src/domain/projects";
 import { getNamingReadiness } from "../../src/domain/project-naming";
 import { ApiError } from "../../src/server/http/errors";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   project = "11111111-1111-4111-8111-111111111111",
@@ -90,7 +91,11 @@ describe("Naming API authentication, owner validation and actual byte bounds", (
   beforeEach(() => {
     vi.resetAllMocks();
     vi.stubEnv("APP_ORIGIN", "https://fluid.example");
-    mocks.auth.mockResolvedValue({ userId: owner, client: { rpc: mocks.rpc, from: mocks.from } });
+    mocks.auth.mockResolvedValue({
+      userId: SIGNED_IN_PERSON,
+      workspaceId: owner,
+      client: { rpc: mocks.rpc, from: mocks.from },
+    });
     mocks.from.mockImplementation(() => {
       const q = {
         select: () => q,

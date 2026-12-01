@@ -7,6 +7,7 @@ vi.mock("../../src/server/auth/context", () => ({ getAuthenticatedContext: doubl
 import * as overviewRoute from "../../src/app/api/projects/[projectId]/strategy/route";
 import { GET as getJob, DELETE as cancel } from "../../src/app/api/projects/[projectId]/strategy/[jobId]/route";
 import { GET as runtime } from "../../src/app/api/strategy/route";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const projectId = "11111111-1111-4111-8111-111111111111";
@@ -84,7 +85,7 @@ describe("Strategy on the generation engine", () => {
         { job_id: jobId, owner_id: ownerId, project_id: projectId, step_key: "reply", state: "succeeded", output },
       ],
     });
-    doubles.auth.mockResolvedValue({ client: supabase, userId: ownerId });
+    doubles.auth.mockResolvedValue({ client: supabase, userId: SIGNED_IN_PERSON, workspaceId: ownerId });
     const response = await overviewRoute.GET(new Request("http://127.0.0.1/api"), params);
     expect(response.status).toBe(200);
     const body = await response.json();
@@ -102,7 +103,7 @@ describe("Strategy on the generation engine", () => {
       kind.kind === "strategy.competitors" ? { ...kind, enabled: false } : kind,
     );
     const supabase = client(kinds);
-    doubles.auth.mockResolvedValue({ client: supabase, userId: ownerId });
+    doubles.auth.mockResolvedValue({ client: supabase, userId: SIGNED_IN_PERSON, workspaceId: ownerId });
     const body = await (await overviewRoute.GET(new Request("http://127.0.0.1/api"), params)).json();
     expect(body.availability).toEqual({ status: "unavailable", operations: [], reason: "generation_unavailable" });
     expect(body.engine).toBe(true);
@@ -117,7 +118,7 @@ describe("Strategy on the generation engine", () => {
 
   it("reads one earlier request and stops one that never finished", async () => {
     const supabase = client(enabled(true));
-    doubles.auth.mockResolvedValue({ client: supabase, userId: ownerId });
+    doubles.auth.mockResolvedValue({ client: supabase, userId: SIGNED_IN_PERSON, workspaceId: ownerId });
     const jobParams = { params: Promise.resolve({ projectId, jobId }) };
     const read = await getJob(new Request("http://127.0.0.1/api"), jobParams);
     expect((await read.json()).job.id).toBe(jobId);
@@ -131,7 +132,7 @@ describe("Strategy on the generation engine", () => {
 
   it("refuses a foreign request row", async () => {
     const supabase = client(enabled(true), { jobs: [{ ...job, owner_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }] });
-    doubles.auth.mockResolvedValue({ client: supabase, userId: ownerId });
+    doubles.auth.mockResolvedValue({ client: supabase, userId: SIGNED_IN_PERSON, workspaceId: ownerId });
     const response = await overviewRoute.GET(new Request("http://127.0.0.1/api"), params);
     expect(response.status).toBe(404);
   });

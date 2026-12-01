@@ -14,9 +14,10 @@ import {
 } from "@/domain/attachments";
 import { contextSnapshotSchema } from "@/domain/projects";
 import type { AuthenticatedContext } from "@/server/auth/context";
+import { SIGNED_IN_PERSON } from "../../helpers/workspace-person";
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const auth = { userId: owner } as AuthenticatedContext;
+const auth = { userId: SIGNED_IN_PERSON, workspaceId: owner } as AuthenticatedContext;
 const bytes = new TextEncoder().encode("The exact frozen brief");
 const input = () => ({
   requestKey: randomUUID(),
@@ -144,7 +145,12 @@ describe("owner-only Home byte staging and atomic save", () => {
       status: "committed",
       receipt: ref,
     });
-    expect(await f.service.readHomeAttachmentRequest({ userId: other } as AuthenticatedContext, i.requestKey)).toEqual({
+    expect(
+      await f.service.readHomeAttachmentRequest(
+        { userId: SIGNED_IN_PERSON, workspaceId: other } as AuthenticatedContext,
+        i.requestKey,
+      ),
+    ).toEqual({
       status: "not_found",
     });
   });

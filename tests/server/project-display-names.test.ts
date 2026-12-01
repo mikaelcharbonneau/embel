@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { projectDisplayName, readProjectDisplayNames } from "../../src/server/data/project-display-names";
 import type { AuthenticatedContext } from "../../src/server/auth/context";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 // Synthetic database responses only. No live account connection.
 const owner = "aaaaaaaa-2222-4222-8222-222222222222";
@@ -25,7 +26,7 @@ function fixture(response: { data: unknown; error: unknown }) {
       return query;
     }),
   };
-  return { auth: { userId: owner, client } as unknown as AuthenticatedContext, selects };
+  return { auth: { userId: SIGNED_IN_PERSON, workspaceId: owner, client } as unknown as AuthenticatedContext, selects };
 }
 const read = (rows: unknown[]) => {
   const f = fixture({ data: rows, error: null });
