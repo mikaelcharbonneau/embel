@@ -90,18 +90,21 @@ test("a new brand goes from the first prompt to downloadable assets", async ({ p
 
     const positioning = question(page, "Which positioning fits best?");
     await expect(positioning).toBeVisible({ timeout: GENERATION });
-    await positioning.getByRole("radio", { name: "Fresh every Monday", exact: true }).check();
-    await send(page, "Continue to Voice");
+    // A single choice answers in one click: no Send.
+    await positioning.getByRole("radio", { name: "Fresh every Monday", exact: true }).click();
+    // Strategy is done: it folds into the conversation as a summary.
     await expect(
-      page.getByRole("navigation", { name: "Brand journey" }).getByRole("link", { name: /^Strategy , complete/u }),
-    ).toBeVisible();
+      page
+        .locator('[data-journey-section="strategy"] details')
+        .filter({ has: page.locator(".e-answer__question", { hasText: /^Positioning$/u }) })
+        .locator("summary"),
+    ).toContainText("Fresh every Monday", { timeout: GENERATION });
   });
 
   await test.step("Voice: personality", async () => {
     const personality = question(page, "Which personality feels right?");
     await expect(personality).toBeVisible({ timeout: GENERATION });
-    await personality.getByRole("radio", { name: "Warm and dependable", exact: true }).check();
-    await send(page, "Continue to Name");
+    await personality.getByRole("radio", { name: "Warm and dependable", exact: true }).click();
   });
 
   await test.step("Voice: names generated and one chosen", async () => {
@@ -111,16 +114,17 @@ test("a new brand goes from the first prompt to downloadable assets", async ({ p
     const approaches = page.getByRole("group", { name: "Naming approaches", exact: true });
     for (const name of ["Real words", "Blended words", "Invented words", "Phrases"])
       await approaches.getByRole("button", { name: new RegExp(`^${name} `, "u") }).click();
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    // The questions sit on the reply box; its Send reads "Continue".
+    await replyBox(page).getByRole("button", { name: "Continue", exact: true }).click();
+    // A single choice answers in one click.
     await page
       .getByRole("radiogroup", { name: "Name directness", exact: true })
       .getByRole("radio", { name: /^Explore all /u })
-      .check();
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+      .click();
     await expect(
       page.getByRole("heading", { name: "Any length limits or text to include or avoid?", exact: true }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await replyBox(page).getByRole("button", { name: "Continue", exact: true }).click();
 
     const names = page.getByRole("region", { name: "Naming exploration", exact: true });
     const choose = names.getByRole("radiogroup", { name: "Names", exact: true }).getByRole("radio");
@@ -145,12 +149,14 @@ test("a new brand goes from the first prompt to downloadable assets", async ({ p
   await test.step("Voice: slogan", async () => {
     const slogan = question(page, "Which slogan do you like?");
     await expect(slogan).toBeVisible({ timeout: GENERATION });
-    await slogan.getByRole("radio", { name: "Fresh bread, every week", exact: true }).check();
-    await expect(replyBox(page).getByText("Slogan: Fresh bread, every week", { exact: true })).toBeVisible();
-    await send(page, "Continue to Identity");
+    // Choosing a slogan answers in one click and moves on to Identity.
+    await slogan.getByRole("radio", { name: "Fresh bread, every week", exact: true }).click();
     await expect(
-      page.getByRole("navigation", { name: "Brand journey" }).getByRole("link", { name: /^Voice , complete/u }),
-    ).toBeVisible();
+      page
+        .locator('[data-journey-section="voice"] details')
+        .filter({ has: page.locator(".e-answer__question", { hasText: /^Slogan$/u }) })
+        .locator("summary"),
+    ).toContainText("Fresh bread, every week", { timeout: GENERATION });
   });
 
   await test.step("Identity: inspiration", async () => {
