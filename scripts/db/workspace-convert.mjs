@@ -53,7 +53,8 @@ export function ownerExpression(mode, param, signature = "old") {
 }
 
 /** The new overload's signature: the existing one with uuid appended. */
-export const overloadSignature = (signature) => signature.replace(/\)$/u, signature.endsWith("()") ? "uuid)" : ",uuid)");
+export const overloadSignature = (signature) =>
+  signature.replace(/\)$/u, signature.endsWith("()") ? "uuid)" : ",uuid)");
 
 const count = (text, part) => text.split(part).length - 1;
 
@@ -115,10 +116,7 @@ function functionStatements(signature, row, decision, which, body) {
   const target = which === "new" ? overloadSignature(signature) : signature;
   const grants = grantsOf(row);
   const comment = `-- ${target}: ${describe(decision, which)}`;
-  const lines = [
-    `${header}${rest}${row.tag}${body}${row.tag};`,
-    `revoke all on function ${target} from ${API_ROLES};`,
-  ];
+  const lines = [`${header}${rest}${row.tag}${body}${row.tag};`, `revoke all on function ${target} from ${API_ROLES};`];
   for (const grantee of grants) lines.push(`grant execute on function ${target} to ${grantee};`);
   if (!grants.length && target.startsWith("public."))
     lines.push(`grant execute on function ${target} to ${row.owner}; -- only its owner, as before`);
@@ -187,7 +185,9 @@ export async function generate() {
       const source = { ...row, tag };
       for (const which of decision.mode === "workspace" ? ["old", "new"] : ["old"]) {
         try {
-          blocks.push(functionStatements(signature, source, decision, which, convertBody(signature, decision, row.body, which)));
+          blocks.push(
+            functionStatements(signature, source, decision, which, convertBody(signature, decision, row.body, which)),
+          );
         } catch (error) {
           problems.push(error.message);
         }
