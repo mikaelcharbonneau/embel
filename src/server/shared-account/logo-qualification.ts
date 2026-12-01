@@ -15,6 +15,11 @@ export const sharedLogoAdvancedHelperSignatures: readonly string[] = Object.free
   "fluid_private.shared_logo_quote_vector_proposal(uuid,jsonb)",
 ]);
 const invokerHelpers = new Set(sharedLogoAdvancedHelperSignatures.slice(0, 2));
+/** Every body hash this release accepts per signature. Where a migration changes a body, the
+ * release that ships first accepts both the old and the new hash, so the deployed code keeps
+ * working across the migration (docs/workspaces.md, "Hash-pinned functions"); a later release
+ * drops the old one. Workspaces, part 2 (20261202100100_workspace_access_functions.sql) adds the
+ * second hash of the three Logo lane functions that now act in the request's workspace. */
 export const sharedLogoHttpHelperHashes: Readonly<Record<string, readonly string[]>> = Object.freeze({
   "fluid_private.shared_http_customer_storage_live()": [sharedCustomerStorageHelperHash],
   "fluid_private.shared_storage_legacy_registry_present()": [sharedLegacyStorageHelperHash],
@@ -28,12 +33,17 @@ export const sharedLogoHttpHelperHashes: Readonly<Record<string, readonly string
   "fluid_private.shared_logo_http_live(uuid,uuid,timestamptz)": [
     "3975541067c65549a7c75d26b67b7dde1f9bc415bcfbefe82c52ba512e038a60",
   ],
-  "public.issue_shared_logo_request(text,jsonb)": ["c3bb5c57ef7a489d0dad9a215f2fcc09092cce035f3964af0769770bcfdc8c39"],
+  "public.issue_shared_logo_request(text,jsonb)": [
+    "c3bb5c57ef7a489d0dad9a215f2fcc09092cce035f3964af0769770bcfdc8c39",
+    "76e044268271c84890f9dcce3dacc92565c7cd5581457dacdb3742eec01ebd97",
+  ],
   "fluid_private.shared_logo_http_redeem(text,text,text,jsonb)": [
     "d4a2a8938ad6bd395a793d007b98fa4261da097706a75393b0eeaccb812611cd",
+    "8cee5c1f602c09f477e8436811c8376bc85b617a85143c4ce23b22b92b7d4b06",
   ],
   "fluid_private.shared_logo_http_context_owner(text)": [
     "0112e44ac8f7bb233e7c5383dfb328b7e15f7b99d48221471889a4871df7f85b",
+    "18fa99ebac3159aea6914e8bdef0d0dd7ee567d99517d8c02656da8280163519",
   ],
   "public.execute_shared_logo_request(text,text,jsonb,jsonb)": [
     "24f89a8859e6c06fc92f15375c80347576b5ee1715ede9ac202c89520d92d851",
