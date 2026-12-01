@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Badge, Skeleton } from "@/components/ui/feedback";
+import { Badge, LoadingRegion, Skeleton } from "@/components/ui/feedback";
 import { TextField } from "@/components/ui/field";
 import { InlineMessage } from "@/components/ui/message";
 import {
@@ -126,13 +126,12 @@ export function WorkspaceMembersSection({
       </div>
 
       {load.status === "loading" ? (
-        <div className="e-stack e-stack--sm" aria-busy="true">
-          <span className="e-sr" role="status">
-            Loading members…
-          </span>
-          <Skeleton />
-          <Skeleton />
-        </div>
+        <LoadingRegion label="Loading members">
+          <div className="e-stack e-stack--sm">
+            <Skeleton />
+            <Skeleton width={60} />
+          </div>
+        </LoadingRegion>
       ) : load.status === "error" ? (
         <InlineMessage
           tone="danger"
