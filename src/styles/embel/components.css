@@ -695,7 +695,7 @@ button.e-avatar[data-force~="hover"] { background: var(--color-border); }button.
 .e-workspace__title { font: var(--text-label); }
 /* the resize handle sits in the gap between the chat and the work; it is a focusable separator moved by pointer or arrow keys */
 .e-workspace__resize { display: none; }
-/* Show chat: shown only while the chat is hidden, a small floating pill at the chat's place, level with the project bar */
+/* Show chat: shown only while the chat is hidden, a small floating button at the chat's place, level with the former project bar */
 .e-workspace__show { position: fixed; top: var(--nav-offset); left: var(--nav-offset); z-index: var(--z-nav); }
 .e-workspace__chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--color-border); border-radius: var(--radius-panel); background: var(--color-bg-paper); overflow: hidden; }
 /* the log is anchored to its newest message: one thread inside a reversed column starts scrolled to the end */

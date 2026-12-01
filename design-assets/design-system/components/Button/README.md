@@ -11,4 +11,5 @@ The one way to trigger an action. You provide the label (a verb, sentence case),
 - Width: buttons hug their label. Use full width only for the single action of a narrow form, and for dialog actions at compact width.
 - Loading: set `aria-busy="true"` and `aria-disabled="true"`, keep the label, add the spinner. Never `disabled`, so focus stays on the button.
 - Do not disable a button to signal an incomplete form; let it explain on press. Any disabled button has its reason in text beside it.
-- Radius is `radius-control`, the same as fields. Buttons are never pills.
+- Radius is `radius-control` (6 px), the same as fields, chips and icon buttons. Nothing is a pill.
+- A pressed button does not shrink (`press-scale` is 1, December 1).

@@ -1,4 +1,4 @@
-/* Embel Design System — generated from tokens.json */
+/* Embel Design System — generated from tokens.json; the radius, shadow, press and navigation values were changed by hand on December 1, 2026 (see SNAPSHOT.md) */
 @font-face { font-family: "Geist"; src: url("fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 @font-face { font-family: "Instrument Sans"; src: url("fonts/InstrumentSans-Variable.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
 :root {

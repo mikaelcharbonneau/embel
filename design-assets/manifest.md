@@ -27,7 +27,7 @@ Notes for implementation.
 | ID | Defined by | Notes |
 | --- | --- | --- |
 | IMG-004 | Lucide icon set through `.e-icon[data-icon="<name>"]`; see section 3 | One library, one line weight |
-| IMG-006 | `.e-canvas--dots` (tokens `--pattern-dot-grid`, `--pattern-dot-size`, `--pattern-dot-color`) | CSS only |
+| IMG-006 | None since December 1, 2026: the dotted canvas is retired and every page is plain `color-bg-canvas`. Before that: `.e-canvas--dots` (tokens `--pattern-dot-grid`, `--pattern-dot-size`, `--pattern-dot-color`), which stay defined in the design system but unused | CSS only |
 | IMG-010 | `.e-empty` with `.e-empty__visual` holding one `.e-icon` | One treatment for every empty state |
 | IMG-018 | `.e-media` with `.e-media--inset` | 1:1 tile, logo inset 12%. Confirmed in the published `bundle.css` (see the note below) |
 | IMG-019 | `.e-media--drawing` (dotted frame, corner handles, mono labels, halftone sweep) and `.e-media--revealing` with `.e-media__canvas` (the reveal); canvas board "Logo · Drawing (loading)" | Confirmed in the published `bundle.css` (see the note below). The reveal script is described in section 4 |
