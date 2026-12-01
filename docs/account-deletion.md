@@ -29,7 +29,11 @@ Steps, each safe to repeat:
 4. `account_deletion_purge`: one database transaction that copies the accounting amounts (below),
    then deletes every row with the person's `owner_id` (or `auth_user_id`) in the `public` and
    `fluid_private` schemas, plus rows of tables without an owner column that point at them. It
-   takes the same per-account lock as `start_generation`, so no run is admitted mid-purge.
+   takes the same per-account lock as `start_generation`, so no run is admitted mid-purge. Since
+   December 1, 2026 it then removes the person's workspace memberships and their first workspace
+   (whose id is the account's id; see [workspaces.md](workspaces.md)). The record that the person
+   received the free monthly credits (`fluid_private.free_allowance_claims`, an id and a date) is
+   kept, so a workspace can't claim them twice.
 5. Delete every Storage object under `<account id>/` through the Storage API, 100 at a time,
    always listing from the start so an interrupted run resumes with what is left.
 6. Delete the Auth user through the Auth admin API (already gone counts as done).
@@ -56,8 +60,11 @@ still hold (the manifest file that recorded them was removed with the old worker
 row trigger on these schemas is left without the condition and uses an unreviewed function, so a new
 blocker is caught when it is applied.
 
-Foreign keys to `auth.users` are unchanged. Tables without `on delete cascade` keep refusing a raw
-Auth deletion while the person still has data, so an account can only disappear through the purge.
+Tables without `on delete cascade` keep refusing a raw Auth deletion while the person still has
+data, so an account can only disappear through the purge. Since December 1, 2026 the data of a
+workspace points at `public.workspaces` instead of `auth.users`, and the workspace's memberships and
+creator point at `auth.users` without cascade: deleting a user from the Supabase dashboard is refused
+for every account until the purge has removed its workspace.
 
 ### Tables that refer to each other in a loop
 
@@ -126,8 +133,9 @@ the production deployment only. It logs `account_cleanup_done` with its counts w
 and `account_cleanup_deletions_failed` when a deletion could not be finished. It:
 
 - finishes deletions left pending for more than 15 minutes (the person already confirmed them);
-- deletes Storage objects older than a day whose account no longer exists, or whose project row no
-  longer exists (`orphaned_storage_objects`). Files of soft-deleted projects are kept, because those
+- deletes Storage objects older than a day whose workspace no longer exists (the first part of the
+  path; for a person's first workspace that is their account id), or whose project row no longer
+  exists (`orphaned_storage_objects`). Files of soft-deleted projects are kept, because those
   projects can still be restored.
 
 Needs `CRON_SECRET` (at least 16 characters) in the environment.

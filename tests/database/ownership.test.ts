@@ -146,6 +146,9 @@ describe("local PostgreSQL ownership boundaries (not live Supabase)", () => {
         "logo_reference_sources",
         "logo_reference_snapshots",
         "logo_workspace_requests",
+        // Workspaces (20261201200000): no client grant at all yet; read through functions later.
+        "workspaces",
+        "workspace_members",
         ...reviewedReadOnlyTables.map(([table]) => table),
       ]),
     );
@@ -155,7 +158,7 @@ describe("local PostgreSQL ownership boundaries (not live Supabase)", () => {
     }
     await asRole(db, "anon", null, async () => {
       for (const table of tables.rows) {
-        await expect(db.query(`select owner_id from public.${table.relname}`), table.relname).rejects.toMatchObject({
+        await expect(db.query(`select 1 from public.${table.relname}`), table.relname).rejects.toMatchObject({
           code: "42501",
         });
       }

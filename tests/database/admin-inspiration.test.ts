@@ -118,6 +118,9 @@ describe("admin Inspiration database boundary", () => {
     const leaving = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
     await db.query("insert into auth.users(id, email_confirmed_at) values ($1, clock_timestamp())", [leaving]);
     await db.query("insert into fluid_private.app_admins(user_id) values ($1)", [leaving]);
+    // As the account purge does before an account is deleted: its membership and first workspace go first.
+    await db.query("delete from public.workspace_members where user_id=$1", [leaving]);
+    await db.query("delete from public.workspaces where id=$1", [leaving]);
     await db.query("delete from auth.users where id=$1", [leaving]);
     expect((await db.query("select user_id from fluid_private.app_admins")).rows).toEqual([{ user_id: OWNER_A }]);
   });
