@@ -27,9 +27,9 @@
 
 .doc-page__contents {
   padding: var(--space-card);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-bg-paper);
-  box-shadow: var(--shadow-raised);
 }
 .doc-page__contents-title {
   margin: 0 0 var(--space-3);
@@ -51,8 +51,8 @@
   display: grid;
   gap: var(--space-3);
   max-width: var(--measure);
-  /* A jump from the contents list lands below the floating navigation. */
-  scroll-margin-top: calc(var(--nav-offset) + var(--nav-height) + var(--space-4));
+  /* A jump from the contents list leaves a little air above the heading (nothing sits over the page). */
+  scroll-margin-top: var(--space-4);
 }
 .doc-page__section-title {
   margin: 0;

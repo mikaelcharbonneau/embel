@@ -1,4 +1,4 @@
-/* Account access: the session notice under the navigation. The auth screens use auth-guided.css; the sign-out
+/* Account access: the session notice at the top of the page. The auth screens use auth-guided.css; the sign-out
    confirmation uses the Dialog block. */
 .auth-session-notice {
   padding: var(--space-3) var(--space-10);
