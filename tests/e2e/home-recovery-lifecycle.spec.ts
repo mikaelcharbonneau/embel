@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { accountProjectSchema } from "../../src/domain/project-api";
+import { openSidebar, sidebar } from "./account-check";
 
 const owner = "aaaaaaaa-1111-4111-8111-111111111111";
 const when = "2026-10-08T00:00:00Z";
@@ -127,13 +128,14 @@ async function begin(page: Page, entry: "header" | "composer") {
   await page.goto("/");
   await page.getByRole("textbox", { name: "Your prompt", exact: true }).fill(prompt);
   // Home no longer asks what to create: every project is a complete brand (src/domain/projects.ts).
-  // Signed out, the navigation pill offers Sign in directly.
+  // Signed out, the sidebar (the page's banner) offers Sign in directly; below 1024 px it is in the drawer.
   // Under the prompt box: "You’ll sign in before we start."
   const signIn =
     entry === "header"
-      ? page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true })
+      ? sidebar(page).getByRole("link", { name: "Sign in", exact: true })
       : page.getByRole("main").getByRole("link", { name: "sign in", exact: true });
   if (entry === "header") {
+    await openSidebar(page);
     await signIn.focus();
     await page.keyboard.press("Enter");
   } else await signIn.click();
@@ -190,7 +192,8 @@ test("Home recovery: uncertain save stays immutable during sign-in remount and v
   const original = await page.evaluate(() => localStorage.getItem("fluid.local-drafts.v1"));
   state.signedIn = false;
   await page.reload();
-  await page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true }).click();
+  await openSidebar(page);
+  await sidebar(page).getByRole("link", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   state.signedIn = true;
   state.holdSession = true;

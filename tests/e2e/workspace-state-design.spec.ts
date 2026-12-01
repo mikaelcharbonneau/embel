@@ -4,6 +4,7 @@ import { accountProjectSchema } from "../../src/domain/project-api";
 import { logoWorkspaceV2Schema } from "../../src/domain/logo-workspace";
 import { syntheticLogoWorkspace } from "../fixtures/logo-creation";
 import { captureUiEvidence } from "./ui-evidence";
+import { closeSidebar, openSidebar, sidebar } from "./account-check";
 
 const ownerId = "aaaaaaaa-1111-4111-8111-111111111111";
 const projectId = "bbbbbbbb-1111-4111-8111-111111111111";
@@ -192,7 +193,9 @@ const opening = (page: Page) => page.getByRole("main").getByRole("status", { nam
 /** Nothing of the saved brand is on the page: not its name, its title or its conversation. */
 async function expectMasked(page: Page) {
   await expect(page.getByText(privateTitle, { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("banner")).not.toContainText(brandName);
+  // The sidebar is matched by its element, not its banner role, so a closed drawer (below 1024 px, out of the
+  // accessibility tree) is checked too.
+  await expect(sidebar(page)).not.toContainText(brandName);
   await expect(page.getByRole("main")).not.toContainText(brandName);
   await expect(conversation(page)).toHaveCount(0);
 }
@@ -249,9 +252,12 @@ test("a brand page stays neutral until its owner is verified and hides the brand
   try {
     await page.goto(projectRoute);
     await expect.poll(() => state.requests.some((row) => row.path === "/api/session")).toBe(true);
-    // While the account is checked, the page says it is opening; the account button names the check.
+    // While the account is checked, the page says it is opening; the account button names the check. Below
+    // 1024 px that button sits in the sidebar drawer, which is opened to read it and closed again.
     await expect(opening(page)).toBeVisible();
+    await openSidebar(page);
     await expect(page.getByRole("button", { name: "Account menu, checking your account", exact: true })).toBeVisible();
+    await closeSidebar(page);
     await expect(page.getByRole("heading", { name: /sign in/iu })).toHaveCount(0);
     await expectMasked(page);
     expect(projectReads()).toBe(0);
@@ -333,9 +339,12 @@ test("a brand whose first read fails offers one way to try again, and opens once
     state.projectGate = null;
     const failure = page.getByRole("main").getByRole("alert");
     await expect(failure.getByRole("heading", { name: "We couldn’t open this brand", exact: true })).toBeVisible();
-    // Said once: the page's own error stands in for the notice strip, and the app's navigation is back.
+    // Said once: the page's own error stands in for the notice strip, and the app's navigation is back (in the
+    // sidebar drawer below 1024 px, opened to check it and closed again).
     await expect(page.getByText("We couldn’t check this brand’s latest save. Your work is kept.")).toHaveCount(0);
+    await openSidebar(page);
     await expect(page.getByRole("navigation", { name: "Main navigation", exact: true })).toBeVisible();
+    await closeSidebar(page);
     await expect(failure.getByRole("link", { name: "Back to Projects", exact: true })).toHaveAttribute(
       "href",
       "/brands",
@@ -363,7 +372,9 @@ test("a brand whose re-read fails after coming back offers Try again and returns
   const state = await fixture(page);
   await page.goto(projectRoute);
   await expect(conversation(page)).toBeVisible();
-  // Leaving and coming back inside the app reads the brand again; this time the read fails.
+  // Leaving and coming back inside the app reads the brand again; this time the read fails. The home link is in the
+  // sidebar (a drawer below 1024 px, which following the link closes).
+  await openSidebar(page);
   await page.getByRole("link", { name: "Embel home", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Your prompt", exact: true })).toBeVisible();
   state.failedProject = true;

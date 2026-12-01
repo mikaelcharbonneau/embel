@@ -12,8 +12,9 @@ export async function expectProjectCanvas(page: Page) {
   await expect(page.getByRole("navigation", { name: "Project stages", exact: true })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Logo and identity pages", exact: true })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Brand journey", exact: true })).toHaveCount(0);
-  // The sidebar is the only banner: no project bar or top bar sits over the canvas.
-  await expect(page.getByRole("banner")).toHaveCount(1);
+  // The sidebar is the only banner: no project bar or top bar sits over the canvas. Below 1024 px it is a closed
+  // drawer, hidden from the accessibility tree until opened, so hidden banners count too.
+  await expect(page.getByRole("banner", { includeHidden: true })).toHaveCount(1);
   await expect(page.locator("header#app-sidebar")).toHaveCount(1);
   const owned = await page.locator(".project-workspace").count();
   const shell = page.locator(owned ? ".project-workspace" : ".project-strategy-workspace"),

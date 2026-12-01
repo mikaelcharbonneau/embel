@@ -6,7 +6,16 @@ import {
 } from "../../src/domain/project-api";
 import { accountProjectPageSchema } from "../../src/domain/project-pages";
 import { contextSnapshotSchema } from "../../src/domain/projects";
-import { accountMenu, accountMenuButton, closeAccountMenu, openAccountMenu, signedOutInvite } from "./account-check";
+import {
+  accountMenu,
+  accountMenuButton,
+  closeAccountMenu,
+  closeSidebar,
+  openAccountMenu,
+  openSidebar,
+  sidebar,
+  signedOutInvite,
+} from "./account-check";
 
 // Synthetic same-origin responses only. These tests never authenticate against a live provider.
 const ownerId = "aaaaaaaa-2222-4222-8222-222222222222";
@@ -177,7 +186,10 @@ async function fixtures(page: Page) {
 }
 
 async function openBriefEditor(page: Page) {
+  // The account menu sits in the sidebar; below 1024 px that is a drawer, and the page behind it is inert until it
+  // closes.
   await closeAccountMenu(page);
+  await closeSidebar(page);
   const editor = page.getByRole("dialog", { name: "Edit current brief", exact: true });
   if (!(await editor.isVisible())) await page.getByRole("button", { name: "Edit brief", exact: true }).click();
   await expect(editor).toBeVisible();
@@ -223,11 +235,13 @@ async function returnToProject(page: Page) {
 
 async function verifyProjectAccount(page: Page) {
   // The Settings row is intentionally hidden until the session is verified.
-  // Signed out, the pill shows Sign in and Create account and returning to the
+  // Signed out, the sidebar shows Sign in and Create account and returning to the
   // tab checks again; after a failed check, the account menu offers Check
-  // account. Either way the current page keeps its draft.
+  // account. Either way the current page keeps its draft. Below 1024 px the
+  // sidebar is a drawer, so it is opened before reading what it offers.
   const menu = accountMenu(page);
-  if (await page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true }).count()) {
+  await openSidebar(page);
+  if (await sidebarSignIn(page).count()) {
     await triggerAutomaticRefresh(page);
     await expect(accountMenuButton(page)).toHaveCount(1);
   } else {
@@ -245,11 +259,19 @@ async function revealAccountMenu(page: Page) {
   if (await accountMenuButton(page).count()) await openAccountMenu(page);
 }
 
-/** The sign-in page has no link of its own back to Home; the navigation's Home is the way back. */
-const homeLink = (page: Page) =>
-  page
+/** Signed out, the sidebar offers Sign in directly (below 1024 px, once its drawer is open). */
+const sidebarSignIn = (page: Page) => sidebar(page).getByRole("link", { name: "Sign in", exact: true });
+
+/** The sign-in page has no link of its own back to Home; the sidebar's Home is the way back. Following it closes the
+ * drawer below 1024 px. */
+async function goHome(page: Page) {
+  await openSidebar(page);
+  await sidebar(page)
     .getByRole("navigation", { name: "Main navigation", exact: true })
-    .getByRole("link", { name: "Home", exact: true });
+    .getByRole("link", { name: "Home", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/$/);
+}
 
 async function triggerAutomaticRefresh(page: Page) {
   await page.evaluate(() => {
@@ -288,8 +310,7 @@ test("auth fixture: unconfigured sign-in stays accessible and does not accept cr
     scale: "css",
     style: "nextjs-portal { visibility: hidden; }",
   });
-  await homeLink(page).click();
-  await expect(page).toHaveURL(/\/$/);
+  await goHome(page);
   await revealAccountMenu(page);
 });
 
@@ -327,8 +348,7 @@ test("auth fixture: pending sign-in blocks refresh and sign-out across internal 
   const detachedPassword = await pendingPassword.elementHandle();
   // A press outside the open account menu only closes it, so close it before using the navigation.
   await closeAccountMenu(page);
-  await homeLink(page).click();
-  await expect(page).toHaveURL(/\/$/);
+  await goHome(page);
   expect(await detachedPassword?.evaluate((element) => (element as HTMLInputElement).value)).toBe("");
   await revealAccountMenu(page);
   await expect(accountMenu(page).getByRole("status")).toHaveText("Signing in…");
@@ -340,9 +360,10 @@ test("auth fixture: pending sign-in blocks refresh and sign-out across internal 
   await expect(accountMenu(page).getByRole("menuitem", { name: "Sign out", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: privateTitle, exact: true, level: 3 })).toBeVisible();
   await accountMenu(page).getByRole("menuitem", { name: "Sign out", exact: true }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+  await openSidebar(page);
+  await expect(sidebarSignIn(page)).toBeVisible();
   await triggerAutomaticRefresh(page);
-  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(sidebarSignIn(page)).toBeVisible();
   await expect(page.getByText(privateTitle, { exact: true })).toHaveCount(0);
   expect(fixture.state.signInRequests).toBe(1);
   expect(fixture.state.signOutRequests).toBe(1);
@@ -545,7 +566,8 @@ test("auth fixture: confirmed sign-out clears private buffers and preserves brow
   await openAccountSettings(page);
   await accountMenu(page).getByRole("menuitem", { name: "Sign out", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Discard edits and sign out", exact: true }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+  await openSidebar(page);
+  await expect(sidebarSignIn(page)).toBeVisible();
   await returnToProject(page);
   await expect(signedOutInvite(page)).toBeVisible();
   await expect(page.getByRole("textbox")).toHaveCount(0);

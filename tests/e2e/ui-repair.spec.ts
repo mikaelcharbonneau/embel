@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { closeSidebar, openSidebar, sidebar } from "./account-check";
 
 // Every API is intercepted; these layout checks never reach an account or provider.
 test.beforeEach(async ({ page }) => {
@@ -93,8 +94,9 @@ test("sign-in recovery restores the prompt from one retained browser copy", asyn
   const prompt = "A repair workshop sharing tools and practical skills with local residents.";
   await page.getByRole("textbox", { name: "Your prompt", exact: true }).fill(prompt);
   // Home no longer asks what to create: every project is a complete brand (src/domain/projects.ts).
-  // Signed out, the navigation pill offers Sign in directly.
-  await page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true }).click();
+  // Signed out, the sidebar offers Sign in directly; below 1024 px it is in the drawer.
+  await openSidebar(page);
+  await sidebar(page).getByRole("link", { name: "Sign in", exact: true }).click();
   await expect(page.getByText("Your idea is kept. It will be waiting when you’re signed in.")).toBeVisible();
   // A full load, as after an authentication redirect, must use the retained sign-in copy.
   await page.goto("/");
@@ -107,6 +109,15 @@ test("sign-in recovery restores the prompt from one retained browser copy", asyn
 test("320px layout keeps the Home attach note and navigation reachable", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/");
+  // The navigation stays reachable: "Open the menu" opens the sidebar drawer with every page, within 320 px.
+  await openSidebar(page);
+  const pages = sidebar(page).getByRole("navigation", { name: "Main navigation", exact: true });
+  for (const name of ["Home", "Projects", "Library"])
+    await expect(pages.getByRole("link", { name, exact: true })).toBeVisible();
+  await expect.poll(async () => Math.round((await sidebar(page).boundingBox())!.x)).toBe(0);
+  expect((await sidebar(page).boundingBox())!.width).toBeLessThanOrEqual(320);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await closeSidebar(page);
   // The Tools menu (Trademarks and the other standalone tools) was removed with the standalone tools.
   await page.locator(".home-composer").getByRole("button", { name: "Add files or images", exact: true }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accountMenuButton } from "./account-check";
+import { accountMenuButton, openSidebar, sidebar } from "./account-check";
 
 // Every API and external destination is intercepted. No account or email is created.
 const owner = "aaaaaaaa-2222-4222-8222-222222222222";
@@ -66,8 +66,11 @@ async function fixtures(page: Page) {
   return { state, release };
 }
 
-/** Signed out, the navigation pill offers Sign in directly. */
-const pillSignIn = (page: Page) => page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true });
+/** Signed out, the sidebar offers Sign in directly; below 1024 px it is in the drawer, which opens first. */
+async function sidebarSignIn(page: Page) {
+  await openSidebar(page);
+  return sidebar(page).getByRole("link", { name: "Sign in", exact: true });
+}
 
 async function fillSignup(page: Page, confirmationPassword = password) {
   const form = page.getByRole("form", { name: "Create account", exact: true });
@@ -128,7 +131,7 @@ test("signup: overlay dismissal retains pending authentication and the underlyin
   fixture.state.hold = true;
   await page.goto("/settings");
   await page.getByRole("tab", { name: "Usage", exact: true }).click();
-  await pillSignIn(page).click();
+  await (await sidebarSignIn(page)).click();
   await page.getByRole("dialog").getByRole("link", { name: "Create account", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Create your Embel account", exact: true });
   await expect(dialog).toBeVisible();
@@ -147,8 +150,8 @@ test("signup: overlay dismissal retains pending authentication and the underlyin
   expect(fixture.state.sessionReads).toBe(reads);
   expect(fixture.state.signupCount).toBe(1);
   fixture.release();
-  // The answer was "check your email": the pill still offers Sign in, and no account is shown.
-  await expect(pillSignIn(page)).toBeVisible();
+  // The answer was "check your email": the sidebar still offers Sign in, and no account is shown.
+  await expect(await sidebarSignIn(page)).toBeVisible();
   await expect(accountMenuButton(page)).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   expect(fixture.state.sessionReads).toBe(reads);
@@ -160,7 +163,7 @@ test("signup: the prompt survives signup, email waiting and subsequent sign-in",
   const prompt = "A neighborhood repair workshop with beginner-friendly classes.";
   await page.goto("/");
   await page.getByRole("textbox", { name: "Your prompt", exact: true }).fill(prompt);
-  await pillSignIn(page).click();
+  await (await sidebarSignIn(page)).click();
   await page.getByRole("dialog").getByRole("link", { name: "Create account", exact: true }).click();
   await expect(
     page.getByText("Your idea is kept. It will be waiting when you’re signed in.", { exact: false }),
