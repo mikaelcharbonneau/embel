@@ -29,7 +29,7 @@ export const sharedHttpHelperHashes: Readonly<Record<string, readonly string[]>>
   ],
   "public.issue_shared_account_request(text,text,jsonb)": [
     "786692f06333a55000e014ab690874254ecab7fde5fa241b86bb59229bd92217",
-    "2fa4db06c3d1d83e6cd76e4e37125d9b8c6fa5f0e3a0e99eb36cee3bfe8c0a4e",
+    "f1e9434b8d4c764f159c6f5c4067a8d5a64d78847927218d961e20526ded0063",
   ],
   "fluid_private.shared_http_redeem(text,text,text,jsonb)": [
     "bf1cb6344be24a9b6b9ca46d1e8c48f911b0fde7ec07b5449918b3791c92c11d",

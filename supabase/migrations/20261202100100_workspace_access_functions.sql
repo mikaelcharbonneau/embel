@@ -2263,9 +2263,9 @@ begin
    or (p_lane='home' and p_action='resolve' and jsonb_array_length(p_arguments)=1 and jsonb_typeof(p_arguments->0)='array' and jsonb_array_length(p_arguments->0)<=5))
  then raise exception 'shared_http_scope_invalid' using errcode='22023'; end if;
  -- The workspace the request acts in: an Identity request's brand's, when the person belongs
- -- to it; a Home request's is the person's first workspace.
+ -- to it; a Home request's is the person's first workspace (its id is theirs).
  workspace:=case when p_lane='identity' then (select owner_id from public.projects where id=(p_arguments->>0)::uuid and fluid_private.person_is_member(owner,owner_id))
-  else fluid_private.first_workspace() end;
+  when fluid_private.person_is_member(owner,owner) then owner end;
  if workspace is null
   or p_lane='home' and p_action='readback' and not exists(select 1 from public.home_attachments where id=(p_arguments->>0)::uuid and owner_id=workspace)
  then raise exception 'shared_http_scope_missing' using errcode='P0002'; end if;
