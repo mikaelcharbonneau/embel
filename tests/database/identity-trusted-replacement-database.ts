@@ -31,6 +31,8 @@ const packetDependencies: Record<string, boolean> = {
   "fluid_private.identity_current_logo_brief(uuid,uuid)": true,
   "fluid_private.identity_job_logo_brief(uuid,uuid,uuid)": true,
   "fluid_private.shared_http_context_owner(text)": true,
+  // Workspaces, part 2: the writers check that the claimed person belongs to the workspace.
+  "fluid_private.is_member(uuid,boolean)": true,
 };
 const privateReads = ["fluid_private.identity_web_principals", "fluid_private.identity_system_applications"];
 const dependencies = [
@@ -226,8 +228,8 @@ export async function inspectIdentityReplacementCatalog(db: PGlite) {
     )
   ).rows;
   requireCatalog(
-    functions.length === 18,
-    "two entrypoints, nine invoker dependencies, two inherited worker identity functions, five shared Identity dependencies",
+    functions.length === 19,
+    "two entrypoints, nine invoker dependencies, two inherited worker identity functions, six shared Identity dependencies",
   );
   for (const fn of functions) {
     const entry = ["prepare_identity_transaction", "commit_identity_transaction"].includes(fn.name);
