@@ -9,14 +9,37 @@ import { creditsRenewDate } from "@/components/workspace/credits-message";
 export type BillingState =
   { status: "signed_out" | "loading" | "failed"; summary: null } | { status: "ready"; summary: BillingSummary };
 
+/** Sent when work that can spend credits has finished, so every credit count reads the balance again. */
+export const CREDITS_CHANGED_EVENT = "embel:credits-changed";
+
+export function notifyCreditsChanged() {
+  window.dispatchEvent(new Event(CREDITS_CHANGED_EVENT));
+}
+
 /**
- * The signed-in person's plan and credit balance, read once per account (and again when `refreshKey` changes).
- * Credits only, never money.
+ * The signed-in person's plan and credit balance, read once per account (and again when `refreshKey` changes). The
+ * sidebar shows it on every page, so it is read again after work that may have spent credits
+ * (`notifyCreditsChanged`) and when the window comes back (another tab may have spent some). A failed re-read keeps
+ * the balance already shown. Credits only, never money.
  */
 export function useBillingSummary(refreshKey = 0): BillingState {
   const { session } = useAccountSession();
   const userId = session.status === "ready" ? session.userId : null;
   const [loaded, setLoaded] = useState<{ key: string; state: BillingState } | null>(null);
+  const [reads, setReads] = useState(0);
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState === "visible") setReads((count) => count + 1);
+    };
+    window.addEventListener(CREDITS_CHANGED_EVENT, again);
+    window.addEventListener("focus", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener(CREDITS_CHANGED_EVENT, again);
+      window.removeEventListener("focus", again);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, []);
   const key = `${userId}:${refreshKey}`;
   useEffect(() => {
     if (!userId) return;
@@ -24,11 +47,16 @@ export function useBillingSummary(refreshKey = 0): BillingState {
     accountRequest("/api/billing", billingSummaryResponseSchema, { signal: controller.signal }).then(
       ({ billing }) => setLoaded({ key, state: { status: "ready", summary: billing } }),
       () => {
-        if (!controller.signal.aborted) setLoaded({ key, state: { status: "failed", summary: null } });
+        if (controller.signal.aborted) return;
+        setLoaded((current) =>
+          current?.key === key && current.state.status === "ready"
+            ? current
+            : { key, state: { status: "failed", summary: null } },
+        );
       },
     );
     return () => controller.abort();
-  }, [userId, key]);
+  }, [userId, key, reads]);
   if (!userId) return { status: session.status === "checking" ? "loading" : "signed_out", summary: null };
   return loaded?.key === key ? loaded.state : { status: "loading", summary: null };
 }

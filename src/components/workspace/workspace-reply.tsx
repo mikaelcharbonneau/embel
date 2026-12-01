@@ -16,6 +16,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { notifyCreditsChanged } from "@/components/billing/use-billing-summary";
 import { IconButton } from "@/components/ui/button";
 import type { StepReply } from "@/features/logo-creation/model/step-reply";
 
@@ -227,6 +228,13 @@ export function WorkspaceReplyBox({
         ? "Send prompt"
         : (action?.label ?? "Send prompt");
   const voice = useBrowserVoice();
+  // When Embel stops working, the work may have spent credits: the sidebar's count reads the balance again.
+  const isWorking = Boolean(working);
+  const wasWorking = useRef(isWorking);
+  useEffect(() => {
+    if (wasWorking.current && !isWorking) notifyCreditsChanged();
+    wasWorking.current = isWorking;
+  }, [isWorking]);
   const current = useRef({ value, onChange });
   useEffect(() => {
     current.current = { value, onChange };
