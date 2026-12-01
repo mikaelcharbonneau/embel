@@ -904,8 +904,9 @@ export function NamingApproachWidgets({
     // A marked name keeps Send, so the person can move on while more names are written.
     working: nameChoice && !seeds.length ? undefined : (writing ?? undefined),
   };
-  // Attached to the reply box: a pending or failed save shows there, never a Saved mark.
-  const saveNote = state.status === "saving" ? "Saving…" : state.status === "saved" ? null : "Changes need attention";
+  // Attached to the reply box: an answer being saved, or a save that failed, shows there; never a Saved mark. The
+  // quiet saves while choosing do not, so the choices do not jump at every click.
+  const saveNote = saveBlocked ? "Changes need attention" : working ? "Saving…" : null;
   const replyQuestion =
     step !== "review" ? (
       <>
