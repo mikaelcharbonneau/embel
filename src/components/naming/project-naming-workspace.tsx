@@ -7,12 +7,18 @@ import { GuidedThinking } from "@/components/workspace/guided-thinking";
 import styles from "./naming-chat.module.css";
 import { AccountStatus, useAccountSession, type VerifiedAccount } from "@/components/workspace/account-session";
 import { namingStrategyKey, type ProjectNameEntry } from "@/domain/project-naming";
-import { inlineNamingMessage, NamingApproachWidgets, type InlineNamingConversation } from "./naming-approach-widgets";
+import {
+  inlineNamingMessage,
+  NamingApproachWidgets,
+  type InlineNamingConversation,
+  type ReportedNameChoice,
+} from "./naming-approach-widgets";
 import { useNamingFeed } from "./use-naming-feed";
 import { NamingFeedResults, NamingFeedStatus } from "./naming-feed-results";
 import { NameDetails } from "./name-details";
 import { initialNamingView, namingViewNeedsReset, useProjectNaming } from "./use-project-naming";
 import { useCustomProjectNames } from "./use-custom-project-names";
+import { nameStylesById } from "./name-style";
 import { nameValueSchema, type NamingSource } from "@/domain/naming";
 
 /** Voice · Name inside the project conversation: the choices questions, then the names. */
@@ -77,6 +83,8 @@ function AccountProjectNaming({
   const [explorationStarted, setExplorationStarted] = useState(false);
   // A card (or Choose this name in its details) marks a name; Send in the reply box confirms it.
   const [pendingChoice, setPendingChoice] = useState<string | null>(null);
+  // A naming question on the reply box holds Send ("Continue"); Stop for names being written then shows here.
+  const [asking, setAsking] = useState(false);
   const manualNameDraft = useManualProjectNameDraft();
   const feed = useNamingFeed({
     account,
@@ -154,6 +162,8 @@ function AccountProjectNaming({
   custom.items.forEach(keep);
   feed.entries.forEach((row) => keep(row.entry));
   const names = [...lookup.values()].sort(createdOrder);
+  // One style per name for the tiles, the details and the chosen-name report.
+  const styleKeys = nameStylesById(names);
   const strategyKey = namingStrategyKey(project.context);
   const run = feed.state?.feed?.run ?? null;
   // Generation has started once; your own names alone do not count, so the last answer still starts it.
@@ -205,10 +215,10 @@ function AccountProjectNaming({
     if (chosenEntry.candidate.id === currentSelection?.candidate.id) inline.onNameConfirmed?.();
     else select(chosenEntry);
   };
-  // In the Workspace, Stop for the names being written is in the reply box, until a name is marked: Send then
-  // moves on with it and Stop stays beside the progress.
+  // In the Workspace, Stop for the names being written is in the reply box, until a name is marked or a naming
+  // question is open on the reply box: Send then moves on with it and Stop stays beside the progress.
   const writingNames = ["starting", "active", "stopping"].includes(feed.status.kind);
-  const stopInReplyBox = inline.reply === "workspace" && !(namesShown && chosenEntry);
+  const stopInReplyBox = inline.reply === "workspace" && !(namesShown && chosenEntry) && !asking;
   const chat = overview.readiness.ready ? (
     <NamingApproachWidgets
       inline={inline}
@@ -217,6 +227,7 @@ function AccountProjectNaming({
           ? { name: chosenEntry.candidate.value, onContinue: confirmName, disabled: pending || blocked }
           : null
       }
+      onAsking={setAsking}
       working={
         writingNames
           ? {
@@ -299,6 +310,7 @@ function AccountProjectNaming({
       key={inspected.candidate.id}
       account={account}
       entry={inspected}
+      styleKey={styleKeys.get(inspected.candidate.id)}
       chosen={chosenEntry?.candidate.id === inspected.candidate.id}
       earlierContext={inspected.candidate.strategyKey !== strategyKey}
       pending={pending}
@@ -382,6 +394,7 @@ function AccountProjectNaming({
             onSelect={(entry) => setPendingChoice(entry.candidate.id)}
             onInspect={setPreviewEntry}
             manual={manual || undefined}
+            styleKeys={styleKeys}
           />,
           inline.results,
         )}
@@ -392,6 +405,7 @@ function AccountProjectNaming({
                 candidateId: chosenEntry.candidate.id,
                 name: chosenEntry.candidate.value,
                 current: chosenEntry.candidate.id === currentSelection?.candidate.id,
+                styleKey: styleKeys.get(chosenEntry.candidate.id) ?? null,
               }
             : null
         }
@@ -407,17 +421,19 @@ function NameChoiceReport({
   choice,
   onChoice,
 }: {
-  choice: { candidateId: string; name: string; current: boolean } | null;
+  choice: ReportedNameChoice | null;
   onChoice?: InlineNamingConversation["onNameChoice"];
 }) {
   const report = useRef(onChoice);
   useLayoutEffect(() => {
     report.current = onChoice;
   });
-  const { candidateId, name, current } = choice ?? {};
+  const { candidateId, name, current, styleKey } = choice ?? {};
   useEffect(() => {
-    report.current?.(candidateId && name ? { candidateId, name, current: Boolean(current) } : null);
-  }, [candidateId, name, current]);
+    report.current?.(
+      candidateId && name ? { candidateId, name, current: Boolean(current), styleKey: styleKey ?? null } : null,
+    );
+  }, [candidateId, name, current, styleKey]);
   useEffect(() => () => report.current?.(null), []);
   return null;
 }

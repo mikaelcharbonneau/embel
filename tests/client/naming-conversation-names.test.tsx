@@ -17,7 +17,7 @@ import {
   namingStrategyKey,
   type ProjectNameEntry,
 } from "@/domain/project-naming";
-import { initialNamingPreferencesV2 } from "@/domain/naming-brain-preferences";
+import { initialNamingPreferencesV2, NAMING_APPROACHES } from "@/domain/naming-brain-preferences";
 import {
   NAMING_GENERATION_CAUTION,
   type NamingFeedEntry,
@@ -306,6 +306,15 @@ beforeEach(() => {
           return Response.json({}, { status: 503 });
         }
         return Response.json({ entry });
+      }
+      if (url.pathname === `${base}/preferences`) {
+        const version = body.expectedPreferencesVersion + 1;
+        state = {
+          ...state,
+          preferences: { ...owned, version, preferences: body.preferences, createdAt: when },
+          session: { ...state.session!, currentPreferencesVersion: version },
+        };
+        return Response.json({ session: state.session, preferences: state.preferences });
       }
       if (url.pathname === `${base}/view`) {
         const refusal = refuseView.shift();
@@ -910,5 +919,175 @@ describe("in the Workspace's reply box", () => {
     await renderInWorkspace();
     await click("Details for Synthetic 1");
     expect(overlay.querySelector(".e-workspace__overlay dialog[open] h2")?.textContent).toBe("Synthetic 1");
+  });
+});
+
+describe("with the naming questions on the reply box", () => {
+  let question: HTMLDivElement;
+  const reported = vi.fn();
+  function Harness() {
+    const registry = useReplyRegistry();
+    const [value, setValue] = useState("");
+    return (
+      <WorkspaceReplyRegistry.Provider value={registry.register}>
+        <ProjectNamingWorkspace
+          projectId={projectId}
+          inline={{
+            ...hosts,
+            question,
+            reply: "workspace",
+            onQuestion: vi.fn(),
+            onCanvas: vi.fn(),
+            onNameConfirmed,
+            onNameChoice: reported,
+          }}
+        />
+        <WorkspaceReplyBox
+          value={value}
+          onChange={setValue}
+          action={registry.action}
+          textDisabled={!registry.action?.onSendText}
+        />
+      </WorkspaceReplyRegistry.Provider>
+    );
+  }
+  /** Nothing answered yet: the conversation opens on the first naming question. */
+  function unanswered() {
+    const viewState = state.session!.viewState;
+    state = {
+      ...state,
+      preferences: { ...state.preferences!, preferences: initialNamingPreferencesV2(state.project.context) },
+      session: {
+        ...state.session!,
+        viewState: { ...viewState, namingChat: { ...viewState.namingChat!, confirmed: {} } },
+      },
+    };
+  }
+  async function settle() {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+  }
+  async function renderAttached() {
+    question = document.createElement("div");
+    host.append(question);
+    reported.mockReset();
+    await act(async () => root.render(<Harness />));
+    await settle();
+  }
+  const reply = () => host.querySelector<HTMLFormElement>('form[aria-label="Reply"]')!;
+  const send = () => reply().querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const heading = () => hosts.messages.querySelector("#project-naming-preferences-heading")?.textContent;
+  const option = (label: string) =>
+    [...question.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.startsWith(label))!;
+
+  it("asks in the conversation, puts the choices on the reply box and answers with Send", async () => {
+    unanswered();
+    await renderAttached();
+    expect(heading()).toBe("Which approaches would you like to explore?");
+    // The conversation keeps the question as a plain message: no choices and no Continue of its own.
+    expect(hosts.messages.querySelector('[aria-label="Naming approaches"]')).toBeNull();
+    expect([...hosts.messages.querySelectorAll("button")].map((item) => item.textContent)).not.toContain("Continue");
+    expect(question.querySelector(".reply-question__title")?.textContent).toBe("Naming approaches");
+    expect(question.querySelector(".reply-question__hint")?.textContent).toBe("Choose any that apply");
+    expect(question.querySelector(".reply-question__meta")?.textContent).toBe(
+      `0 of ${NAMING_APPROACHES.length} selected`,
+    );
+    const group = question.querySelector('.reply-question__body [role="group"][aria-label="Naming approaches"]');
+    expect(group?.querySelectorAll("button[aria-pressed]")).toHaveLength(NAMING_APPROACHES.length);
+    // Send is Continue, and needs an approach, as the old Continue did.
+    expect(send().getAttribute("aria-label")).toBe("Continue");
+    expect(send().disabled).toBe(true);
+    await act(async () => option("Real words").click());
+    await act(async () => option("Phrases").click());
+    expect(question.querySelector(".reply-question__meta")?.textContent).toBe(
+      `2 of ${NAMING_APPROACHES.length} selected`,
+    );
+    expect(send().disabled).toBe(false);
+    await act(async () => send().click());
+    await settle();
+    expect(posts("/preferences").at(-1)?.body?.preferences).toMatchObject({ approaches: ["real_words", "phrases"] });
+    expect(posts("/view").at(-1)?.body?.viewState).toMatchObject({
+      namingChat: { confirmed: { approaches: JSON.stringify(["phrases", "real_words"]) } },
+    });
+
+    // One click answers the single-choice question, once, and focus moves to the next question's choices.
+    expect(heading()).toBe("How closely should names connect to the business?");
+    const directness = question.querySelector('[role="radiogroup"][aria-label="Name directness"]')!;
+    expect(directness).not.toBeNull();
+    expect(document.activeElement).toBe(directness.querySelector('[role="radio"]'));
+    expect(question.querySelector(".reply-question__hint")?.textContent).toBe("Choose one to continue");
+    const views = posts("/view").length;
+    const direct = option("Direct");
+    await act(async () => {
+      direct.click();
+      direct.click();
+    });
+    await settle();
+    expect(posts("/view")).toHaveLength(views + 1);
+    expect(posts("/preferences").at(-1)?.body?.preferences).toMatchObject({ directness: "direct" });
+    expect(posts("/view").at(-1)?.body?.viewState).toMatchObject({
+      namingChat: { confirmed: { directness: JSON.stringify("direct") } },
+    });
+
+    // The last question's Continue starts the first names.
+    expect(heading()).toBe("Any length limits or text to include or avoid?");
+    expect(question.querySelector(".reply-question__title")?.textContent).toBe("Length and text");
+    expect(question.querySelector(".reply-question__body textarea")).not.toBeNull();
+    expect(posts("/feed/ensure")).toHaveLength(0);
+    expect(send().getAttribute("aria-label")).toBe("Continue");
+    await act(async () => send().click());
+    await settle();
+    expect(posts("/feed/ensure").map((row) => row.body)).toMatchObject([{ kind: "initial", seedIds: [] }]);
+    // No question is open now: the reply box carries the names (Stop while they are written).
+    expect(question.childElementCount).toBe(0);
+    expect(reply().querySelector('button[aria-label="Stop writing names"]')).not.toBeNull();
+  });
+
+  it("keeps Stop for names being written in the conversation while a question holds Send", async () => {
+    unanswered();
+    server = { ...server, run: run({ savedCount: 1 }), entries: [generated(1)] };
+    await renderAttached();
+    expect(heading()).toBe("Which approaches would you like to explore?");
+    expect(send().getAttribute("aria-label")).toBe("Continue");
+    expect(reply().querySelector('button[aria-label="Stop writing names"]')).toBeNull();
+    const stop = [...hosts.messages.querySelectorAll<HTMLButtonElement>("button")].find(
+      (item) => item.textContent === "Stop",
+    );
+    expect(stop).toBeDefined();
+    await act(async () => stop!.click());
+    expect(posts("/feed/stop")).toHaveLength(1);
+  });
+
+  it("opens a name's details as a modal dialog with the name in its tile's style, and reports that style", async () => {
+    server = {
+      ...server,
+      run: run({ state: "succeeded", savedCount: 3, finishedAt: when }),
+      entries: [generated(1), generated(2), generated(3)],
+    };
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
+    try {
+      await renderAttached();
+      // Every naming question is answered: nothing waits on the reply box.
+      expect(question.childElementCount).toBe(0);
+      const tile = hosts.results.querySelector<HTMLElement>(`#project-name-${id(101)}`)!;
+      const style = tile.dataset.nameStyle;
+      expect(style).toBeTruthy();
+      await click("Details for Synthetic 1");
+      const dialog = namePreview(host)!;
+      expect(showModal).toHaveBeenCalledOnce();
+      expect(dialog.closest(".e-workspace__overlay")).toBeNull();
+      expect(dialog.querySelector<HTMLElement>("[data-name-style]")?.dataset.nameStyle).toBe(style);
+      await click("Close name details");
+      await act(async () => tile.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+      expect(reported).toHaveBeenLastCalledWith({
+        candidateId: id(101),
+        name: "Synthetic 1",
+        current: false,
+        styleKey: style,
+      });
+    } finally {
+      showModal.mockRestore();
+    }
   });
 });

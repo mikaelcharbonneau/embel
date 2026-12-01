@@ -52,8 +52,12 @@ export type InlineNamingConversation = {
   /** Below the naming questions: Embel's message with the names themselves. */
   results: HTMLDivElement | null;
   /**
-   * Attached to the reply box: where the current naming question's options render. Embel's question text stays in
-   * `messages`. Without it the options render with the question, in `messages`.
+   * Attached to the reply box: where the current naming question's options render (with `reply: "workspace"`).
+   * Embel's question text stays in `messages` as a plain message, and Send in the reply box answers ("Continue").
+   * The host gets `.reply-question__head` (`__title`, `__hint`, optional `__meta`), `.reply-question__body` (the
+   * options) and, when there is something to show, `.reply-question__foot`; it is left empty when no naming question
+   * is open. Pass `null` while the host is not mounted. Without the key the options render with the question, in
+   * `messages`, with their own Continue button.
    */
   question?: HTMLElement | null;
   /** Where the naming composer renders. Unused when `reply` is "workspace". */
@@ -73,17 +77,25 @@ export type InlineNamingConversation = {
    */
   overlay?: HTMLElement | null;
   /**
-   * Reports the chosen name (marked on its card, not yet confirmed) or null, for a reply box that shows it as a chip.
+   * Reports the chosen name (marked on its tile, not yet confirmed) or null, for a reply box that shows it as a chip.
    * Called only when the choice changes.
    */
-  onNameChoice?: (choice: { candidateId: string; name: string; current: boolean } | null) => void;
+  onNameChoice?: (choice: ReportedNameChoice | null) => void;
 };
+/**
+ * The chosen name as `onNameChoice` reports it. `current`: it is already the project's name. `styleKey`: its style
+ * in the names; pass it to `NameStyleChip` (name-style.tsx) so the chip matches the name's tile.
+ */
+export type ReportedNameChoice = { candidateId: string; name: string; current: boolean; styleKey: string | null };
 
 export function inlineNamingMessage(host: InlineNamingConversation, content: ReactNode) {
   return host.messages && createPortal(content, host.messages);
 }
 
 const hidden = () => null;
+/** The first control of a question's options, for focus after the previous answer. */
+const firstChoice =
+  'button[tabindex="0"], button:not([tabindex]):not(:disabled), input:not(:disabled), textarea:not(:disabled)';
 const directness: { id: NamingDirectness; label: string; description: string }[] = [
   { id: "direct", label: "Direct", description: "Make the offering easy to recognize." },
   { id: "suggestive", label: "Suggestive", description: "Hint at an outcome, feeling or association." },
@@ -98,6 +110,30 @@ const questions: Record<Step, string> = {
   fragments: "Any text to include or avoid?",
   review: "Your naming direction",
 };
+/** The heading of a question's options on the reply box; Embel's question itself is in the conversation. */
+const replyQuestions: Record<Exclude<Step, "review">, { title: string; hint: string }> = {
+  approaches: { title: "Naming approaches", hint: "Choose any that apply" },
+  directness: { title: "Name directness", hint: "Choose one to continue" },
+  language: { title: "Language", hint: "Choose one" },
+  length: { title: "Length and text", hint: "All optional: continue to allow any length" },
+  fragments: { title: "Text to include or avoid", hint: "All optional" },
+};
+/** What the saved choices allow, and whether the question on screen is answered well enough to continue. */
+function checkPreferences(step: Step, value: NamingPreferencesV2) {
+  const parsed = namingPreferencesV2Schema.safeParse({
+    ...value,
+    sourceLanguages: value.sourceLanguages.filter((item) => item.trim()),
+    requiredText: value.requiredText.filter((item) => item.trim()),
+    excludedText: value.excludedText.filter((item) => item.trim()),
+  });
+  const readiness = parsed.success ? getNamingPreferencesReadiness(parsed.data) : { ready: false, missing: [] };
+  const invalid =
+    !parsed.success ||
+    (step === "approaches" && !value.approaches.length) ||
+    (step === "directness" && !value.directness) ||
+    (step === "length" && !readiness.ready);
+  return { readiness, invalid };
+}
 function answer(step: Step, value: NamingPreferencesV2) {
   switch (step) {
     case "approaches":
@@ -197,11 +233,17 @@ export function NamingApproachWidgets({
   manualName,
   nameChoice,
   working: writing,
+  onAsking,
 }: {
   /** The chosen name: the reply box shows it, and Send with nothing typed moves on with it. */
   nameChoice?: NameChoice | null;
   /** Names are being written: in the Workspace's reply box, Stop takes Send's place. */
   working?: WorkspaceReplyAction["working"];
+  /**
+   * With the options on the reply box: true while a question holds Send ("Continue"). Stop for names being written
+   * then shows in the conversation instead of in the reply box.
+   */
+  onAsking?: (asking: boolean) => void;
   memory: NamingBrainMemory;
   account: NamingAccount;
   projectId: string;
@@ -252,6 +294,15 @@ export function NamingApproachWidgets({
     onInlineQuestion(questionId);
     return () => onInlineQuestion(null);
   }, [connected, onInlineQuestion, questionId]);
+  // With a question host on the Workspace's reply box, each question's options attach to it and Send answers.
+  const attached = inline?.reply === "workspace" && inline.question !== undefined;
+  const questionHost = attached ? (inline.question ?? null) : null;
+  const asking = attached && connected && step !== "review";
+  useLayoutEffect(() => {
+    if (!onAsking) return;
+    onAsking(asking);
+    return () => onAsking(false);
+  }, [asking, onAsking]);
   const [appliedChoices, setAppliedChoices] = useState<string | null>(null);
   const [choicesOpen, setChoicesOpen] = useState(false);
   useEffect(
@@ -261,12 +312,17 @@ export function NamingApproachWidgets({
   useLayoutEffect(() => {
     const transition = transitionFocus.current;
     if (!transition || transition.step !== step) return;
+    // On the reply box the next question's first choice takes focus once its choices are enabled again (the
+    // conversation announces the question); otherwise the question itself does.
+    if (questionHost && working) return;
     transitionFocus.current = null;
     // Announce the committed question before paint. A save may have been pending
     // while the user moved to the composer, so only retain the original focus intent.
     if (document.activeElement === transition.from || document.activeElement === document.body)
-      active.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: embedded });
-  }, [step, embedded]);
+      (
+        questionHost?.querySelector<HTMLElement>(firstChoice) ?? active.current?.querySelector<HTMLElement>("h2")
+      )?.focus({ preventScroll: embedded });
+  }, [step, embedded, questionHost, working]);
   useEffect(() => {
     const area = transcript.current,
       target = active.current;
@@ -290,23 +346,20 @@ export function NamingApproachWidgets({
     sequence = namingChatQuestions(),
     instruction = record.steeringDraft.instruction,
     seeds = record.steeringDraft.candidateIds;
-  const parsed = namingPreferencesV2Schema.safeParse({
-    ...value,
-    sourceLanguages: value.sourceLanguages.filter((item) => item.trim()),
-    requiredText: value.requiredText.filter((item) => item.trim()),
-    excludedText: value.excludedText.filter((item) => item.trim()),
-  });
-  const readiness = parsed.success ? getNamingPreferencesReadiness(parsed.data) : { ready: false, missing: [] };
+  const { readiness, invalid } = checkPreferences(step, value);
   const patch = (next: Partial<NamingPreferencesV2>) =>
     memory.editPreferences(account, projectId, { ...value, ...next });
-  const invalid =
-    !parsed.success ||
-    (step === "approaches" && !value.approaches.length) ||
-    (step === "directness" && !value.directness) ||
-    (step === "length" && !readiness.ready);
   const saveBlocked = state.status === "error" || state.status === "conflict";
-  async function confirm() {
-    if (lock.current || blocked || invalid || saveBlocked || step === "review") return;
+  /** Confirms the question on screen; `next` is a choice made with this same click, not yet in `value`. */
+  async function confirm(next: Partial<NamingPreferencesV2> = {}) {
+    if (
+      lock.current ||
+      blocked ||
+      saveBlocked ||
+      step === "review" ||
+      checkPreferences(step, { ...value, ...next }).invalid
+    )
+      return;
     const focusFrom = document.activeElement;
     lock.current = true;
     setWorking(true);
@@ -413,6 +466,12 @@ export function NamingApproachWidgets({
       if (memory.isCurrent(account)) setWorking(false);
     }
   }
+  /** On the reply box a single choice answers at once: one click chooses and continues, once. */
+  function answerDirectness(next: NamingDirectness) {
+    if (lock.current || blocked || working || saveBlocked) return;
+    patch({ directness: next });
+    void confirm({ directness: next });
+  }
   function revisit(next: Step) {
     transitionFocus.current = { step: next, from: document.activeElement };
     memory.setChatProgress(account, projectId, { ...progress, activeStep: next });
@@ -433,6 +492,114 @@ export function NamingApproachWidgets({
       <strong>Naming choices</strong>
       <span>{choicesSummary(value)}</span>
     </button>
+  );
+  // The last step offers to start (or retry, or apply changed choices) when names are not being explored with them.
+  const reviewOffered = step === "review" && !generationUnavailable && (!exploring || hasUpdatedChoices);
+  const reviewReady = !(blocked || working || !runtimeReady || !readiness.ready || saveBlocked);
+  const reviewLabel = exploring
+    ? "Apply updated choices"
+    : record.feed.pending || record.feed.error
+      ? "Retry generation"
+      : "Generate names";
+  // On the reply box, Send carries it unless a marked name or "More like" names already hold Send.
+  const reviewOnSend = attached && reviewOffered && !nameChoice && !seeds.length;
+  const options = (
+    <>
+      {step === "approaches" ? (
+        <div className="guided-choice-widget">
+          <div className="naming-approach-options" role="group" aria-label="Naming approaches">
+            {NAMING_APPROACHES.map((approach) => (
+              <button
+                type="button"
+                key={approach.id}
+                className="naming-approach-option"
+                aria-pressed={value.approaches.includes(approach.id)}
+                disabled={blocked || working}
+                onClick={() =>
+                  patch({
+                    approaches: value.approaches.includes(approach.id)
+                      ? value.approaches.filter((item) => item !== approach.id)
+                      : [...value.approaches, approach.id],
+                  })
+                }
+              >
+                <strong>{approach.label}</strong>
+                <span>{approach.description}</span>
+                {approach.examples.length ? <small>{approach.examples.join(", ")}</small> : null}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {step === "directness" ? (
+        <fieldset className="naming-directness" role="radiogroup" aria-label="Name directness">
+          <legend className="sr-only">{questions.directness}</legend>
+          {directness.map((choice, index) => (
+            <button
+              tabIndex={value.directness === choice.id || (value.directness === null && index === 0) ? 0 : -1}
+              onKeyDown={(event) => {
+                const delta =
+                  event.key === "ArrowRight" || event.key === "ArrowDown"
+                    ? 1
+                    : event.key === "ArrowLeft" || event.key === "ArrowUp"
+                      ? -1
+                      : 0;
+                if (!delta && event.key !== "Home" && event.key !== "End") return;
+                event.preventDefault();
+                const next =
+                  event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? directness.length - 1
+                      : (index + delta + directness.length) % directness.length;
+                patch({ directness: directness[next]!.id });
+                event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
+              }}
+              role="radio"
+              type="button"
+              key={choice.id}
+              aria-checked={value.directness === choice.id}
+              disabled={blocked || working}
+              onClick={() => (attached ? answerDirectness(choice.id) : patch({ directness: choice.id }))}
+            >
+              <strong>{choice.label}</strong>
+              <span>{choice.description}</span>
+            </button>
+          ))}
+        </fieldset>
+      ) : null}
+
+      {step === "length" && (
+        <div className={styles.lengthForm}>
+          <NamingLengthRange value={value} disabled={blocked || working} onChange={patch} />
+          <div className={styles.fragmentFields}>
+            <label>
+              Text to include <span>(optional)</span>
+              <textarea
+                rows={2}
+                maxLength={3200}
+                value={value.requiredText.join("\n")}
+                disabled={blocked || working}
+                onChange={(event) => patch({ requiredText: event.target.value.split("\n") })}
+              />
+            </label>
+            <label>
+              Text to avoid <span>(optional)</span>
+              <textarea
+                rows={2}
+                maxLength={3200}
+                value={value.excludedText.join("\n")}
+                disabled={blocked || working}
+                onChange={(event) => patch({ excludedText: event.target.value.split("\n") })}
+              />
+            </label>
+          </div>
+        </div>
+      )}
+      {readiness.missing.includes("conflicting_text") || readiness.missing.includes("impossible_length") ? (
+        <p role="alert">Review required text, excluded text and length limits so they can work together.</p>
+      ) : null}
+    </>
   );
   const messages = (
     <>
@@ -511,149 +678,57 @@ export function NamingApproachWidgets({
         className={`${styles.active}${inline ? " flow-enter " + styles.inlineTurn : ""}`}
       >
         <Assistant>
-          <div className={inline ? styles.questionCard : undefined}>
-            <h2 id="project-naming-preferences-heading" tabIndex={-1}>
-              {questions[step]}
-            </h2>
-            {step === "approaches" ? (
-              <div className="guided-choice-widget">
-                <div className="naming-approach-options" role="group" aria-label="Naming approaches">
-                  {NAMING_APPROACHES.map((approach) => (
-                    <button
-                      type="button"
-                      key={approach.id}
-                      className="naming-approach-option"
-                      aria-pressed={value.approaches.includes(approach.id)}
-                      disabled={blocked || working}
-                      onClick={() =>
-                        patch({
-                          approaches: value.approaches.includes(approach.id)
-                            ? value.approaches.filter((item) => item !== approach.id)
-                            : [...value.approaches, approach.id],
-                        })
-                      }
-                    >
-                      <strong>{approach.label}</strong>
-                      <span>{approach.description}</span>
-                      {approach.examples.length ? <small>{approach.examples.join(", ")}</small> : null}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            {step === "directness" ? (
-              <fieldset className="naming-directness" role="radiogroup" aria-label="Name directness">
-                <legend className="sr-only">{questions.directness}</legend>
-                {directness.map((choice, index) => (
+          {attached ? (
+            <>
+              <h2 id="project-naming-preferences-heading" tabIndex={-1}>
+                {questions[step]}
+              </h2>
+              {step === "review" && generationUnavailable && generationStatus}
+            </>
+          ) : (
+            <div className={inline ? styles.questionCard : undefined}>
+              <h2 id="project-naming-preferences-heading" tabIndex={-1}>
+                {questions[step]}
+              </h2>
+              {options}
+              <div className={styles.stepActions}>
+                <p className={`naming-save-status ${styles.save}`} role="status">
+                  {state.status === "saved" ? (
+                    state.saved?.preferences.version === 2 ? (
+                      <>
+                        <Icon name="check" size="sm" />
+                        Saved
+                      </>
+                    ) : null
+                  ) : state.status === "saving" ? (
+                    "Saving…"
+                  ) : (
+                    "Changes need attention"
+                  )}
+                </p>
+                {step !== "review" ? (
                   <button
-                    tabIndex={value.directness === choice.id || (value.directness === null && index === 0) ? 0 : -1}
-                    onKeyDown={(event) => {
-                      const delta =
-                        event.key === "ArrowRight" || event.key === "ArrowDown"
-                          ? 1
-                          : event.key === "ArrowLeft" || event.key === "ArrowUp"
-                            ? -1
-                            : 0;
-                      if (!delta && event.key !== "Home" && event.key !== "End") return;
-                      event.preventDefault();
-                      const next =
-                        event.key === "Home"
-                          ? 0
-                          : event.key === "End"
-                            ? directness.length - 1
-                            : (index + delta + directness.length) % directness.length;
-                      patch({ directness: directness[next]!.id });
-                      event.currentTarget.parentElement
-                        ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
-                        [next]?.focus();
-                    }}
-                    role="radio"
                     type="button"
-                    key={choice.id}
-                    aria-checked={value.directness === choice.id}
-                    disabled={blocked || working}
-                    onClick={() => patch({ directness: choice.id })}
+                    className="button primary"
+                    disabled={blocked || working || invalid || saveBlocked}
+                    onClick={() => void confirm()}
                   >
-                    <strong>{choice.label}</strong>
-                    <span>{choice.description}</span>
+                    {working ? "Saving…" : "Continue"}
                   </button>
-                ))}
-              </fieldset>
-            ) : null}
-
-            {step === "length" && (
-              <div className={styles.lengthForm}>
-                <NamingLengthRange value={value} disabled={blocked || working} onChange={patch} />
-                <div className={styles.fragmentFields}>
-                  <label>
-                    Text to include <span>(optional)</span>
-                    <textarea
-                      rows={2}
-                      maxLength={3200}
-                      value={value.requiredText.join("\n")}
-                      disabled={blocked || working}
-                      onChange={(event) => patch({ requiredText: event.target.value.split("\n") })}
-                    />
-                  </label>
-                  <label>
-                    Text to avoid <span>(optional)</span>
-                    <textarea
-                      rows={2}
-                      maxLength={3200}
-                      value={value.excludedText.join("\n")}
-                      disabled={blocked || working}
-                      onChange={(event) => patch({ excludedText: event.target.value.split("\n") })}
-                    />
-                  </label>
-                </div>
+                ) : reviewOffered ? (
+                  <button
+                    type="button"
+                    className="button primary"
+                    disabled={!reviewReady}
+                    onClick={() => void proceed()}
+                  >
+                    {working ? "Checking generation…" : reviewLabel}
+                  </button>
+                ) : null}
               </div>
-            )}
-            {readiness.missing.includes("conflicting_text") || readiness.missing.includes("impossible_length") ? (
-              <p role="alert">Review required text, excluded text and length limits so they can work together.</p>
-            ) : null}
-            <div className={styles.stepActions}>
-              <p className={`naming-save-status ${styles.save}`} role="status">
-                {state.status === "saved" ? (
-                  state.saved?.preferences.version === 2 ? (
-                    <>
-                      <Icon name="check" size="sm" />
-                      Saved
-                    </>
-                  ) : null
-                ) : state.status === "saving" ? (
-                  "Saving…"
-                ) : (
-                  "Changes need attention"
-                )}
-              </p>
-              {step !== "review" ? (
-                <button
-                  type="button"
-                  className="button primary"
-                  disabled={blocked || working || invalid || saveBlocked}
-                  onClick={() => void confirm()}
-                >
-                  {working ? "Saving…" : "Continue"}
-                </button>
-              ) : !generationUnavailable && (!exploring || hasUpdatedChoices) ? (
-                <button
-                  type="button"
-                  className="button primary"
-                  disabled={blocked || working || !runtimeReady || !readiness.ready || saveBlocked}
-                  onClick={() => void proceed()}
-                >
-                  {working
-                    ? "Checking generation…"
-                    : exploring
-                      ? "Apply updated choices"
-                      : record.feed.pending || record.feed.error
-                        ? "Retry generation"
-                        : "Generate names"}
-                </button>
-              ) : null}
+              {step === "review" && generationUnavailable && generationStatus}
             </div>
-            {step === "review" && generationUnavailable && generationStatus}
-          </div>
+          )}
         </Assistant>
       </div>
       {value.notes ? (
@@ -829,11 +904,71 @@ export function NamingApproachWidgets({
     // A marked name keeps Send, so the person can move on while more names are written.
     working: nameChoice && !seeds.length ? undefined : (writing ?? undefined),
   };
+  // Attached to the reply box: an answer being saved, or a save that failed, shows there; never a Saved mark. The
+  // quiet saves while choosing do not, so the choices do not jump at every click.
+  const saveNote = saveBlocked ? "Changes need attention" : working ? "Saving…" : null;
+  const replyQuestion =
+    step !== "review" ? (
+      <>
+        <div className="reply-question__head">
+          <p className="reply-question__title">{replyQuestions[step].title}</p>
+          <p className="reply-question__hint">{replyQuestions[step].hint}</p>
+          {step === "approaches" && (
+            <p className="reply-question__meta">
+              {value.approaches.length} of {NAMING_APPROACHES.length} selected
+            </p>
+          )}
+        </div>
+        <div className={`reply-question__body ${styles.replyOptions}`}>{options}</div>
+        {saveNote && (
+          <div className="reply-question__foot">
+            <p className="naming-save-status" role="status">
+              {saveNote}
+            </p>
+          </div>
+        )}
+      </>
+    ) : reviewOffered && !reviewOnSend ? (
+      <>
+        <div className="reply-question__head">
+          <p className="reply-question__title">{questions.review}</p>
+          <p className="reply-question__hint">{choicesSummary(value)}</p>
+        </div>
+        <div className="reply-question__foot">
+          <button
+            type="button"
+            className="button secondary small"
+            disabled={!reviewReady}
+            onClick={() => void proceed()}
+          >
+            {working ? "Checking generation…" : reviewLabel}
+          </button>
+        </div>
+      </>
+    ) : null;
+  const typed = textBlocked ? undefined : (text: string) => send(text);
+  const action: WorkspaceReplyAction = asking
+    ? {
+        placeholder: "Add a thought or naming guidance…",
+        label: "Continue",
+        onSend: blocked || working || invalid || saveBlocked ? undefined : () => void confirm(),
+        onSendText: typed,
+      }
+    : reviewOnSend
+      ? {
+          placeholder: "Add a thought or naming guidance…",
+          label: reviewLabel,
+          onSend: reviewReady ? () => void proceed() : undefined,
+          onSendText: typed,
+          working: writing ?? undefined,
+        }
+      : workspaceReply;
   const reply =
     inline?.reply === "workspace" ? (
       <>
-        <NamingWorkspaceReply action={workspaceReply} />
+        <NamingWorkspaceReply action={attached ? action : workspaceReply} />
         {composerError && inlineNamingMessage(inline, <p role="alert">{composerError}</p>)}
+        {questionHost && replyQuestion && createPortal(replyQuestion, questionHost)}
       </>
     ) : (
       inline?.composer && createPortal(composer, inline.composer)
