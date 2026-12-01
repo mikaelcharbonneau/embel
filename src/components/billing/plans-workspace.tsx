@@ -355,9 +355,7 @@ function OwnedPlans({ account, returnState }: { account: VerifiedAccount; return
         <LoadingPlans />
       ) : null}
       {summary && plan && !manage && (
-        <InlineMessage live={false} className="plans-read-only">
-          Only the workspace owner can change the plan.
-        </InlineMessage>
+        <InlineMessage live={false}>Only the workspace owner can change the plan.</InlineMessage>
       )}
       {summary && plan ? (
         <PlanGrid
