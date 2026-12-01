@@ -24,6 +24,8 @@ the document.
   interface design (left sidebar, questions on the reply box, results in a side panel, sharp flat look).
 - [workspaces.md](workspaces.md): workspaces (people sharing brands, credits and a plan): the owner's
   decisions, the data model and the phases still to build.
+- [workspaces-part2-contract.md](workspaces-part2-contract.md): the membership helpers, the
+  `p_workspace_id` overloads and the columns part 2 adds, with their errors, for parts 3 to 6.
 - [brand-journey-redesign-plan-20261106.md](brand-journey-redesign-plan-20261106.md): the November 6
   plan; its navigation, shape and layout parts are replaced by the December 1 design above.
 

@@ -68,13 +68,40 @@ Each part is its own pull request and leaves the app working.
 | Part | What | Status |
 | --- | --- | --- |
 | 0 | Production email (Resend for Supabase Auth; a sending-only `RESEND_API_KEY` on Vercel Production for the app's own emails) | Done December 1 |
-| 1 | Foundation: tables, a first workspace per account, foreign keys to workspaces, orphaned-file cleanup and account purge aware of workspaces (`20261201200000_workspaces_foundation.sql`) | This change |
-| 2 | Access by membership: policies, storage rules and ~100 functions check membership instead of `owner_id = auth.uid()`; `start_generation` records who asked and keeps daily limits per person | To do |
+| 1 | Foundation: tables, a first workspace per account, foreign keys to workspaces, orphaned-file cleanup and account purge aware of workspaces (`20261201200000_workspaces_foundation.sql`) | Done |
+| 2 | Access by membership: policies, storage rules and ~100 functions check membership instead of `owner_id = auth.uid()`; `start_generation` records who asked and keeps daily limits per person (`20261202100000` to `20261202100200`; contract in [workspaces-part2-contract.md](workspaces-part2-contract.md)) | This change |
 | 3 | Switcher in the sidebar, create, rename and delete a workspace, Workspace settings; Projects, Library and Home scoped to the current workspace | To do |
 | 4 | Billing per workspace: one Stripe customer per workspace, owner-only checkout and portal, free credits on the first workspace only, member limits | To do |
 | 5 | Members and invitations: email (the app's mail module, Resend in production, Mailpit locally) and invite links, accept page, remove and leave ([workspace-invitations.md](workspace-invitations.md), `20261202130000_workspace_invitations.sql`) | Built December 2 |
 | 6 | Transfer ownership; move a brand between workspaces | To do |
 | 7 | Records and the full-journey test in a shared workspace | To do |
+
+## Access by membership (part 2)
+
+- **Policies.** Every row-level security policy of a workspace table checks
+  `owner_id = any ((select fluid_private.member_workspace_ids())::uuid[])`. Person tables (the
+  profile, export requests, the shared write lanes' sessions, the retired workers' principals)
+  keep `auth.uid()`. The classification of every table with an owner column, and the decision
+  for every function, are reviewed in `scripts/db/workspace-functions.mjs`.
+- **Functions.** About 100 functions were generated from their previous bodies by
+  `scripts/db/workspace-convert.mjs`. One that acts on a brand, design asset, job or run acts in
+  that row's workspace when the caller belongs to it; anyone else acts, as before, in their own
+  first workspace, where the row is not found. One tied to no brand keeps acting on the first
+  workspace and has an overload with `p_workspace_id`. `auth.uid()` remains only where it means
+  the person: admin checks, export limits, session checks, uploader checks, who created a brand
+  or started a run (`tests/database/workspace-scan.test.ts` enforces the list).
+- **Storage.** Members read and attach a workspace's files; the uploader is still a person.
+- **Write lanes.** The Home, Identity and Logo lanes keep checking the person's session and
+  eligibility; their requests record the workspace they act in, and the person must still
+  belong to it when the request is used.
+- **Generation.** `start_generation` charges the brand's workspace and records the person in
+  `generation_runs.requested_by`; daily limits count the person's runs in every workspace. Any
+  member can stop a run.
+- **Who created a brand:** `projects.created_by`. The account purge clears both person columns
+  (a trigger exception lets it do so on a brand in the trash).
+
+Tests: `tests/database/workspace-isolation.test.ts` (a workspace with a random id, its owner,
+a member and an outsider) and `tests/database/workspace-scan.test.ts`.
 
 ## Part 5: members and invitations
 
@@ -109,5 +136,10 @@ Details in [workspace-invitations.md](workspace-invitations.md).
 - **Two locks for daily limits.** `start_generation` must take a per-person lock, then the
   per-workspace lock, in that order. Otherwise per-person daily limits could be exceeded across two
   workspaces.
+- **The server still reads by person.** About 30 places in `src/server` filter or compare
+  `owner_id` with `auth.userId` (see [workspaces-part2-contract.md](workspaces-part2-contract.md)).
+  They are right for a first workspace only; part 3 must switch them with the overloads.
+- **Data download.** The export reads with the person's login, so after part 2 it would include
+  every workspace they belong to; the owner decided it covers only the workspaces they own.
 - **Tests use random ids.** Tests and fixtures must use workspaces with random ids. While every
   workspace id equals its owner's account id, code that mixes up person and workspace still passes.
