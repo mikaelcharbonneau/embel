@@ -16,7 +16,7 @@ Historical decisions, test brand specimens, Figma's original **Fluid — Screens
 
 The existing protected Vercel URL and project identifiers remain in use. Moving to a custom domain or renaming a deployed service is a separate configuration change because callbacks, OIDC claims and worker trust depend on those identities.
 
-The intended signup email sender is **Embel <noreply@embel.xyz>**. Configure the sender name as `Embel` in Supabase's custom SMTP settings after Resend verifies the domain. Application source changes do not update dashboard-managed email templates or sender settings; their configuration and real delivery remain separately verifiable.
+The intended signup email sender is **Embel <noreply@embel.xyz>**. Configure the sender name as `Embel` in Supabase's custom SMTP settings after Resend verifies the domain. Application source changes do not update dashboard-managed email templates or sender settings; their configuration and real delivery remain separately verifiable. As of December 1, 2026 the domain is verified in Resend and Supabase sends through it (a sign-up confirmation from Embel <noreply@embel.xyz> was delivered on November 10). The production confirmation email's subject reads "Confirm your email address", set in the Supabase dashboard; `supabase/config.toml` ("Confirm your Embel account") applies to the local stack only. The app's own emails (workspace invitations) will use a separate sending-only Resend key, `RESEND_API_KEY`, set on the Vercel project for Production on December 1.
 
 ## Verification
 
