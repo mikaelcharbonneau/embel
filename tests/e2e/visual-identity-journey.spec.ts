@@ -40,9 +40,14 @@ const identityAnswer = (page: Page, question: string) =>
     .filter({ has: page.locator(".e-answer__question", { hasText: new RegExp(`^${question}$`, "u") }) });
 const direction = (page: Page, number: number) =>
   step(page).getByRole("article", { name: new RegExp(`^Direction ${number}: `, "u") });
+/** Finished direction cards ("Direction 2: Title"); a card still drawing or with no board is named "Direction 2". */
+const finishedDirections = (page: Page) => step(page).getByRole("article", { name: /^Direction \d: /u });
 const boards = (page: Page) => step(page).getByRole("img", { name: "Saved Identity board for Cedar", exact: true });
 const choose = (page: Page, number: number) =>
   direction(page, number).getByRole("button", { name: /^(Choose|Chosen)$/u });
+/** Board pictures load only as they come near view, and on desktop the directions sit in the side panel, where the
+ * comparison wraps and later boards start below its fold (inside its own scroll area). Each board is scrolled into
+ * view and checked in turn. */
 async function loadBoards(page: Page, count: number) {
   for (let number = 1; number <= count; number++) {
     await direction(page, number).scrollIntoViewIfNeeded();
@@ -50,6 +55,12 @@ async function loadBoards(page: Page, count: number) {
       direction(page, number).getByRole("img", { name: "Saved Identity board for Cedar", exact: true }),
     ).toBeVisible();
   }
+}
+/** Waits for all three directions to finish, then shows each board; all three pictures are then on the page. */
+async function expectThreeBoards(page: Page) {
+  await expect(finishedDirections(page)).toHaveCount(3, { timeout: 15_000 });
+  await loadBoards(page, 3);
+  await expect(boards(page)).toHaveCount(3);
 }
 /** Opens Creative direction and starts the one round with a deliberate click. */
 async function startDirections(page: Page, f: ReturnType<typeof createVisualJourneyFixture>) {
@@ -128,8 +139,7 @@ test("chosen concept leads to three directions, a saved choice and usable brand 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(step(page).getByText("0 of 3 ready", { exact: true })).toBeVisible();
   f.complete();
-  await expect(boards(page)).toHaveCount(3, { timeout: 15_000 });
-  await loadBoards(page, 3);
+  await expectThreeBoards(page);
   await expect(step(page).getByRole("button", { name: "Check progress", exact: true })).toHaveCount(0);
   for (const [index, system] of f.systems.entries()) {
     const card = direction(page, index + 1);
@@ -330,8 +340,7 @@ test("saved boards explain unavailable selection and recover without another gen
   f.savingAvailable = false;
   await startDirections(page, f);
   f.complete();
-  await expect(boards(page)).toHaveCount(3, { timeout: 15_000 });
-  await loadBoards(page, 3);
+  await expectThreeBoards(page);
   await expect(
     step(page).getByText("Saving your direction is temporarily unavailable. Your boards are saved.", { exact: true }),
   ).toHaveCount(3);
@@ -360,7 +369,7 @@ test("a changed logo prevents old directions and prepared files from being prese
   await f.setup(page);
   await startDirections(page, f);
   f.complete();
-  await expect(boards(page)).toHaveCount(3, { timeout: 15_000 });
+  await expectThreeBoards(page);
   await choose(page, 1).click();
   const toAssets = replyBox(page).getByRole("button", { name: "Continue to Assets", exact: true });
   await expect(toAssets).toBeEnabled();
@@ -395,8 +404,7 @@ test("account changes clear the former account's private boards", async ({ page 
     health = await f.setup(page);
   await startDirections(page, f);
   f.complete();
-  await expect(boards(page)).toHaveCount(3, { timeout: 15_000 });
-  await loadBoards(page, 3);
+  await expectThreeBoards(page);
   f.owner = ownerId.replace(/001$/u, "999");
   await checkNormalAccount(page);
   await expect(page.getByRole("img", { name: "Saved Identity board for Cedar", exact: true })).toHaveCount(0);
