@@ -101,7 +101,7 @@ describe("Plans page", () => {
     summary = { ...freeSummary, balance: 0 };
     await render();
     expect(host.textContent).toContain(
-      "You’ve used this month’s 30 credits. New credits arrive on December 1. Your work is saved.",
+      "This workspace has used this month’s 30 credits. New credits arrive on December 1. Your work is saved.",
     );
     expect(host.textContent).not.toContain("Credits left this month");
     const upgrade = host.querySelector<HTMLButtonElement>(".plans-out-of-credits button")!;
@@ -125,8 +125,10 @@ describe("Plans page", () => {
     summary = proSummary;
     await render();
     expect(buttons()).toEqual(["Manage plan", "Cancel plan", "Switch to Studio"]);
-    expect(host.textContent).toContain("If you cancel Pro, you return to Free when the month you paid for ends.");
-    expect(host.textContent).toContain("Your plan renews on December 5 with 150 new credits.");
+    expect(host.textContent).toContain(
+      "If Pro is cancelled, this workspace returns to Free when the month paid for ends.",
+    );
+    expect(host.textContent).toContain("This workspace’s plan renews on December 5 with 150 new credits.");
     // Cancel is quieter than Manage plan (D-076).
     const classes = (label: string) =>
       [...host.querySelectorAll("button")].find((button) => button.textContent === label)!.className;
@@ -154,8 +156,8 @@ describe("Plans page", () => {
       plans,
     };
     await render("portal_updated");
-    expect(host.textContent).toContain("Your plan change is saved. Pro starts on December 5.");
-    expect(host.textContent).toContain("Your plan changes to Pro on December 5, with 150 new credits.");
+    expect(host.textContent).toContain("The plan change is saved. Pro starts on December 5.");
+    expect(host.textContent).toContain("This workspace changes to Pro on December 5, with 150 new credits.");
     expect(host.textContent).not.toContain("renews");
     expect(host.textContent).toContain("Starts on December 5. To keep Studio, use Manage plan.");
     expect(buttons()).toEqual(["Manage plan", "Cancel plan"]);
@@ -165,7 +167,7 @@ describe("Plans page", () => {
     summary = proSummary;
     await render("portal_updated");
     expect(host.textContent).toContain(
-      "Your plan change is saved. A larger plan’s credits appear here once the payment is confirmed; a smaller plan starts at your next renewal.",
+      "The plan change is saved. A larger plan’s credits appear here once the payment is confirmed; a smaller plan starts at the next renewal.",
     );
   });
 
@@ -183,8 +185,8 @@ describe("Plans page", () => {
     summary = { ...proSummary, subscription: { ...proSummary.subscription, cancelAtPeriodEnd: true } };
     await render("checkout_success");
     expect(buttons()).not.toContain("Cancel plan");
-    expect(host.textContent).toContain("Your plan ends on December");
-    expect(host.textContent).toContain("Thank you. Your Pro plan is active.");
+    expect(host.textContent).toContain("This workspace’s plan ends on December");
+    expect(host.textContent).toContain("Thank you. This workspace’s Pro plan is active.");
     await act(async () => root.unmount());
     root = createRoot(host);
     summary = freeSummary;
@@ -262,7 +264,7 @@ describe("Plans page", () => {
       expect(reads()).toBe(16);
       // It never claims the payment went through, and no longer looks like nothing happened.
       expect(host.textContent).toContain(
-        "Your payment is still being confirmed, so your plan and credits here haven’t changed yet.",
+        "Your payment is still being confirmed, so this workspace’s plan and credits haven’t changed yet.",
       );
       expect(host.textContent).not.toContain("Thank you");
       expect(host.textContent).not.toMatch(/plan is active/u);
@@ -274,7 +276,7 @@ describe("Plans page", () => {
         await vi.advanceTimersByTimeAsync(0);
       });
       expect(reads()).toBe(17);
-      expect(host.textContent).toContain("Thank you. Your Pro plan is active.");
+      expect(host.textContent).toContain("Thank you. This workspace’s Pro plan is active.");
       expect(checkAgain()).toBeUndefined();
     });
 
@@ -284,7 +286,7 @@ describe("Plans page", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(2000);
       });
-      expect(host.textContent).toContain("Thank you. Your Pro plan is active.");
+      expect(host.textContent).toContain("Thank you. This workspace’s Pro plan is active.");
       await act(async () => {
         await vi.advanceTimersByTimeAsync(10_000);
       });
@@ -301,11 +303,101 @@ describe("Plans page", () => {
       );
       await open();
       expect(host.textContent).toContain("Your payment is still being confirmed");
-      expect(host.textContent).toContain("Your plan can’t be shown right now.");
+      expect(host.textContent).toContain("This workspace’s plan can’t be shown right now.");
       expect(host.textContent).not.toContain("Thank you");
       // One way to look again, not two.
       expect(checkAgain()).toBeUndefined();
       expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toContain("Try again");
+    });
+  });
+
+  describe("per workspace", () => {
+    const W = "9a4c7e2b-1d3f-4b6a-8c5e-7f2d1a3b9c04";
+    const withPeople = plans.map((plan) => ({ ...plan, maxMembers: { free: 1, pro: 3, studio: 10 }[plan.id]! }));
+    const workspace = (overrides: Record<string, unknown> = {}) => ({
+      id: W,
+      name: "Studio North",
+      role: "owner",
+      memberCount: 2,
+      maxMembers: 3,
+      freeAllowance: true,
+      monthlyCredits: 150,
+      ...overrides,
+    });
+    const cardText = (plan: string) =>
+      [...host.querySelectorAll(".plans-card")].find((card) => card.querySelector("h2")?.textContent === plan)
+        ?.textContent ?? "";
+
+    it("names the workspace and its people, and says how many people each plan allows", async () => {
+      summary = { ...proSummary, plans: withPeople, workspace: workspace() };
+      await render();
+      expect(host.querySelector(".plans-workspace")?.textContent).toBe("For Studio North");
+      const stats = [...host.querySelectorAll(".plans-summary .e-stat")].map((stat) => stat.textContent);
+      expect(stats).toEqual(["PlanPro", "Credits left this month140", "People2 of 3"]);
+      expect(cardText("Free")).toContain("1 person");
+      expect(cardText("Pro")).toContain("Up to 3 people");
+      expect(cardText("Studio")).toContain("Up to 10 people");
+      expect(buttons()).toEqual(["Manage plan", "Cancel plan", "Switch to Studio"]);
+    });
+
+    it("shows a member the plan read-only: no plan buttons, and who can change it", async () => {
+      summary = { ...proSummary, plans: withPeople, workspace: workspace({ role: "member" }) };
+      await render();
+      expect(host.textContent).toContain("Only the workspace owner can change the plan.");
+      expect(host.querySelector('[data-selected="true"] h2')?.textContent).toBe("Pro");
+      expect(host.textContent).toContain("Credits left this month");
+      expect(buttons()).toEqual([]);
+      expect(requests.map((request) => request.path)).toEqual(["/api/billing"]);
+      // A member on Free with no credits left: the message stays, with nothing to buy.
+      await act(async () => root.unmount());
+      root = createRoot(host);
+      summary = { ...freeSummary, balance: 0, plans: withPeople, workspace: workspace({ role: "member" }) };
+      await render();
+      expect(host.textContent).toContain("This workspace has used this month’s 30 credits.");
+      expect(host.textContent).not.toContain("Recommended");
+      expect(buttons()).toEqual([]);
+    });
+
+    it("says a workspace without the Free allowance gets no monthly credits on Free, and lets its owner upgrade", async () => {
+      summary = {
+        ...freeSummary,
+        balance: 0,
+        plans: withPeople,
+        workspace: workspace({ freeAllowance: false, monthlyCredits: 0, memberCount: 1, maxMembers: 1 }),
+      };
+      await render();
+      expect(host.textContent).toContain(
+        "This workspace has no credits on Free. Free monthly credits go to each person’s first workspace only.",
+      );
+      expect(host.textContent).not.toContain("New credits arrive");
+      expect(cardText("Free")).toContain("No monthly credits in this workspace");
+      expect(cardText("Pro")).toContain("150 credits every month");
+      expect(host.querySelector(".plans-out-of-credits button")?.textContent).toBe("Upgrade to Pro");
+    });
+
+    it("turns read-only when the server says the person no longer owns the workspace", async () => {
+      summary = { ...freeSummary, plans: withPeople, workspace: workspace({ memberCount: 1 }) };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (path: string, init: RequestInit) => {
+          requests.push({ path, init });
+          if (path === "/api/billing") return Response.json({ billing: summary });
+          // Ownership moved to someone else in the meantime.
+          summary = { ...freeSummary, plans: withPeople, workspace: workspace({ role: "member" }) };
+          return Response.json(
+            { error: { code: "workspace_owner_required", message: "Only the workspace owner can change the plan." } },
+            { status: 403 },
+          );
+        }),
+      );
+      await render();
+      const upgrade = [...host.querySelectorAll("button")].find((button) => button.textContent === "Upgrade to Pro")!;
+      await act(async () => upgrade.click());
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+      expect(assign).not.toHaveBeenCalled();
+      expect(requests.filter((request) => request.path === "/api/billing")).toHaveLength(2);
+      expect(host.textContent).toContain("Only the workspace owner can change the plan.");
+      expect(buttons()).not.toContain("Upgrade to Pro");
     });
   });
 

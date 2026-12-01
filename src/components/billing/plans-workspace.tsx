@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   billingRedirectResponseSchema,
-  billingSummaryResponseSchema,
   formatMonthlyPrice,
   PLAN_CATALOG,
+  PLAN_MAX_MEMBERS,
   PLAN_MONTHLY_CREDITS,
+  planMaxMembers,
+  summaryWorkspace,
   type BillingSummary,
   type PlanId,
 } from "@/domain/billing";
@@ -18,6 +20,7 @@ import { InlineMessage } from "@/components/ui/message";
 import { creditsRenewDate } from "@/components/workspace/credits-message";
 import { accountRequest, AccountRequestError } from "@/components/workspace/account-api";
 import { useAccountSession, type VerifiedAccount } from "@/components/workspace/account-session";
+import { readBillingSummary, sessionWorkspace } from "./billing-workspace";
 import {
   initialPlansMode,
   plansModeReducer,
@@ -43,18 +46,25 @@ const credits = (value: number) => Math.max(value, 0).toLocaleString("en-US");
 
 type BillingAction = "checkout" | "portal";
 
+/** The server refused because the person is no longer this workspace's owner (`workspace_owner_required`). */
+function ownerRequired(error: unknown) {
+  const code: string | undefined = error instanceof AccountRequestError ? error.code : undefined;
+  return code === "workspace_owner_required";
+}
+
 /** What the page says after a request fails. Never a cost estimate. */
 export function billingErrorMessage(error: unknown, action: BillingAction = "checkout") {
-  const opened = action === "checkout" ? "Checkout couldn’t open" : "Your plan settings couldn’t open";
+  const opened = action === "checkout" ? "Checkout couldn’t open" : "The plan settings couldn’t open";
   const nothing = action === "checkout" ? "Nothing was charged." : "Nothing was changed.";
   if (error instanceof AccountRequestError) {
-    // Another request of this account (a second tab, a double press) is opening Checkout right now.
+    // Another request for this workspace (a second tab, a double press) is opening Checkout right now.
     if (error.code === "checkout_opening")
-      return "Checkout is already opening for this account. Try again in a moment.";
-    if (error.status === 409) return "You already have a paid plan. Use Manage plan to change or cancel it.";
+      return "Checkout is already opening for this workspace. Try again in a moment.";
+    if (ownerRequired(error)) return "Only the workspace owner can change the plan.";
+    if (error.status === 409) return "This workspace already has a paid plan. Use Manage plan to change or cancel it.";
     if (error.status === 401) return "Your session ended. Sign in again to continue.";
     if (error.status === 403) return "This request was blocked. Reload the page and try again.";
-    if (error.status === 404) return "There’s no paid plan to manage on this account yet.";
+    if (error.status === 404) return "There’s no paid plan to manage on this workspace yet.";
     if (error.status === 503) return `${opened} because payments are unavailable right now. ${nothing}`;
   }
   return `${opened}. ${nothing}`;
@@ -79,7 +89,13 @@ export function PlansWorkspace({ returnState = null }: { returnState?: PlansRetu
   const { session } = useAccountSession();
   let body: ReactNode;
   if (session.status === "ready")
-    body = <OwnedPlans key={`${session.userId}:${session.generation}`} account={session} returnState={returnState} />;
+    body = (
+      <OwnedPlans
+        key={`${sessionWorkspace(session).id}:${session.generation}`}
+        account={session}
+        returnState={returnState}
+      />
+    );
   else if (session.status === "signed_out") body = <PlanGrid view={{ kind: "signed_out" }} />;
   else if (session.status === "checking") body = <LoadingPlans />;
   else
@@ -98,8 +114,9 @@ export function PlansWorkspace({ returnState = null }: { returnState?: PlansRetu
       <CreditPrices />
       <p className="plans-footnote">
         Prices are in US dollars, billed monthly. Taxes are added at checkout where they apply. Payments are processed
-        by Stripe through Link, which handles receipts and billing support. Cancel anytime with Cancel plan; your plan
-        stays active until the end of the period you paid for.
+        by Stripe through Link, which handles receipts and billing support. Each workspace has its own plan, and only
+        its owner can change it. Cancel anytime with Cancel plan; the plan stays active until the end of the period paid
+        for.
       </p>
     </div>
   );
@@ -108,10 +125,15 @@ export function PlansWorkspace({ returnState = null }: { returnState?: PlansRetu
 function LoadingPlans() {
   return (
     <>
-      <div className="e-card e-card--pad plans-summary" role="status" aria-label="Loading your plan" aria-busy="true">
+      <div
+        className="e-card e-card--pad plans-summary"
+        role="status"
+        aria-label="Loading this workspace’s plan"
+        aria-busy="true"
+      >
         <div className="plans-summary__stats">
           <div className="e-stat">
-            <span className="e-stat__label">Your plan</span>
+            <span className="e-stat__label">Plan</span>
             <Skeleton shape="title" className="plans-summary__skeleton" />
           </div>
           <div className="e-stat">
@@ -152,9 +174,7 @@ function OwnedPlans({ account, returnState }: { account: VerifiedAccount; return
     let attempts = 0;
     const check = async () => {
       try {
-        const { billing } = await accountRequest("/api/billing", billingSummaryResponseSchema, {
-          signal: controller.signal,
-        });
+        const billing = await readBillingSummary(controller.signal);
         if (controller.signal.aborted) return;
         setSummary(billing);
         setLoadError(false);
@@ -211,6 +231,9 @@ function OwnedPlans({ account, returnState }: { account: VerifiedAccount; return
         );
         window.location.assign(url);
       } catch (cause) {
+        // Refused for this person (for example no longer the workspace's owner, after ownership moved in the
+        // meantime): read the plan again, which then shows it read-only.
+        if (cause instanceof AccountRequestError && cause.status === 403) setReload((value) => value + 1);
         if (action === "checkout" && paymentPending(cause)) dispatch({ type: "payment_pending" });
         else
           dispatch({
@@ -225,15 +248,23 @@ function OwnedPlans({ account, returnState }: { account: VerifiedAccount; return
   );
 
   const plan = summary ? planOf(summary) : null;
-  const monthly = summary && plan ? monthlyCredits(summary, plan) : null;
+  const workspace = summary ? summaryWorkspace(summary) : null;
+  // Only the owner changes the plan; a member sees the same page read-only.
+  const manage = workspace?.role === "owner";
+  const monthly = summary && plan ? workspaceMonthlyCredits(summary, plan) : null;
   const outOfCredits = summary !== null && summary.balance <= 0;
-  const nextStep = plan ? upgradeFrom(plan, Boolean(summary?.subscription)) : null;
+  const nextStep = plan && manage ? upgradeFrom(plan, Boolean(summary?.subscription)) : null;
   const checkAgain = () => {
     if (dispatch({ type: "check_again" })) setReload((value) => value + 1);
   };
 
   return (
     <>
+      {workspace?.name && (
+        <p className="plans-workspace">
+          For <strong className="plans-workspace__name">{workspace.name}</strong>
+        </p>
+      )}
       {failure && (
         <InlineMessage
           tone="danger"
@@ -288,12 +319,14 @@ function OwnedPlans({ account, returnState }: { account: VerifiedAccount; return
             </Button>
           }
         >
-          Your plan can’t be shown right now. Check your connection and try again.
+          This workspace’s plan can’t be shown right now. Check your connection and try again.
         </InlineMessage>
       )}
       {summary?.subscription?.status === "past_due" && (
         <InlineMessage tone="warning" live={false}>
-          Your last payment didn’t go through. Update your payment method in Manage plan to keep your plan.
+          {manage
+            ? "The last payment for this workspace didn’t go through. Update the payment method in Manage plan to keep the plan."
+            : "The last payment for this workspace didn’t go through. The workspace owner can update the payment method to keep the plan."}
         </InlineMessage>
       )}
       {summary && plan && outOfCredits ? (
@@ -321,8 +354,15 @@ function OwnedPlans({ account, returnState }: { account: VerifiedAccount; return
       ) : !loadError ? (
         <LoadingPlans />
       ) : null}
+      {summary && plan && !manage && (
+        <InlineMessage live={false} className="plans-read-only">
+          Only the workspace owner can change the plan.
+        </InlineMessage>
+      )}
       {summary && plan ? (
-        <PlanGrid view={{ kind: "owned", summary, plan, busy, onChoose: (id, action) => void choose(id, action) }} />
+        <PlanGrid
+          view={{ kind: "owned", summary, plan, manage, busy, onChoose: (id, action) => void choose(id, action) }}
+        />
       ) : loadError ? (
         <PlanGrid view={{ kind: "unavailable" }} />
       ) : null}
@@ -330,7 +370,7 @@ function OwnedPlans({ account, returnState }: { account: VerifiedAccount; return
   );
 }
 
-/** The plan the account is on: a live subscription's plan, otherwise the account's own. */
+/** The plan the workspace is on: a live subscription's plan, otherwise the workspace's own. */
 function planOf(summary: BillingSummary): PlanId {
   const id = summary.subscription?.planId ?? summary.planId;
   return id in PLAN_CATALOG ? (id as PlanId) : "free";
@@ -340,9 +380,24 @@ function monthlyCredits(summary: BillingSummary | null, plan: PlanId) {
   return summary?.plans.find((item) => item.id === plan)?.monthlyCredits ?? PLAN_MONTHLY_CREDITS[plan];
 }
 
+/** The credits this workspace receives each month on a plan: Free gives them only to each person's first
+ * workspace. */
+function workspaceMonthlyCredits(summary: BillingSummary, plan: PlanId) {
+  return plan === "free" && !summaryWorkspace(summary).freeAllowance ? 0 : monthlyCredits(summary, plan);
+}
+
+/** Why a workspace on Free has no monthly credits. */
+const NO_FREE_ALLOWANCE = "Free monthly credits go to each person’s first workspace only.";
+
 /** A zero balance in one sentence, with the renewal date and what is kept. */
 function outOfCreditsText(monthly: number, date: string | null) {
-  return `You’ve used this month’s ${credits(monthly)} credits.${date ? ` New credits arrive on ${date}.` : ""} Your work is saved.`;
+  if (monthly === 0) return `This workspace has no credits on Free. ${NO_FREE_ALLOWANCE}`;
+  return `This workspace has used this month’s ${credits(monthly)} credits.${date ? ` New credits arrive on ${date}.` : ""} Your work is saved.`;
+}
+
+/** "1 person", "Up to 3 people": how many people a plan allows in a workspace, counting the owner. */
+function peopleText(count: number) {
+  return count === 1 ? "1 person" : `Up to ${count.toLocaleString("en-US")} people`;
 }
 
 /** A switch to a smaller plan that waits for the renewal: the plan's name and the day it starts. */
@@ -386,22 +441,25 @@ function ReturnNotice({
     const next = pendingPlan(summary);
     if (next)
       return (
-        <InlineMessage>{`Your plan change is saved. ${next.name} starts${next.date ? ` on ${next.date}` : " at your next renewal"}.`}</InlineMessage>
+        <InlineMessage>{`The plan change is saved. ${next.name} starts${next.date ? ` on ${next.date}` : " at the next renewal"}.`}</InlineMessage>
       );
     return (
       <InlineMessage>
-        Your plan change is saved. A larger plan’s credits appear here once the payment is confirmed; a smaller plan
-        starts at your next renewal.
+        The plan change is saved. A larger plan’s credits appear here once the payment is confirmed; a smaller plan
+        starts at the next renewal.
       </InlineMessage>
     );
   }
   // Only the billing summary says a plan is active. Until it does, nothing here claims the payment went through.
   const active = summary?.subscription ? PLAN_CATALOG[summary.subscription.planId as PlanId] : null;
-  if (active) return <InlineMessage tone="positive">{`Thank you. Your ${active.name} plan is active.`}</InlineMessage>;
+  if (active)
+    return (
+      <InlineMessage tone="positive">{`Thank you. This workspace’s ${active.name} plan is active.`}</InlineMessage>
+    );
   if (confirmation === "waiting")
     return (
       <InlineMessage tone="positive">
-        Thank you. Your payment is being confirmed. Your new plan and credits appear here within a few minutes.
+        Thank you. Your payment is being confirmed. The new plan and credits appear here within a few minutes.
       </InlineMessage>
     );
   return (
@@ -414,35 +472,46 @@ function ReturnNotice({
         ) : undefined
       }
     >
-      Your payment is still being confirmed, so your plan and credits here haven’t changed yet. This can take a few
-      minutes.
+      Your payment is still being confirmed, so this workspace’s plan and credits haven’t changed yet. This can take a
+      few minutes.
     </InlineMessage>
   );
 }
 
 function CurrentPlan({ summary, plan, monthly }: { summary: BillingSummary; plan: PlanId; monthly: number }) {
   const subscription = summary.subscription;
+  const workspace = summaryWorkspace(summary);
   const date = renewalDate(subscription?.currentPeriodEnd ?? summary.periodEnd);
   const next = pendingPlan(summary);
   let detail: string | null;
   if (subscription?.status === "past_due") detail = null;
   else if (subscription?.cancelAtPeriodEnd)
-    detail = `Your plan ends${date ? ` on ${date}` : ""}. You’ll return to Free after that.`;
+    detail = `This workspace’s plan ends${date ? ` on ${date}` : ""}. It returns to Free after that.`;
   else if (next)
-    detail = `Your plan changes to ${next.name}${date ? ` on ${date}` : " at your next renewal"}, with ${credits(next.monthly)} new credits.`;
-  else if (subscription) detail = `Your plan renews${date ? ` on ${date}` : ""} with ${credits(monthly)} new credits.`;
+    detail = `This workspace changes to ${next.name}${date ? ` on ${date}` : " at the next renewal"}, with ${credits(next.monthly)} new credits.`;
+  else if (subscription)
+    detail = `This workspace’s plan renews${date ? ` on ${date}` : ""} with ${credits(monthly)} new credits.`;
+  else if (monthly === 0) detail = `No new credits arrive on Free. ${NO_FREE_ALLOWANCE}`;
   else detail = date ? `New credits arrive on ${date}.` : "New credits arrive next month.";
   return (
-    <section className="e-card e-card--pad plans-summary" aria-label="Your plan and credits">
+    <section className="e-card e-card--pad plans-summary" aria-label="This workspace’s plan and credits">
       <div className="plans-summary__stats">
         <div className="e-stat">
-          <span className="e-stat__label">Your plan</span>
+          <span className="e-stat__label">Plan</span>
           <strong className="e-stat__value">{PLAN_CATALOG[plan].name}</strong>
         </div>
         <div className="e-stat">
           <span className="e-stat__label">Credits left this month</span>
           <strong className="e-stat__value">{credits(summary.balance)}</strong>
         </div>
+        {summary.workspace && (
+          <div className="e-stat">
+            <span className="e-stat__label">People</span>
+            <strong className="e-stat__value">
+              {`${workspace.memberCount.toLocaleString("en-US")} of ${workspace.maxMembers.toLocaleString("en-US")}`}
+            </strong>
+          </div>
+        )}
       </div>
       {detail && <p className="plans-summary__detail">{detail}</p>}
     </section>
@@ -457,6 +526,8 @@ type GridView =
       kind: "owned";
       summary: BillingSummary;
       plan: PlanId;
+      /** The reader owns the workspace and may change its plan; a member sees the plans without actions. */
+      manage: boolean;
       busy: Attempt | null;
       onChoose: (plan: PlanId, action: PlanChoice) => void;
     };
@@ -464,12 +535,14 @@ type GridView =
 function PlanGrid({ view }: { view: GridView }) {
   const owned = view.kind === "owned" ? view : null;
   const current = owned?.plan ?? null;
-  const showRecommended = view.kind === "signed_out" || current === "free";
+  // A recommendation is for someone who can choose: a visitor, or the owner of a workspace on Free.
+  const showRecommended = view.kind === "signed_out" || (current === "free" && owned?.manage === true);
   return (
     <ul className="plans-grid" aria-label="Plans">
       {ORDER.map((id) => {
         const catalog = PLAN_CATALOG[id];
-        const monthly = monthlyCredits(owned?.summary ?? null, id);
+        const monthly = owned ? workspaceMonthlyCredits(owned.summary, id) : monthlyCredits(null, id);
+        const people = owned ? planMaxMembers(owned.summary, id) : PLAN_MAX_MEMBERS[id];
         const isCurrent = current === id;
         return (
           <li key={id} className="e-card e-card--pad e-plan plans-card" data-selected={isCurrent || undefined}>
@@ -487,9 +560,18 @@ function PlanGrid({ view }: { view: GridView }) {
             <p className="e-plan__price">
               {formatMonthlyPrice(catalog.monthlyPriceCents)} <small>USD a month</small>
             </p>
-            <p className="plans-card__credits">
-              <strong>{monthly.toLocaleString("en-US")}</strong> credits every month
-            </p>
+            <div className="plans-card__includes">
+              <p className="plans-card__credits">
+                {monthly === 0 ? (
+                  <>No monthly credits in this workspace</>
+                ) : (
+                  <>
+                    <strong>{monthly.toLocaleString("en-US")}</strong> credits every month
+                  </>
+                )}
+              </p>
+              <p className="plans-card__people">{peopleText(people)}</p>
+            </div>
             <PlanAction id={id} view={view} />
           </li>
         );
@@ -516,7 +598,7 @@ function PlanAction({ id, view }: { id: PlanId; view: GridView }) {
     );
   if (view.kind === "unavailable") return null;
 
-  const { summary, plan, busy, onChoose } = view;
+  const { summary, plan, manage, busy, onChoose } = view;
   const subscription = summary.subscription;
   const pending = (action: PlanChoice) => busy?.plan === id && busy.action === action;
   const blocked = (action: PlanChoice) => busy !== null && !pending(action);
@@ -538,10 +620,17 @@ function PlanAction({ id, view }: { id: PlanId; view: GridView }) {
     return (
       <p className="plans-card__note">
         {subscription.cancelAtPeriodEnd
-          ? "You return to Free when the month you paid for ends."
-          : `If you cancel ${paid}, you return to Free when the month you paid for ends.`}
+          ? "This workspace returns to Free when the month paid for ends."
+          : `If ${paid} is cancelled, this workspace returns to Free when the month paid for ends.`}
       </p>
     );
+  }
+  // A member sees the plans as they are; only the owner changes them.
+  if (!manage) {
+    const next = pendingPlan(summary);
+    return next?.id === id ? (
+      <p className="plans-card__note">{`Starts${next.date ? ` on ${next.date}` : " at the next renewal"}.`}</p>
+    ) : null;
   }
   if (subscription && plan === id)
     return (
@@ -554,7 +643,7 @@ function PlanAction({ id, view }: { id: PlanId; view: GridView }) {
   if (next?.id === id)
     return (
       <p className="plans-card__note">
-        {`Starts${next.date ? ` on ${next.date}` : " at your next renewal"}. To keep ${PLAN_CATALOG[plan].name}, use Manage plan.`}
+        {`Starts${next.date ? ` on ${next.date}` : " at the next renewal"}. To keep ${PLAN_CATALOG[plan].name}, use Manage plan.`}
       </p>
     );
   if (subscription)

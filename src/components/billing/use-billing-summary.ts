@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { billingSummaryResponseSchema, PLAN_CATALOG, type BillingSummary, type PlanId } from "@/domain/billing";
-import { accountRequest } from "@/components/workspace/account-api";
+import { PLAN_CATALOG, type BillingSummary, type PlanId } from "@/domain/billing";
 import { useAccountSession } from "@/components/workspace/account-session";
 import { creditsRenewDate } from "@/components/workspace/credits-message";
+import { readBillingSummary, sessionWorkspace } from "./billing-workspace";
 
 export type BillingState =
   { status: "signed_out" | "loading" | "failed"; summary: null } | { status: "ready"; summary: BillingSummary };
@@ -17,14 +17,16 @@ export function notifyCreditsChanged() {
 }
 
 /**
- * The signed-in person's plan and credit balance, read once per account (and again when `refreshKey` changes). The
- * sidebar shows it on every page, so it is read again after work that may have spent credits
- * (`notifyCreditsChanged`) and when the window comes back (another tab may have spent some). A failed re-read keeps
- * the balance already shown. Credits only, never money.
+ * A workspace's plan and credit balance: `workspaceId`'s, else the workspace the browser acts in. Read once per
+ * workspace (a switch to another workspace reads that one's), and again when `refreshKey` changes.
+ * The sidebar shows it on every page, so it is read again after work that may have spent credits
+ * (`notifyCreditsChanged`) and when the window comes back (another tab or another member may have spent some).
+ * A failed re-read keeps the balance already shown. Credits only, never money.
  */
-export function useBillingSummary(refreshKey = 0): BillingState {
+export function useBillingSummary(refreshKey = 0, workspaceId?: string): BillingState {
   const { session } = useAccountSession();
-  const userId = session.status === "ready" ? session.userId : null;
+  const account = session.status === "ready" ? session : null;
+  const workspace = account ? (workspaceId ?? sessionWorkspace(account).id) : null;
   const [loaded, setLoaded] = useState<{ key: string; state: BillingState } | null>(null);
   const [reads, setReads] = useState(0);
   useEffect(() => {
@@ -40,12 +42,13 @@ export function useBillingSummary(refreshKey = 0): BillingState {
       document.removeEventListener("visibilitychange", again);
     };
   }, []);
-  const key = `${userId}:${refreshKey}`;
+  // Another workspace (a switch, another account) never shows what the previous one read.
+  const key = `${workspace}:${refreshKey}`;
   useEffect(() => {
-    if (!userId) return;
+    if (!workspace) return;
     const controller = new AbortController();
-    accountRequest("/api/billing", billingSummaryResponseSchema, { signal: controller.signal }).then(
-      ({ billing }) => setLoaded({ key, state: { status: "ready", summary: billing } }),
+    readBillingSummary(controller.signal, workspaceId).then(
+      (summary) => setLoaded({ key, state: { status: "ready", summary } }),
       () => {
         if (controller.signal.aborted) return;
         setLoaded((current) =>
@@ -56,8 +59,8 @@ export function useBillingSummary(refreshKey = 0): BillingState {
       },
     );
     return () => controller.abort();
-  }, [userId, key, reads]);
-  if (!userId) return { status: session.status === "checking" ? "loading" : "signed_out", summary: null };
+  }, [workspace, workspaceId, key, reads]);
+  if (!workspace) return { status: session.status === "checking" ? "loading" : "signed_out", summary: null };
   return loaded?.key === key ? loaded.state : { status: "loading", summary: null };
 }
 

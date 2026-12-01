@@ -1,31 +1,33 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { billingSummaryResponseSchema, PLAN_CATALOG, type BillingSummary, type PlanId } from "@/domain/billing";
-import { accountRequest } from "@/components/workspace/account-api";
+import { PLAN_CATALOG, summaryWorkspace, type BillingSummary, type PlanId } from "@/domain/billing";
 import { useAccountSession } from "@/components/workspace/account-session";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { InlineMessage } from "@/components/ui/message";
 import { Skeleton } from "@/components/ui/feedback";
 import { creditsRenewDate } from "@/components/workspace/credits-message";
+import { readBillingSummary, sessionWorkspace } from "./billing-workspace";
 
 /** The day the monthly credits renew, as the rest of the app words it. */
 const renewalDate = creditsRenewDate;
 
-/** Settings: the account's plan and the credits left this month, with the way to the Plans page. Credits only,
- * never money. */
+/** Settings: the plan of the workspace the person is in and the credits left this month, with the way to the
+ * Plans page. Credits only, never money. */
 export function PlanCreditsCard() {
   const { session } = useAccountSession();
-  const userId = session.status === "ready" ? session.userId : null;
-  const [summary, setSummary] = useState<BillingSummary | null>(null);
+  const workspaceId = session.status === "ready" ? sessionWorkspace(session).id : null;
+  // What was read, with the workspace it is about: another workspace's plan is never shown.
+  const [loaded, setLoaded] = useState<{ workspaceId: string; summary: BillingSummary } | null>(null);
+  const summary = loaded && loaded.workspaceId === workspaceId ? loaded.summary : null;
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!userId) return;
+    if (!workspaceId) return;
     const controller = new AbortController();
-    accountRequest("/api/billing", billingSummaryResponseSchema, { signal: controller.signal }).then(
-      ({ billing }) => {
-        setSummary(billing);
+    readBillingSummary(controller.signal).then(
+      (billing) => {
+        setLoaded({ workspaceId, summary: billing });
         setFailed(false);
       },
       () => {
@@ -33,10 +35,11 @@ export function PlanCreditsCard() {
       },
     );
     return () => controller.abort();
-  }, [userId, attempt]);
-  if (!userId) return null;
+  }, [workspaceId, attempt]);
+  if (!workspaceId) return null;
   const plan = summary ? (PLAN_CATALOG[summary.planId as PlanId]?.name ?? summary.planId) : null;
-  const monthly = summary?.plans.find((entry) => entry.id === summary.planId)?.monthlyCredits ?? null;
+  // The workspace's own allowance: 0 on Free for a workspace other than a person's first.
+  const monthly = summary ? summaryWorkspace(summary).monthlyCredits || null : null;
   const renews = summary ? renewalDate(summary.periodEnd) : null;
   return (
     <section className="e-section" aria-labelledby="plan-credits-title">
