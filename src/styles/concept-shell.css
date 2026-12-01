@@ -1,20 +1,24 @@
-/* App shell: one floating navigation pill above a scrolling page area. */
+/* App shell (December 1 design): a full-height sidebar (src/components/journey/app-sidebar.module.css) beside the page
+   area. No bar sits above the page: #main-content starts at the very top of its column and is the page's scroll
+   container. Plain canvas, no dot grid. */
 .concept-shell {
+  --shell-menu-clearance: calc(var(--space-3) + var(--button-height-sm) + var(--space-2));
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   height: 100svh;
   overflow: hidden;
+  background-color: var(--color-bg-canvas);
 }
 .concept-shell .workspace-main {
   position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
   height: 100svh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background-color: var(--color-bg-canvas);
-}
-/* The dot grid belongs to Home and the project conversation only; every other page is plain canvas. */
-.concept-home .workspace-main {
-  background-image: var(--pattern-dot-grid);
-  background-size: var(--pattern-dot-size) var(--pattern-dot-size);
 }
 .concept-shell #main-content {
   flex: 1;
@@ -26,4 +30,30 @@
 }
 .concept-shell #main-content::-webkit-scrollbar {
   display: none;
+}
+
+/* Collapsed to the icon strip. */
+@media (min-width: 1024px) {
+  .concept-shell[data-sidebar="collapsed"] {
+    grid-template-columns: var(--sidebar-width-collapsed) minmax(0, 1fr);
+  }
+}
+
+/* Below 1024 px the sidebar is a drawer and the page takes the full width. "Open the menu" sits at the page's top
+   left, so every page starts below it: the space scrolls away with the page (page rules may zero #main-content's
+   padding, hence the longer selector). */
+@media (max-width: 1023px) {
+  .concept-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .concept-shell .workspace-main {
+    grid-column: 1;
+  }
+  .concept-shell .workspace-main > #main-content {
+    padding-top: var(--shell-menu-clearance);
+    scroll-padding-top: calc(var(--shell-menu-clearance) + 24px);
+  }
+  .concept-shell .workspace-main > .auth-session-notice {
+    padding-left: calc(var(--shell-menu-clearance) + var(--space-2));
+  }
 }

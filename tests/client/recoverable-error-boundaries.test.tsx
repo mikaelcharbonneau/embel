@@ -127,13 +127,14 @@ describe("recoverable rendering errors", () => {
     const drafts = account.drafts;
     const draft = { ...accountProjectDraft(project), namingNotes: "Unacknowledged edit in another project" };
     drafts.set({ generation: account.session.generation, ownerId: owner, saved: project, draft, conflict: false });
-    const sidebar = host.querySelector("aside");
+    const sidebar = host.querySelector("header#app-sidebar");
+    expect(sidebar).not.toBeNull();
     const requests = fetcher.mock.calls.length;
     throws = true;
     await act(async () => render());
     expect(host.textContent).toContain("This page couldn’t load");
     expect(host.textContent).not.toContain("Private fixture render failure");
-    expect(host.querySelector("aside")).toBe(sidebar);
+    expect(host.querySelector("header#app-sidebar")).toBe(sidebar);
     expect(account.drafts).toBe(drafts);
     expect(drafts.get(project.id)?.draft).toBe(draft);
     expect(refresh).not.toHaveBeenCalled();
@@ -145,7 +146,7 @@ describe("recoverable rendering errors", () => {
     await act(async () => host.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
     expect(host.textContent).toContain("Working page");
     expect(refresh).toHaveBeenCalledTimes(2);
-    expect(host.querySelector("aside")).toBe(sidebar);
+    expect(host.querySelector("header#app-sidebar")).toBe(sidebar);
     expect(account.drafts).toBe(drafts);
     expect(drafts.get(project.id)?.draft).toBe(draft);
     expect(fetcher.mock.calls).toHaveLength(requests);

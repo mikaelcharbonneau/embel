@@ -2,15 +2,14 @@
 
 import { createContext, useContext, useEffect } from "react";
 import type { JourneyStepId, JourneyStepView } from "@/domain/journey";
-import type { SaveState } from "./project-capsule";
 
-/** What a project page shows in the shell's floating bar. */
+/** What a project page tells the app shell: the brand's name and the journey's steps, which name the browser tab. */
 export type ProjectHeader = {
   projectId: string;
   projectName: string;
+  /** The step marked current names the tab. */
   steps: JourneyStepView[];
-  saveState: SaveState | null;
-  /** The project couldn't be opened: the bar returns to the app's navigation instead of waiting for a name. */
+  /** The project couldn't be opened: the tab keeps the page's own title. */
   unavailable?: boolean;
 };
 
@@ -24,7 +23,7 @@ export function projectDocumentTitle(header: Pick<ProjectHeader, "projectName" |
 
 export const ProjectHeaderContext = createContext<(header: ProjectHeader | null) => void>(() => undefined);
 
-/** A project page publishes its header to the app shell, which owns the bar.
+/** A project page publishes its header to the app shell, which names the tab from it.
  * Equal content is not republished, and leaving the page clears it. */
 export function useProjectHeader(header: ProjectHeader | null) {
   const publish = useContext(ProjectHeaderContext);
@@ -50,12 +49,11 @@ export function journeySectionOfHash(hash: string): JourneyStepId | null {
   return match ? (match[1] as JourneyStepId) : null;
 }
 /** Asks the conversation to show a step's section. The conversation owns its
- * scrolling, so the project bar only signals the section it wants. */
+ * scrolling, so a link elsewhere only signals the section it wants. */
 export const JOURNEY_SECTION_EVENT = "embel:journey-section";
 
 export const ConversationStepContext = createContext<(steps: ConversationSteps | null) => void>(() => undefined);
-/** The project conversation reports its steps so the project bar highlights the
- * one being viewed and links the others to their sections. */
+/** The project conversation reports its steps so the tab names the one being viewed. */
 export function useConversationSteps(
   reached: JourneyStepId | null,
   viewed: JourneyStepId | null,
