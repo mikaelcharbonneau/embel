@@ -30,11 +30,11 @@ export function SignInDialog({
       // Route effects can close the account menu while the overlay closes.
       // Restore after those effects, and never focus its now-hidden sign-in link.
       // A signed-out "Sign in" opener becomes the account menu once sign-in
-      // starts, so fall back to whichever account control the pill shows now.
+      // starts, so fall back to whichever account control the sidebar shows now.
       requestAnimationFrame(() => {
         if (document.querySelector("dialog[open]")) return;
         const currentAccountControl = document.querySelector<HTMLElement>(
-          '.e-nav [data-account-menu-trigger], .e-nav a[href="/sign-in"]',
+          '#app-sidebar [data-account-menu-trigger], #app-sidebar a[href="/sign-in"]',
         );
         const target = [previous instanceof HTMLElement ? previous : null, currentAccountControl].find(
           (candidate) =>

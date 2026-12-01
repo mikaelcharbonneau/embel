@@ -123,19 +123,9 @@ describe("the sharp, flat look", () => {
     }
   });
 
-  it("adds no new use of the deprecated pill radius", () => {
-    // Stylesheets that still had pill-radius rules when the look changed. The alias keeps them square meanwhile.
-    // Take a file off this list once it is clean; never add one.
-    const leftovers = [
-      "src/components/inspiration/inspiration.css",
-      "src/components/journey/journey.module.css",
-      "src/components/logo-creation/logo-creation.module.css",
-      "src/components/logo-creation/logo-download-controls.module.css",
-      "src/components/workspace/floating-composer.module.css",
-      "src/styles/conversation.css",
-      "src/styles/journey-conversation.css",
-    ];
-    const using = appStylesheets().filter((path) => read(path).includes("var(--radius-pill)"));
-    expect(using.filter((path) => !leftovers.includes(path))).toEqual([]);
+  it("uses the deprecated pill radius nowhere in the app's stylesheets", () => {
+    // Every pill became a control (6 px) or a true circle (--radius-round) on December 1. The alias stays defined
+    // only so an old rule cannot draw a pill again; no stylesheet may use it.
+    expect(appStylesheets().filter((path) => read(path).includes("var(--radius-pill)"))).toEqual([]);
   });
 });

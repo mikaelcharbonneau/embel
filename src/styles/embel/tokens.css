@@ -27,7 +27,7 @@
   --container-reading: 792px; --container-page: 1056px; --measure: 68ch; --nav-height: 0px; --nav-offset: 0px; --sidebar-width: 264px; --sidebar-width-collapsed: 64px; --target-min: 44px; --link-target-min: 24px; --field-max: 480px; --grid-gap: 16px;
   /* component sizes */
   --button-height: 44px; --button-height-sm: 36px; --button-padding-x: 16px; --field-padding-x: 12px; --control-box: 20px; --chip-height: 36px; --badge-height: 24px; --icon-sm: 16px; --icon-md: 20px; --icon-lg: 24px; --avatar-sm: 32px; --avatar-md: 40px; --menu-row-height: 40px; --menu-min-width: 200px; --table-row-height: 48px; --progress-height: 4px;
-  --dialog-width-sm: 440px; --dialog-width-md: 560px; --dialog-width-lg: 860px; --dialog-width-xl: 1100px; --drawer-width-md: 480px; --drawer-width-lg: 860px; --workspace-chat-width: 400px; --focus-ring-width: 2px; --focus-ring-offset: 2px; --focus-ring-inset: -2px; --pattern-dot-size: 24px; --empty-visual: 56px;
+  --dialog-width-sm: 440px; --dialog-width-md: 560px; --dialog-width-lg: 860px; --dialog-width-xl: 1100px; --drawer-width-md: 480px; --drawer-width-lg: 860px; --focus-ring-width: 2px; --focus-ring-offset: 2px; --focus-ring-inset: -2px; --pattern-dot-size: 24px; --empty-visual: 56px;
   /* duration, easing, movement: controls do not shrink when pressed (--press-scale is 1) */
   --duration-fast: 120ms; --duration-press: 160ms; --duration-base: 200ms; --duration-slow: 300ms; --duration-loop-pulse: 1.6s; --duration-loop-spin: 0.8s; --duration-loop-sweep: 2.4s; --menu-duration: 150ms; --toast-duration: 5s; --tooltip-delay: 500ms;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);

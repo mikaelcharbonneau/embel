@@ -415,54 +415,6 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .e-stat__label { font: var(--text-small); color: var(--color-text-muted); }
 .e-stat__value { font: var(--text-title-lg); letter-spacing: var(--tracking-title-lg); font-variant-numeric: tabular-nums; }
 
-/* ---------- Navigation: the former floating bar and project bar. A sidebar replaced them on December 1; these rules stay until the old markup is gone. ---------- */
-.e-nav-wrap { position: sticky; top: var(--nav-offset); z-index: var(--z-nav); display: flex; justify-content: center; padding-inline: var(--space-gutter); pointer-events: none; }
-.e-nav { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; min-height: var(--nav-height); padding: 0 var(--space-1-5) 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-bg-paper); box-shadow: var(--shadow-raised); pointer-events: auto; }
-.e-nav__brand { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target-min); margin-right: var(--space-2); border-radius: var(--radius-control); color: var(--color-text); font: var(--text-title-sm); font-weight: var(--font-weight-semibold); text-decoration: none; }
-.e-nav__sep { flex: none; width: 1px; height: var(--space-6); margin-inline: var(--space-1); background: var(--color-border); }
-.e-nav__item { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: var(--target-min); min-height: var(--target-min); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text); font: var(--text-label); text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease, transform var(--duration-press) var(--ease-out); }
-.e-nav__item > .e-nav__icon { display: none; }@media (hover: hover) and (pointer: fine) { .e-nav__item:hover { background: var(--color-bg-hover); } }
-.e-nav__item[data-force~="hover"] { background: var(--color-bg-hover); }.e-nav__item:active, .e-nav__item[data-force~="active"] { transform: scale(var(--press-scale)); }
-.e-nav__item[aria-current] { background: var(--color-accent); color: var(--color-on-accent); }
-.e-nav__item[aria-disabled="true"] { background: transparent; color: var(--color-text-disabled); cursor: not-allowed; }
-.e-nav__account { display: inline-grid; place-items: center; min-width: var(--target-min); min-height: var(--target-min); }
-.e-nav__project { flex: 0 1 auto; max-width: 100%; min-width: 0; }
-.e-nav__project > .e-nav__label { overflow: hidden; text-overflow: ellipsis; }
-.e-nav__status { display: inline-flex; align-items: center; gap: var(--space-1); padding-inline: var(--space-2); font: var(--text-small); color: var(--color-text-muted); white-space: nowrap; }
-.e-nav__status .e-icon { --icon-size: var(--icon-sm); }
-.e-steps { display: inline-flex; align-items: center; gap: var(--space-1); }
-.e-step { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target-min); padding: 0 var(--space-3) 0 var(--space-2); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text); font: var(--text-label); text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--duration-fast) ease, transform var(--duration-press) var(--ease-out); }
-.e-step__mark { display: inline-grid; place-items: center; flex: none; width: var(--control-box); height: var(--control-box); border: 1px solid var(--color-border-control); border-radius: var(--radius-round); font: var(--text-caption); font-variant-numeric: tabular-nums; }
-.e-step__mark .e-icon { --icon-size: var(--space-3); }@media (hover: hover) and (pointer: fine) { .e-step:hover { background: var(--color-bg-hover); } }
-.e-step[data-force~="hover"] { background: var(--color-bg-hover); }.e-step:active, .e-step[data-force~="active"] { transform: scale(var(--press-scale)); }
-.e-step[data-state="complete"] .e-step__mark, .e-step__mark--complete { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
-/* current step (refined November 13, owner request): no fill at all. The mark carries it: an ink ring with a dot.
-   The other steps read muted; the current one is ink text. Hover still shows the light fill. */
-.e-step { color: var(--color-text-muted); }
-.e-step[aria-current] { background: transparent; color: var(--color-text); }
-.e-step[aria-current] .e-step__mark { border: var(--focus-ring-width) solid var(--color-accent); }
-.e-step[aria-current] .e-step__mark::after { content: ""; width: var(--space-1-5); height: var(--space-1-5); border-radius: var(--radius-round); background: var(--color-accent); }
-.e-step[aria-disabled="true"] { background: transparent; color: var(--color-text-disabled); cursor: not-allowed; transform: none; }
-.e-steps-compact { display: none; }
-@media (max-width: 1023px) {
-  /* step names stay reachable: the four steps collapse into one menu button */
-  .e-steps { display: none; }
-  .e-steps-compact { display: inline-flex; }
-  .e-nav__status > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
-@media (max-width: 639px) {
-  .e-nav { padding-left: var(--space-3); }
-  .e-nav__item { padding: 0; }
-  .e-nav__item > .e-nav__icon { display: inline-block; }
-  .e-nav__item > .e-nav__label, .e-nav__brand > .e-nav__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .e-nav__item--keep-label { padding: 0 var(--space-3); }
-  .e-nav__item--keep-label > .e-nav__label { position: static; width: auto; height: auto; clip-path: none; }
-  .e-nav__brand { margin-right: 0; }
-  .e-nav__extra { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .e-nav__sep { display: none; }
-  .e-steps-compact { flex: none; }
-}
-
 /* ---------- Tabs, segmented control ---------- */
 .e-tabs { display: flex; gap: var(--space-6); border-bottom: 1px solid var(--color-border); overflow-x: auto; }
 .e-tab { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--button-height); margin-bottom: -1px; padding: 0; border: 0; border-bottom: var(--focus-ring-width) solid transparent; background: none; color: var(--color-text-muted); font: var(--text-label); white-space: nowrap; cursor: pointer; transition: color var(--duration-fast) ease, border-color var(--duration-fast) ease; }@media (hover: hover) and (pointer: fine) { .e-tab:hover { color: var(--color-text); border-bottom-color: var(--color-border-strong); } }
@@ -688,70 +640,9 @@ button.e-avatar[data-force~="hover"] { background: var(--color-border); }button.
 .e-compare__side { display: grid; gap: var(--space-5); align-content: start; min-width: 0; }
 .e-compare__rest { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--space-10) * 4)), 1fr)); }
 @media (min-width: 1024px) { .e-compare { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
-/* Workspace: a side chat on the left and the step's work on the right. Wide width only; below 1024px it is one column. */
-.e-workspace { display: grid; gap: var(--space-gutter); grid-template-columns: minmax(0, 1fr); align-items: start; width: 100%; padding: var(--space-4) var(--space-gutter) 0; }
-/* the chat's own header: its name and the Hide chat control */
-.e-workspace__head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: calc(var(--button-height-sm) + var(--space-4)); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-border); }
-.e-workspace__title { font: var(--text-label); }
-/* the resize handle sits in the gap between the chat and the work; it is a focusable separator moved by pointer or arrow keys */
-.e-workspace__resize { display: none; }
-/* Show chat: shown only while the chat is hidden, a small floating button at the chat's place, level with the former project bar */
-.e-workspace__show { position: fixed; top: var(--nav-offset); left: var(--nav-offset); z-index: var(--z-nav); }
-.e-workspace__chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--color-border); border-radius: var(--radius-panel); background: var(--color-bg-paper); overflow: hidden; }
-/* the log is anchored to its newest message: one thread inside a reversed column starts scrolled to the end */
-.e-workspace__log { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column-reverse; padding: var(--space-4); }
-.e-workspace__thread { flex: none; display: grid; align-content: start; gap: var(--space-5); min-width: 0; margin-bottom: auto; }
-.e-workspace__log .e-turn { grid-template-columns: minmax(0, 1fr); }
-.e-workspace__log .e-turn__avatar { display: none; }
-.e-workspace__log .e-turn__meta { min-height: 0; }
-.e-workspace__log .e-turn--user .e-turn__bubble { max-width: 100%; background: var(--color-bg-sunken); }
-.e-workspace__reply { flex: none; padding: var(--space-3); border-top: 1px solid var(--color-border); }
-.e-workspace__reply .e-composer { border-radius: var(--radius-small); }
-.e-workspace__main { display: grid; align-content: start; gap: var(--space-8); min-width: 0; padding-bottom: var(--space-16); }
-/* the work's content is centred in the work area, never wider than the page */
-.e-workspace__main { grid-template-columns: minmax(0, var(--container-page)); justify-content: center; }
-/* Wide width: the layout fills the window. The chat floats 16px (nav-offset) from the window's left, top and bottom edges at any window size,
-   the work area runs to the window's right edge and scrolls on its own, and the project bar centres over the work area.
-   The bar's wrapper takes e-nav-wrap--workspace; its side padding matches the work area's edges. */
-@media (min-width: 1024px) {
-  /* three tracks: the chat, the handle in the gutter, the work. The person sets the chat's width by dragging the handle; the app writes it to --workspace-chat-width. */
-  .e-workspace { grid-template-columns: var(--workspace-chat-width) var(--space-gutter) minmax(0, 1fr); column-gap: 0; margin-top: calc(var(--nav-height) * -1); padding: 0 0 0 var(--nav-offset); }
-  .e-workspace__main { padding: calc(var(--nav-height) + var(--space-8)) var(--space-gutter) var(--space-16) 0; }
-  .e-nav-wrap--workspace { padding-left: calc(var(--nav-offset) + var(--workspace-chat-width) + var(--space-gutter)); padding-right: var(--space-gutter); }
-  .e-workspace__resize { display: grid; place-items: center; align-self: stretch; min-height: var(--target-min); border-radius: var(--radius-control); cursor: col-resize; touch-action: none; }
-  .e-workspace__resize::after { content: ""; width: var(--space-1); height: var(--space-10); border-radius: var(--radius-round); background: var(--color-border-control); transition: background-color var(--duration-fast) ease, transform var(--duration-press) var(--ease-out); }
-  .e-workspace__resize[data-state="dragging"]::after, .e-workspace__resize:focus-visible::after { background: var(--color-accent); transform: scaleY(1.5); }
-  /* chat hidden: the work takes the page width and the bar centres over it */
-  .e-workspace--chat-hidden { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
-  .e-workspace--chat-hidden > .e-workspace__main { padding-left: var(--space-gutter); }
-}
-/* A step whose results must all be seen at once: the work area takes e-workspace__main--rows-2 (six logo concepts, two rows of three)
-   or e-workspace__main--rows-1 (three direction boards, one row). At wide width the results are three across, and the column
-   (heading, results, Continue) narrows so every result fits the window without scrolling, centred under the project bar.
-   A chosen result keeps its size; it is marked, never enlarged. */
-@media (min-width: 1024px) { :is(.e-workspace__main--rows-1, .e-workspace__main--rows-2) .e-grid-results { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-/* Work-area overlay (owner decision, November 13): a dialog about the work (name details) opens over the work area only.
-   The chat stays visible and usable beside it, so the dialog is not modal; Escape or Close returns to the work. */
+/* Work-area overlay: kept for a dialog given an overlay host (none since December 1; dialogs open as full-window modals). */
 .e-workspace__overlay { position: fixed; inset: 0; z-index: var(--z-popover); display: grid; place-items: center; padding: var(--space-gutter); background: var(--color-bg-scrim); }
 .e-workspace__overlay > .e-dialog { display: flex; }
-@media (min-width: 1024px) { .e-workspace__overlay { left: calc(var(--nav-offset) + var(--workspace-chat-width) + var(--space-gutter)); padding-left: 0; border-radius: var(--radius-panel) 0 0 var(--radius-panel); } }
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) { .e-workspace__resize:hover::after { background: var(--color-accent); } }
-/* Between 1024 and 1279px the work column is too narrow for all four step names: they collapse into the steps menu button, as below 1024. */
-@media (min-width: 1024px) and (max-width: 1279px) { .e-nav-wrap--workspace .e-steps { display: none; } .e-nav-wrap--workspace .e-steps-compact { display: inline-flex; } }
-/* In a window at least 600px tall the layout is exactly the window: the chat and the handle run to 16px above the bottom edge,
-   and the work area is the part that scrolls (its scrollbar at the window's right edge). Shorter windows scroll as one page. */
-@media (min-width: 1024px) and (min-height: 600px) {
-  .e-workspace { height: calc(100dvh - var(--nav-offset)); grid-template-rows: minmax(0, 1fr); align-items: stretch; }
-  .e-workspace__chat, .e-workspace__resize { margin-bottom: var(--nav-offset); }
-  .e-workspace__main { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .e-workspace__main .e-section-bar { top: calc(var(--nav-height) + var(--space-2)); }
-  /* a result's width is capped by the window's height, so the rows and the Continue row stay in view */
-  .e-workspace__main--rows-1 { --result-size: calc(100dvh - var(--space-24) * 5); }
-  .e-workspace__main--rows-2 { --result-size: calc((100dvh - var(--space-24) * 3) / 2); }
-  .e-workspace__main--rows-1, .e-workspace__main--rows-2 { grid-template-columns: minmax(0, min(var(--container-page), var(--result-size) * 3 + var(--grid-gap) * 2)); }
-}
-/* below 1024px there is no side chat, so nothing to resize or hide */
-@media (max-width: 1023px) { .e-workspace__head > .e-tooltip-host, .e-workspace__show { display: none; } }
 
 /* ---------- Icons: Lucide (ISC licence), 24px grid, 1.5 stroke, drawn as masks so they take the text colour ---------- */
 .e-icon[data-icon="house"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8' /%3E %3Cpath d='M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' /%3E%3C/svg%3E"); }
