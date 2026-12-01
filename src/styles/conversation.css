@@ -728,7 +728,7 @@
   color: var(--color-text-muted);
 }
 .conversation-tool-avatar {
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--color-text);
   color: var(--color-bg-paper);
 }
@@ -1110,7 +1110,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+  /* a scrollbar takes the same room on both sides, so the messages stay centred over the reply dock */
+  scrollbar-gutter: stable both-edges;
 }
 .conversation-layout__column {
   display: grid;
@@ -1276,9 +1277,20 @@
 .reply-question__foot > .competitor-widget-controls {
   flex: 1 1 100%;
 }
-@media (max-height: 700px) {
+@media (max-height: 700px), (max-width: 1023px) {
   .reply-question__body {
     max-height: clamp(6rem, calc(var(--conversation-height, 100dvh) * 0.32), 20rem);
+  }
+}
+@media (max-width: 1023px) {
+  .conversation-layout__column {
+    padding-top: var(--space-16);
+  }
+  .reply-question__head {
+    padding-top: var(--space-3);
+  }
+  .conversation-dock .workspace-reply textarea {
+    min-height: var(--space-6);
   }
 }
 
