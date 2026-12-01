@@ -59,13 +59,16 @@ fluid_private.engine_settings(id bool pk default true, paused bool, global_daily
 - Row-level security limits every user-facing table to its owner, and users can only read. All writes go through functions.
 - `credit_balance(owner)` is the sum of that owner's `credit_entries` deltas.
 - `start_generation(project_id, kind, idempotency_key, input)` does this, in order:
-  1. takes the owner from `auth.uid()` and checks they own the project;
+  1. takes the person from `auth.uid()` and the workspace from the project, which the person must
+     belong to (since part 2 of [workspaces.md](workspaces.md); before, the owner was the person).
+     It takes the person's lock, then the workspace's, always in that order;
   2. checks the kind is enabled and the engine isn't paused;
      It then ends the owner's overdue runs with a refund: queued with no workflow after 10 minutes
      (`start_failed`), or running past the kind's `max_running_minutes`, 30 by default (`run_timed_out`).
      `cancel_generation` does the same, so cancelling a run whose workflow stopped reporting ends it at once;
   3. checks there's no active run for the same project and kind;
-  4. checks the owner's daily limit and the global cost cap (provider cost of the past day's
+  4. checks the person's daily limit for the kind (their runs in every workspace, recorded in
+     `generation_runs.requested_by`) and the global cost cap (provider cost of the past day's
      outputs, plus the cost kept for accounts deleted since: `fluid_private.deleted_account_usage`,
      migration `20261110210000`). An account without a paid plan is also held by a second, smaller
      cap that only such accounts count toward (`engine_settings.free_daily_cost_cap_microusd`, $25 a
@@ -77,7 +80,7 @@ fluid_private.engine_settings(id bool pk default true, paused bool, global_daily
   7. inserts the run and the charge.
   
   It's idempotent per (owner, idempotency_key).
-- `cancel_generation(run_id)`: owner only.
+- `cancel_generation(run_id)`: any member of the run's workspace.
 - **Scheduled sweep of overdue runs** (owner decision, November 14; migration
   `20261114150000_engine_expire_overdue_runs`). A person who closes the page never starts or cancels
   anything again, so their stuck run and its credits would wait for their return. A Vercel cron

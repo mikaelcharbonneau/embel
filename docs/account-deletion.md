@@ -33,7 +33,10 @@ Steps, each safe to repeat:
    December 1, 2026 it then removes the person's workspace memberships and their first workspace
    (whose id is the account's id; see [workspaces.md](workspaces.md)). The record that the person
    received the free monthly credits (`fluid_private.free_allowance_claims`, an id and a date) is
-   kept, so a workspace can't claim them twice.
+   kept, so a workspace can't claim them twice. Since part 2 of workspaces it also clears the
+   person's id where it records who started a run (`generation_runs.requested_by`) or created a
+   brand (`projects.created_by`) in a workspace that stays, and takes the person's generation
+   lock before their first workspace's, as `start_generation` does.
 5. Delete every Storage object under `<account id>/` through the Storage API, 100 at a time,
    always listing from the start so an interrupted run resumes with what is left.
 6. Delete the Auth user through the Auth admin API (already gone counts as done).
