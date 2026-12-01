@@ -30,14 +30,16 @@
 -- the row-level security policies of workspace tables, and every function that used
 -- auth.uid() as the owner of data (about 100), converted to the helpers.
 --
--- Rollback (only while every workspace still has a single member whose id is its own):
--- re-run the previous definition of each function the two migrations replace (the
--- generated file lists them; their earlier bodies are in 20261110190000_baseline.sql and
--- the later migrations named in the generator table), restore the policies to
--- owner_id = (select auth.uid()), drop the overloads that take p_workspace_id, the
--- helpers, the four workspace_id columns, generation_runs.requested_by and
--- projects.created_by, and recreate the trigger project_lifecycle_change without its
--- WHEN condition.
+-- Rollback (only while every workspace still has a single member whose id is its own): a new
+-- migration that re-runs the previous definition of each function the two migrations
+-- replace (the generated file lists them; build the schema from the migrations before this
+-- one, as scripts/db/workspace-convert.mjs does, and print pg_get_functiondef of each), puts
+-- the policies back to owner_id = (select auth.uid()) and the two Storage policies below to
+-- v.owner_id = (select auth.uid()), drops the overloads that take p_workspace_id, the
+-- helpers, the constraint workspaces_id_not_nil, the four workspace_id columns,
+-- generation_runs.requested_by and projects.created_by, and recreates the trigger
+-- project_lifecycle_change without its WHEN condition. Then drop the second hash of each
+-- pinned lane function from the server's qualification lists.
 
 begin;
 
