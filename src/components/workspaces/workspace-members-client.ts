@@ -10,6 +10,7 @@ import {
   workspaceMembersResponseSchema,
   type InvitationErrorCode,
 } from "@/domain/workspace-members";
+import { workspacesResponseSchema } from "@/domain/workspaces";
 
 /**
  * The browser side of members and invitations: same-origin requests to the routes under
@@ -87,6 +88,9 @@ async function request<T>(
 const base = (workspaceId: string) => `/api/workspaces/${encodeURIComponent(workspaceId)}`;
 
 export const workspaceMembersApi = {
+  /** The person's workspaces as the server now sees them. It names no workspace, so one just left isn't refused:
+   * the answer's `workspaceId` is where the person is now. */
+  workspaces: (signal?: AbortSignal) => request("/api/workspaces", workspacesResponseSchema, { signal }),
   list: (workspaceId: string, signal?: AbortSignal) =>
     request(`${base(workspaceId)}/members`, workspaceMembersResponseSchema, { signal }),
   invite: (workspaceId: string, email: string, accountId: string, signal?: AbortSignal) =>

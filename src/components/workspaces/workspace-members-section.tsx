@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -15,6 +16,7 @@ import {
   type WorkspaceMember,
   type WorkspaceMembersOverview,
 } from "@/domain/workspace-members";
+import { useAccountSession } from "@/components/workspace/account-session";
 import { membersErrorMessage, workspaceMembersApi } from "./workspace-members-client";
 import styles from "./workspace-members.module.css";
 
@@ -23,14 +25,16 @@ import styles from "./workspace-members.module.css";
  * emails, roles) and the seat count; the owner invites by email, manages the invite link and pending invitations,
  * and removes members; a member can leave. The database decides every rule; this view explains its answers.
  *
- * Self-contained: Workspace settings mounts it with the signed-in person and the workspace it shows.
+ * Self-contained: Workspace settings mounts it with the signed-in person and the workspace it shows
+ * (`WorkspaceSectionProps`). After someone is removed it refreshes the person's workspace list (member counts);
+ * after the person leaves it moves the tab to where they are now and opens Projects.
  */
 export type WorkspaceMembersSectionProps = {
   account: { userId: string };
   workspace: { id: string; role: "owner" | "member" };
-  /** After the person left the workspace: move them to another one. */
+  /** After the person left the workspace. By default the tab moves to where they are now and Projects opens. */
   onLeft?: (workspaceId: string) => void;
-  /** After the member list changed (the switcher's member counts follow). */
+  /** After the member list changed. By default the person's workspace list (member counts) is read again. */
   onMembersChanged?: () => void;
 };
 
@@ -61,6 +65,22 @@ export function WorkspaceMembersSection({
   const [lastInvite, setLastInvite] = useState<InviteByEmailResponse | null>(null);
   const controller = useRef<AbortController | null>(null);
   const titleId = useId();
+  const router = useRouter();
+  const { updateWorkspaces } = useAccountSession();
+
+  /** Reads the person's workspaces again; `move` follows the server to where the person is now. A failure is
+   * harmless: the list catches up at the next session check. */
+  const syncWorkspaces = useCallback(
+    async (move: boolean) => {
+      try {
+        const reply = await workspaceMembersApi.workspaces();
+        updateWorkspaces(reply.workspaces, move ? reply.workspaceId : undefined);
+      } catch {
+        /* Kept as it is until the next check. */
+      }
+    },
+    [updateWorkspaces],
+  );
 
   const reload = useCallback(async () => {
     controller.current?.abort();
@@ -272,7 +292,10 @@ export function WorkspaceMembersSection({
                 },
                 "remove",
               );
-              if (ok) onMembersChanged?.();
+              if (ok) {
+                if (onMembersChanged) onMembersChanged();
+                else void syncWorkspaces(false);
+              }
             } else if (confirm.kind === "leave") {
               const ok = await change(
                 "leave",
@@ -282,7 +305,11 @@ export function WorkspaceMembersSection({
               );
               if (ok) {
                 setConfirm(null);
-                onLeft?.(workspace.id);
+                if (onLeft) onLeft(workspace.id);
+                else {
+                  await syncWorkspaces(true);
+                  router.push("/brands");
+                }
                 return;
               }
             } else if (confirm.kind === "reset-link") {

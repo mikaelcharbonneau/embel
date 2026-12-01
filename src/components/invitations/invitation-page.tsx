@@ -53,11 +53,12 @@ const finished: Partial<Record<string, InvitationState>> = {
 export function InvitationPage({
   openWorkspace,
 }: {
-  /** After joining: make the workspace the current one. The page then opens Projects. */
+  /** After joining: make the workspace the tab's current one (by default through the session). The page then opens
+   * Projects. */
   openWorkspace?: (workspace: AcceptInvitationResponse["workspace"]) => Promise<void> | void;
 }) {
   const router = useRouter();
-  const { session, activity, refresh } = useAccountSession();
+  const { session, activity, refresh, updateWorkspaces } = useAccountSession();
   const signOutFlow = useSignOutFlow();
   const [view, setView] = useState<View>({ step: "reading" });
   const [accepting, setAccepting] = useState<Accepting>({ status: "idle" });
@@ -99,7 +100,16 @@ export function InvitationPage({
     try {
       const result = await workspaceMembersApi.accept(view.token, session.userId);
       forgetInvitation();
-      await openWorkspace?.(result.workspace);
+      if (openWorkspace) await openWorkspace(result.workspace);
+      else {
+        // The joined workspace is new to this tab's list: read the list, then work in it.
+        try {
+          const reply = await workspaceMembersApi.workspaces();
+          updateWorkspaces(reply.workspaces, result.workspace.id);
+        } catch {
+          /* The database already made it the current workspace; the next session check follows. */
+        }
+      }
       router.push("/brands");
     } catch (error) {
       const code = error instanceof MembersRequestError ? error.code : undefined;

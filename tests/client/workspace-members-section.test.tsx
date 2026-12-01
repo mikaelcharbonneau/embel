@@ -3,6 +3,11 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installDialogMethods } from "../helpers/dialog-methods";
+const session = vi.hoisted(() => ({ updateWorkspaces: vi.fn(), push: vi.fn() }));
+vi.mock("@/components/workspace/account-session", () => ({
+  useAccountSession: () => ({ updateWorkspaces: session.updateWorkspaces }),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: session.push }) }));
 import { WorkspaceMembersSection } from "@/components/workspaces/workspace-members-section";
 import type { WorkspaceMembersOverview } from "@/domain/workspace-members";
 
@@ -13,6 +18,14 @@ const WORKSPACE = "3f1c2b8e-5d4a-4c6b-9e7f-0a1b2c3d4e5f";
 const INVITATION = "7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d";
 const LINK = "8b7c6d5e-4f3a-4b2c-9d0e-1f2a3b4c5d6e";
 const URL_WITH_TOKEN = `http://localhost/invite#t=${"T".repeat(43)}`;
+const FIRST = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const workspaceList = (memberCount: number) => ({
+  workspaceId: FIRST,
+  workspaces: [
+    { id: FIRST, name: "My workspace", role: "owner", first: true, memberCount: 1 },
+    { id: WORKSPACE, name: "Studio North", role: "owner", first: false, memberCount },
+  ],
+});
 
 function overview(over: Partial<WorkspaceMembersOverview> = {}): WorkspaceMembersOverview {
   return {
@@ -73,6 +86,8 @@ beforeEach(() => {
   restoreDialogs = installDialogMethods();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   calls = [];
+  session.updateWorkspaces.mockClear();
+  session.push.mockClear();
   routes = new Map();
   routes.set(`GET /api/workspaces/${WORKSPACE}/members`, () => json(overview()));
   vi.stubGlobal(
@@ -261,6 +276,35 @@ describe("the owner's controls", () => {
     await render();
     expect(host.querySelector("input[readonly]")).toBeNull();
     expect(host.textContent).toContain("Embel shows a link only when it’s made");
+  });
+
+  it("after removing someone, reads the person's workspace list again (member counts)", async () => {
+    routes.set(`DELETE /api/workspaces/${WORKSPACE}/members/${OTHER}`, () => json({ removed: OTHER, left: false }));
+    routes.set("GET /api/workspaces", () => json(workspaceList(1)));
+    await render();
+    await click(button("Remove Grace Hopper"));
+    await click(button("Remove", document.querySelector("dialog")!));
+    expect(session.updateWorkspaces).toHaveBeenCalledWith(workspaceList(1).workspaces, undefined);
+    // The list request names no workspace.
+    const list = calls.find((call) => call.url === "/api/workspaces")!;
+    expect(Object.keys(list.init.headers as Record<string, string>)).not.toContain("X-Embel-Workspace");
+  });
+
+  it("after leaving, moves the tab to where the person is now and opens Projects", async () => {
+    routes.set(`GET /api/workspaces/${WORKSPACE}/members`, () =>
+      json(overview({ workspace: { id: WORKSPACE, name: "Studio North", role: "member" }, invitations: null })),
+    );
+    routes.set(`DELETE /api/workspaces/${WORKSPACE}/members/${OTHER}`, () => json({ removed: OTHER, left: true }));
+    routes.set("GET /api/workspaces", () =>
+      json({ ...workspaceList(1), workspaces: [workspaceList(1).workspaces[0]] }),
+    );
+    await render({ account: { userId: OTHER }, workspace: { id: WORKSPACE, role: "member" } });
+    await click(button("Leave workspace"));
+    await click(button("Leave workspace", document.querySelector("dialog")!));
+    expect(session.updateWorkspaces).toHaveBeenCalledWith([workspaceList(1).workspaces[0]], FIRST);
+    expect(session.push).toHaveBeenCalledWith("/brands");
+    // The workspace left is not read again.
+    expect(calls.filter((call) => call.url === `/api/workspaces/${WORKSPACE}/members`)).toHaveLength(1);
   });
 
   it("removes a member after confirming, and tells the panel the list changed", async () => {

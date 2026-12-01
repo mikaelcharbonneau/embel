@@ -14,6 +14,7 @@ const fixture = vi.hoisted(() => ({
   push: vi.fn(),
   refresh: vi.fn(),
   signOut: vi.fn(async () => ({ ok: true })),
+  updateWorkspaces: vi.fn(),
 }));
 vi.mock("@/components/workspace/account-session", () => ({
   useAccountSession: () =>
@@ -24,6 +25,7 @@ vi.mock("@/components/workspace/account-session", () => ({
           : { status: fixture.status, generation: 1 },
       refresh: fixture.refresh,
       signOut: fixture.signOut,
+      updateWorkspaces: fixture.updateWorkspaces,
     }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: fixture.push, replace: fixture.push }) }));
@@ -65,6 +67,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   fixture.status = "ready";
   fixture.push.mockClear();
+  fixture.updateWorkspaces.mockClear();
   fixture.refresh.mockClear();
   window.localStorage.clear();
   window.history.replaceState(null, "", `/invite#t=${TOKEN}`);
@@ -79,6 +82,11 @@ beforeEach(() => {
         body: JSON.parse(String(init.body ?? "null")),
         headers: init.headers as Record<string, string>,
       });
+      if (url === "/api/workspaces")
+        return json({
+          workspaceId: WORKSPACE,
+          workspaces: [{ id: WORKSPACE, name: "Studio North", role: "member", first: false, memberCount: 2 }],
+        });
       return url === "/api/invitations/preview" ? previewAnswer() : acceptAnswer();
     }),
   );
@@ -137,6 +145,17 @@ describe("/invite", () => {
     expect(openWorkspace).toHaveBeenCalledWith({ id: WORKSPACE, name: "Studio North" });
     expect(fixture.push).toHaveBeenCalledWith("/brands");
     expect(pendingInvitationToken()).toBeNull();
+  });
+
+  it("by default reads the workspace list and moves the session into the joined workspace", async () => {
+    await render();
+    await act(async () => button("Accept invitation")!.click());
+    await act(async () => undefined);
+    expect(fixture.updateWorkspaces).toHaveBeenCalledWith(
+      [{ id: WORKSPACE, name: "Studio North", role: "member", first: false, memberCount: 2 }],
+      WORKSPACE,
+    );
+    expect(fixture.push).toHaveBeenCalledWith("/brands");
   });
 
   it("explains a wrong account with the masked address and offers Sign out, keeping the invitation", async () => {
