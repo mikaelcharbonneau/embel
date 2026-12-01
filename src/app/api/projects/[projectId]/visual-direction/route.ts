@@ -11,7 +11,12 @@ function exactRoute(request: Request) {
 export async function GET(request: Request, context: Context) {
   try {
     exactRoute(request);
-    return privateJson(await getVisualDirection(await getAuthenticatedContext({ projectId: (await context.params).projectId }), (await context.params).projectId));
+    return privateJson(
+      await getVisualDirection(
+        await getAuthenticatedContext({ projectId: (await context.params).projectId }),
+        (await context.params).projectId,
+      ),
+    );
   } catch (error) {
     return errorResponse(error);
   }
@@ -22,7 +27,11 @@ export async function POST(request: Request, context: Context) {
     exactRoute(request);
     const input = await readJson(request, reviewVisualDirectionSchema, VISUAL_DIRECTION_MAX_BYTES);
     return privateJson(
-      await saveVisualDirection(await getAuthenticatedContext({ projectId: (await context.params).projectId }), (await context.params).projectId, input),
+      await saveVisualDirection(
+        await getAuthenticatedContext({ projectId: (await context.params).projectId }),
+        (await context.params).projectId,
+        input,
+      ),
     );
   } catch (error) {
     return errorResponse(error);

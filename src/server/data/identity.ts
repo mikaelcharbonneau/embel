@@ -66,7 +66,8 @@ export async function setIdentityPreferences(auth: AuthenticatedContext, id: str
   const result = await auth.client.rpc("set_identity_preferences", { p_project_id: id, p_input: request });
   databaseError(result.error);
   const response = stored(updateIdentityPreferencesResponseSchema, result.data);
-  if (response.session.ownerId !== auth.workspaceId || response.session.projectId !== id) throw new ApiError("not_found");
+  if (response.session.ownerId !== auth.workspaceId || response.session.projectId !== id)
+    throw new ApiError("not_found");
   invariant(
     response.preferences.revision === request.expectedPreferencesRevision + 1 &&
       JSON.stringify(response.preferences.preferences) === JSON.stringify(request.preferences),
@@ -166,7 +167,8 @@ const detailTransportSchema = z.strictObject({
 type CurrentState = z.infer<z.ZodObject<typeof stateFields>>;
 function checkState(auth: AuthenticatedContext, id: string, state: CurrentState) {
   if (state.project.id !== id || state.project.owner_id !== auth.workspaceId) throw new ApiError("not_found");
-  const owned = (row: { ownerId: string; projectId: string }) => row.ownerId === auth.workspaceId && row.projectId === id;
+  const owned = (row: { ownerId: string; projectId: string }) =>
+    row.ownerId === auth.workspaceId && row.projectId === id;
   invariant(
     owned(state.referenceSnapshot) &&
       (!state.session || owned(state.session)) &&
@@ -241,7 +243,8 @@ async function logoSourceState(auth: AuthenticatedContext, id: string, systemId:
   const result = await auth.client.rpc("get_identity_logo_source", { p_project_id: id, p_system_version_id: systemId });
   databaseError(result.error);
   const source = stored(sourceStateSchema.nullable(), result.data);
-  if (source) invariant(source.sourceLogo.brief.ownerId === auth.workspaceId && source.sourceLogo.brief.projectId === id);
+  if (source)
+    invariant(source.sourceLogo.brief.ownerId === auth.workspaceId && source.sourceLogo.brief.projectId === id);
   return source ?? {};
 }
 export async function getProjectIdentity(auth: AuthenticatedContext, id: string, value: unknown = {}) {
@@ -339,7 +342,8 @@ async function checkMutationProject(auth: AuthenticatedContext, id: string) {
     .eq("owner_id", auth.workspaceId)
     .maybeSingle();
   databaseError(result.error);
-  if (!result.data || result.data.id !== id || result.data.owner_id !== auth.workspaceId) throw new ApiError("not_found");
+  if (!result.data || result.data.id !== id || result.data.owner_id !== auth.workspaceId)
+    throw new ApiError("not_found");
 }
 export async function selectIdentitySystem(
   auth: AuthenticatedContext,

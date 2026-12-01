@@ -123,7 +123,10 @@ export function createHomeAttachmentService(dependencies: HomeAttachmentDependen
   function reservation(auth: AuthenticatedContext, raw: unknown) {
     const r = parse(homeAttachmentReservationSchema, raw, true),
       ref = r.ref;
-    if (ref.ownerId !== uuid(auth.workspaceId) || r.storagePath !== `${ref.ownerId}/home/${ref.id}/${ref.blobVersionId}`)
+    if (
+      ref.ownerId !== uuid(auth.workspaceId) ||
+      r.storagePath !== `${ref.ownerId}/home/${ref.id}/${ref.blobVersionId}`
+    )
       throw new ApiError("not_found");
     if (ref.mimeType === "application/pdf") throw new ApiError("integration_unavailable");
     if (!policy!.allowedMimeTypes.includes(ref.mimeType) || ref.byteLength > policy!.maxFileBytes)

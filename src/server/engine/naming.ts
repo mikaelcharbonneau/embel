@@ -121,7 +121,8 @@ const owned = (
   projectId: string,
   rows: readonly { owner_id: string; project_id: string }[],
 ) => {
-  if (rows.some((row) => row.owner_id !== auth.workspaceId || row.project_id !== projectId)) throw new ApiError("not_found");
+  if (rows.some((row) => row.owner_id !== auth.workspaceId || row.project_id !== projectId))
+    throw new ApiError("not_found");
 };
 
 const candidateRow = z.object({

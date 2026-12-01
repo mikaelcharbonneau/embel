@@ -84,7 +84,8 @@ function stored<T>(schema: z.ZodType<T>, value: unknown): T {
   return parsed.data;
 }
 function scope(auth: AuthenticatedContext, projectId: string, value: { ownerId: string; projectId: string }) {
-  if (value.ownerId !== auth.workspaceId || value.projectId !== projectId) throw new ApiError("integration_unavailable");
+  if (value.ownerId !== auth.workspaceId || value.projectId !== projectId)
+    throw new ApiError("integration_unavailable");
 }
 /** Engine admission refusals that are final answers, not uncertain outcomes. */
 const engineRefusals: Record<string, ApiError["code"]> = {

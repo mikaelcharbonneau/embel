@@ -39,7 +39,9 @@ export type ApiErrorCode =
   | "invalid_signature"
   | "workspace_unavailable"
   | "workspace_limit"
-  | "first_workspace";
+  | "first_workspace"
+  | "workspace_deletion_incomplete"
+  | "workspace_has_members";
 
 const failures = {
   unauthenticated: [401, "Sign in to continue."],
@@ -90,6 +92,14 @@ const failures = {
   workspace_unavailable: [409, "This workspace isn’t available to you anymore."],
   workspace_limit: [409, "You can own up to 5 workspaces."],
   first_workspace: [409, "Your first workspace can only be deleted together with your account."],
+  workspace_deletion_incomplete: [
+    503,
+    "The workspace wasn’t fully deleted. Some of its brands may already be gone. Try again to finish it.",
+  ],
+  workspace_has_members: [
+    409,
+    "You own a workspace that other people use. Transfer it or remove them before deleting your account.",
+  ],
 } as const;
 
 export class ApiError extends Error {

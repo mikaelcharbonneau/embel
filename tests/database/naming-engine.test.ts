@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { asRole, createTestDatabase, insertExistingAccounts, OWNER_A, OWNER_B, type TestDatabase } from "./local-supabase";
+import {
+  asRole,
+  createTestDatabase,
+  insertExistingAccounts,
+  OWNER_A,
+  OWNER_B,
+  type TestDatabase,
+} from "./local-supabase";
 import { brainPreferences, brainRpc } from "./naming-brain-fixture";
 import { namingGenerationFeedSchema } from "../../src/domain/naming-generation";
 import {

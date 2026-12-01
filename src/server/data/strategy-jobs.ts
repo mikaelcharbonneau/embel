@@ -127,7 +127,9 @@ async function withResults(
     .limit(400);
   databaseError(error);
   const steps = parseStored(z.array(stepSchema).max(400), data);
-  if (steps.some((step) => step.owner_id !== auth.workspaceId || step.project_id !== projectId || !ids.has(step.job_id))) {
+  if (
+    steps.some((step) => step.owner_id !== auth.workspaceId || step.project_id !== projectId || !ids.has(step.job_id))
+  ) {
     throw new ApiError("not_found");
   }
   return summaries.map((job) =>

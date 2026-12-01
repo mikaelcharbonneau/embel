@@ -118,11 +118,16 @@ describe("workspaces foundation", () => {
     const first = workspace.rows[0]!.id;
     expect(first).not.toBe(created);
     expect(
-      (await db.query("select role from public.workspace_members where workspace_id = $1 and user_id = $2", [first, created]))
-        .rows,
+      (
+        await db.query("select role from public.workspace_members where workspace_id = $1 and user_id = $2", [
+          first,
+          created,
+        ])
+      ).rows,
     ).toEqual([{ role: "owner" }]);
     expect(
-      (await db.query("select workspace_id from fluid_private.free_allowance_claims where user_id = $1", [created])).rows,
+      (await db.query("select workspace_id from fluid_private.free_allowance_claims where user_id = $1", [created]))
+        .rows,
     ).toEqual([{ workspace_id: first }]);
   });
 

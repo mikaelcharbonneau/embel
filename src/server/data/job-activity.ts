@@ -55,7 +55,8 @@ export async function listJobActivity(auth: AuthenticatedContext) {
   if (activeReply.error || recentReply.error) throw new ApiError("integration_unavailable");
   const active = verified(z.array(storedJobSchema).max(20), activeReply.data);
   const recent = verified(z.array(storedJobSchema).max(20), recentReply.data);
-  if ([...active, ...recent].some((row) => row.owner_id !== auth.workspaceId)) throw new ApiError("integration_unavailable");
+  if ([...active, ...recent].some((row) => row.owner_id !== auth.workspaceId))
+    throw new ApiError("integration_unavailable");
   const projectIds = [...new Set([...active, ...recent].map((row) => row.project_id))];
   if (!projectIds.length) return jobActivitySchema.parse({ ownerId: auth.workspaceId, active: [], recent: [] });
   const projectReply = await auth.client

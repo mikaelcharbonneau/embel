@@ -238,7 +238,8 @@ export async function getProjectNaming(auth: AuthenticatedContext, projectId: st
     { p_project_id: projectId, p_query: query === undefined ? {} : input(listProjectNamesSchema, query) },
     projectNamingOverviewSchema,
   );
-  if (response.project.id !== projectId || response.project.owner_id !== auth.workspaceId) throw new ApiError("not_found");
+  if (response.project.id !== projectId || response.project.owner_id !== auth.workspaceId)
+    throw new ApiError("not_found");
   const verifier = new CandidateVerifier(auth);
   for (const { candidate } of response.candidates.items) await verifier.candidate(projectId, candidate.id, candidate);
   if (response.currentSelection)
@@ -297,7 +298,8 @@ export async function getCustomProjectNames(auth: AuthenticatedContext, projectI
       .max(query.limit + 1),
     result.data,
   );
-  if (rows.some((row) => row.owner_id !== auth.workspaceId || row.project_id !== projectId)) throw new ApiError("not_found");
+  if (rows.some((row) => row.owner_id !== auth.workspaceId || row.project_id !== projectId))
+    throw new ApiError("not_found");
   const visible = rows.slice(0, query.limit),
     ids = visible.map((row) => row.id);
   const retained = ids.length
