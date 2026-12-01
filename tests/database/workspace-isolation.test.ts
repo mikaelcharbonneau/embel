@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
+vi.mock("server-only", () => ({}));
 import {
   enqueue,
   fixtureAuthOrigin,
@@ -14,6 +15,7 @@ import {
 import { seedLibraryAsset, seedLibraryVersion } from "./asset-library-fixture";
 import { reviewedStrategy } from "../fixtures/reviewed-strategy";
 import { createSharedAccountFixture, sharedHttpRoles, type SharedAccountFixture } from "./shared-account-fixture";
+import { createSharedLogoFixture, type SharedLogoFixture } from "./shared-account-logo-fixture";
 import { workspaceTables } from "../../scripts/db/workspace-functions.mjs";
 
 // Workspaces, part 2 (docs/workspaces.md): membership decides access. A shared workspace W
@@ -704,6 +706,71 @@ describe("the shared write lanes act in a member's workspace", () => {
     await expect(f.issue(C, "identity", "identity", [project, request, false])).rejects.toMatchObject({
       code: "P0002",
       message: "shared_http_scope_missing",
+    });
+  });
+});
+
+// The Logo write lane: a request names its brand, so its workspace is the brand's.
+describe("the Logo write lane acts in the brand's workspace for a member", () => {
+  let f: SharedLogoFixture;
+  let W: string, C: string, project: string;
+
+  beforeAll(async () => {
+    f = await createSharedLogoFixture();
+    W = randomUUID();
+    C = randomUUID();
+    f.sessions[C] = randomUUID();
+    await f.db.query("insert into auth.users(id, email_confirmed_at) values ($1, clock_timestamp())", [C]);
+    await f.db.query("insert into auth.sessions(id, user_id) values ($1, $2)", [f.sessions[C], C]);
+    await f.db.query("insert into public.workspaces(id, name, created_by) values ($1, 'Logo team', $2)", [W, OWNER_A]);
+    await f.db.query(
+      "insert into public.workspace_members(workspace_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'member')",
+      [W, OWNER_A, OWNER_B],
+    );
+    project = await f.asAuth(
+      OWNER_A,
+      async () =>
+        (
+          await f.db.query<{ id: string }>(
+            "select id from public.create_project('complete_brand','Logo brand',$1::jsonb,$2,$3)",
+            [JSON.stringify(context), HASH, W],
+          )
+        ).rows[0]!.id,
+    );
+  }, 120_000);
+  afterAll(async () => f?.db.close());
+
+  const outcome = async (run: () => Promise<unknown>) => {
+    try {
+      await run();
+      return { ok: true };
+    } catch (error) {
+      const failure = error as { code?: string; message: string };
+      return { code: failure.code, message: failure.message };
+    }
+  };
+
+  it("records the workspace on a member's request, answers members alike and refuses others", async () => {
+    const intent = { method: "readLogoWorkspaceRequest", body: { requestKey: randomUUID() } };
+    const issued = await f.issueLogo(OWNER_B, "command_read", project, intent);
+    expect(issued.ownerId).toBe(OWNER_B);
+    expect(
+      (
+        await f.db.query(
+          "select owner_id, workspace_id from fluid_private.shared_logo_http_requests where token_hash = sha256(convert_to($1,'UTF8'))",
+          [issued.token],
+        )
+      ).rows,
+    ).toEqual([{ owner_id: OWNER_B, workspace_id: W }]);
+    // The trusted reader answers the member as it answers the owner (the request is unknown
+    // to it, which it reports as an answer, not a refusal).
+    const member = await outcome(() => f.executeLogo(OWNER_B, "command_read", project, intent)),
+      owner = await outcome(() => f.executeLogo(OWNER_A, "command_read", project, intent));
+    expect(member).toEqual({ ok: true });
+    expect(owner).toEqual({ ok: true });
+    await expect(f.issueLogo(C, "command_read", project, intent)).rejects.toMatchObject({
+      code: "P0002",
+      message: "shared_logo_http_scope_missing",
     });
   });
 });
