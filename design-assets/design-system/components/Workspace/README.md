@@ -1,23 +1,62 @@
-# Workspace
+# Workspace (the brand conversation)
 
-A side chat on the left and the step's work on the right, for the project conversation at wide width. You provide the messages, the reply box and the work.
+The layout of the brand conversation (December 1 design; record: `docs/app-shell-and-conversation-20261201.md`).
+One conversation at every width. You provide the messages, the reply box, the current question and the step's
+results. In the app it is `Workspace` in `src/components/workspace/workspace-layout.tsx`, styled by the
+`conversation-layout`, `conversation-panel`, `conversation-dock`, `reply-dock` and `reply-question` classes in
+`src/styles/conversation.css`. The design system's older `e-workspace*` classes are no longer used by the app.
 
-- The project conversation at wide width (1024 px and up), adopted for every desktop conversation screen on November 13. Below 1024 px the one-column conversation in the reading container is used.
-- **The chat talks, the right shows the work** (chosen November 12). The chat holds the brief, Embel's messages and everything about status: the progress bar, and an error with its one button. The work column holds only what the person judges or chooses. While something is being made the work column shows skeletons in the final shape; after a failure it shows a quiet empty state with no button.
-- **Finished steps stay in the chat** (chosen November 12), as one-line folded entries with one answer each and their Edit button inside.
-- **Chat panel** (`e-workspace__chat`): `workspace-chat-width` wide (400 px by default), paper with a `color-border` hairline and `radius-panel`, no shadow, floating 16 px from the window's edges so it reads as above the canvas. A header (`e-workspace__head`) carries the name "Chat" and the Hide chat icon button (`panel-left-close`, with a tooltip). It holds the message log (`e-workspace__log`, the only part that scrolls, with the messages in one `e-workspace__thread` so the newest stays in view) and the reply box (`e-workspace__reply`, pinned to the bottom, not floating).
-- **Work area** (`e-workspace__main`): everything the person judges or chooses, on the canvas. It runs from the handle to the window's right edge and scrolls on its own (its scrollbar at the window's edge); its content is centred in it and never wider than the page width.
-- **The layout fills the window** (changed November 13): there is no maximum width, so the panel is always 16 px (`nav-offset`) from the window's left, top and bottom edges, at any window size. The chat and the work area scroll separately, as in other apps with a side chat; the page itself does not scroll. In a window under 600 px tall the whole page scrolls instead, so fixed chrome stays the bar alone.
-- **Project bar** (changed November 13): its wrapper takes `e-nav-wrap--workspace`, which centres the floating bar over the work area instead of the whole window. Between 1024 and 1279 px the four steps collapse into the steps menu button, because the work column is too narrow for all four names.
-- Inside the panel a message has no avatar column and the person's own message sits on `color-bg-sunken`.
-- Below 1024 px there is no side chat: the layout is one column, chat first.
-- **Resize** (added November 13): a handle (`e-workspace__resize`) in the gap between the chat and the work. Drag it, or focus it and use the arrow keys, to set the chat between 320 and 560 px; the app writes the width to `--workspace-chat-width`, so the work column and the bar follow. At rest it is a 4 × 40 px grip in `color-border-control` (3.26:1 on the canvas); on hover, focus and while dragging (`data-state="dragging"`) it turns ink. It is a `role="separator"` with `aria-orientation="vertical"`, `aria-valuenow`, `aria-valuemin` and `aria-valuemax`, and a 44 px target.
-- **Hide and show** (added November 13): Hide chat removes the panel and the handle (`e-workspace--chat-hidden`); the work area then takes the whole window, its content centred at page width, and the bar centres over it (its wrapper drops `e-nav-wrap--workspace`). A floating pill with "Show chat" (`e-workspace__show`, `panel-left-open`) takes the chat's place, level with the bar. The width and the hidden state are remembered for the person.
-- While the chat is hidden, Embel's messages still arrive in it; the Show chat pill carries a counter when one is unread.
-- **Stop is in the reply box** (changed November 13): while Embel is working, the reply box's Send button becomes a Stop button in the same place (`e-icon-button--primary`, `square` icon, a label and tooltip naming the work, such as "Stop drawing"). The progress bar in the chat carries no button. When the work ends, Send comes back. The same holds in the one-column conversation below 1024 px (owner decision, November 13): Stop replaces Send in the docked reply box, never in the progress row.
-- **Results while the chat is resized** (owner decision, November 13, option 2 of 3): on steps whose results must all be in view (`e-workspace__main--rows-1`, `--rows-2`), the results keep the size the window's height allows while there is room, and shrink as the chat is widened, so they stay three across and in view. The chat's range stays 320 to 560 px at every window width. At 1440 × 900 a logo concept is 304 px with the chat at 400 px and 251 px at 560 px; at 1920 × 1080 it stays 336 px.
-- **Results fit the window** (added November 13): a step whose results are judged side by side gives its work area `e-workspace__main--rows-2` (six logo concepts, two rows of three) or `e-workspace__main--rows-1` (three direction boards, one row). At wide width the results are three across and the column (heading and results) narrows so all of them are in view without scrolling, centred under the project bar. A result's size is capped by the window's height (`--result-size`).
-- **Send moves to the next step** (owner decision, November 13; Logo and Creative direction steps, then applied to the Name step, Inspiration and the finished brand): there is no Continue button, in the work area or in the chat. Once a concept or a direction is chosen, the reply box holds it as a static Chip ("Logo: Concept 1 · Version 2") and Send is available: Send with nothing typed continues to the next step (its label and tooltip say "Continue to Creative direction"); with text typed, the text is a change to the chosen concept. Before a concept is chosen, Send stays unavailable. Without a Continue row the six concepts grow to fill the work area's width (`--result-size` is the window height less three `space-24`, halved).
-- **A chosen result keeps its size** (added November 13): it stays in its place in the grid, marked with the selected border only (result tiles carry no check mark), and its button reads Chosen (pressed). Actions about the chosen result (its version menu, Download PNG) sit in the step's heading row.
-- **Work-area overlay** (added November 13): a dialog about the work, such as a name's details, opens in `e-workspace__overlay`, which dims and covers only the work area (from the handle to the window's right edge). The chat stays in view and usable, so the dialog is not modal (`aria-modal` is false); Close or Escape returns to the work. Below 1024 px it covers the whole window.
-- **Where the name list, the overlay and the reply box are described**: Name list, Dialog (name details) and Conversation (choices in the reply box).
+- **It fills its container.** The conversation fills the content column beside the sidebar, from its top edge, and
+  scrolls inside itself. Nothing in it is fixed to the window and it sets nothing on the document; the floating reply
+  box is kept inside the conversation, never over the sidebar.
+- **Questions: one centred column.** Steps that ask a question (Competitors, Audience, Positioning, Personality,
+  Slogan, the naming questions, the logo types) show the messages in one column `container-reading` wide, scrolling
+  above a reply dock pinned to the bottom. At 1024 px and up the messages keep to their newest end as replies arrive;
+  a short conversation still starts at the top.
+- **The question is attached to the reply box.** The current question's options are not in the conversation: the
+  dock is one surface with a 1 px `color-border-control` border and the control radius, holding the question
+  (`reply-question`), a hairline, then the reply box. The question has a head (`reply-question__head`: the question
+  as `reply-question__title`, a `reply-question__hint`, and for several choices a `reply-question__meta` count such
+  as "1 of 20 selected"), the options (`reply-question__body`, scrolling inside, capped near 44% of the
+  conversation's height and about a third on short or narrow screens) and secondary actions (`reply-question__foot`:
+  Add a competitor, Suggest more, More slogans). The dock sits outside the `log "Conversation"` live region, so
+  options are never announced as messages. A step that renders its question with a portal (names, logo types)
+  receives an element in the dock that stays out of sight while empty.
+- **Options appear only when they are ready.** While Embel researches or writes, the conversation shows its
+  thinking or progress line and Stop takes Send's place; the dock holds the reply box alone. There are no loading
+  skeletons in the dock.
+- **One click for one choice.** A single-choice question (Positioning, Personality, a slogan, name directness)
+  answers with its click, exactly as Send would confirm it, once. Questions with several choices keep Send, whose
+  label names the next step ("Continue to Audience").
+- **The slogan is typed in the reply box.** Choosing a suggested line saves it. Typed text is the person's own
+  slogan (Send reads "Use this slogan"; up to 120 characters) unless it ends with a question mark, which sends it to
+  Embel. With nothing typed or chosen, Send reads "Skip the slogan". A preview of the brand with the typed line sits
+  under Embel's message.
+- **Results: a panel beside the conversation.** Steps with results (names, Inspiration, logo concepts, creative
+  directions) turn the conversation into a side chat on the left (340 to 440 px) and open the results in a white
+  panel on the right with a 1 px border and the panel radius, 16 px from the content edges. Its header holds the
+  button that hides the conversation, the step's title and Close the panel; the body scrolls (and is the `work`
+  size container); a footer can hold actions. The names and the logo concepts ask their questions first and open the
+  panel once their results are on screen.
+- **Close and reopen.** Close the panel re-centres the conversation, and a small card at the end of the messages
+  ("Names · Show the panel") reopens it. A closed panel stays closed for its step; the next step's results open it
+  again. While the panel is open the sidebar narrows by itself (`setJourneyPanelOpen`).
+- **Hide the conversation** (1024 px and up). "Hide the conversation" / "Show the conversation" (`aria-expanded`)
+  in the panel header gives the panel the full width and floats the same reply box over it, with its text, chips and
+  files kept. The floating box has a grip ("Move the reply box. Drag it, or use the arrow keys."), a corner handle
+  ("Resize the reply box. Drag it, or use the arrow keys."), a status line naming what Embel is working on, and a
+  button that brings the conversation back. Arrow keys move or resize by 16 px (64 with Shift); the box is 320 to
+  760 px wide, its text area at least 24 to 280 px tall, and it never leaves the conversation. It starts at the
+  bottom centre, above any panel footer. It is the one part of the conversation with a shadow
+  (`shadow-overlay`). Hidden, position and size are remembered per browser (`embel.workspace.reply`).
+- **Below 1024 px** there is one column: the messages, then the step's results, then the reply dock with the
+  attached question. No side panel, no floating box, nothing to hide.
+- **Dialogs cover the whole window.** Name details, an enlarged concept, a direction board and the chosen brand open
+  as modal dialogs.
+- **Finished steps stay in the chat** as one-line folded entries with their answer and a Change button inside. The
+  person's messages are bubbles on the right with the control radius; Embel's are plain text.
+- **Send moves to the next step.** There is no Continue button in a step: the chosen result sits in the reply box as
+  a chip ("Logo: Concept 1 · Version 2") and Send continues; with text typed, the text is a change to the chosen
+  result where the step takes one. While Embel works, Stop replaces Send in the same place.
+- **Save status.** There is no Saved indicator. A save that is under way or did not go through ("Saving…",
+  "Changes not saved") shows by the reply box; "Saved" is never said.

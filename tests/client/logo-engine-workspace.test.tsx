@@ -256,4 +256,37 @@ describe("the Logo screen on the generation engine", () => {
     expect(host.querySelector('button[aria-label="Retry 1 failed concept"]')).toBeNull();
     chat.remove();
   }, 30_000);
+
+  it("opens the conversation's panel for its concepts and asks the logo types on the reply box", async () => {
+    const f = await syntheticRefinementWorkspaceHttp(),
+      projectId = f.workspace.projectId;
+    const chat = document.createElement("div"),
+      question = document.createElement("div");
+    document.body.append(chat, question);
+    const setResults = vi.fn();
+    await mount(
+      projectId,
+      f.fetcher,
+      { reply: "external", onReplyChange: vi.fn(), onContinue: vi.fn() },
+      { chat, question, setResults, setSummary: vi.fn(), setMessage: vi.fn() },
+    );
+    expect(setResults).toHaveBeenLastCalledWith(expect.any(Symbol), true);
+    expect(question.childElementCount).toBe(0);
+    const changeTypes = [...chat.querySelectorAll("button")].find((node) => node.textContent === "Change logo types")!;
+    await act(async () => changeTypes.click());
+    // The question is attached to the reply box: its title, the types and Done, none of it in the panel.
+    expect(question.querySelector(".reply-question__title")!.textContent).toBe("Which logo types should I explore?");
+    expect(
+      question.querySelector(`fieldset[aria-labelledby="${question.querySelector(".reply-question__title")!.id}"]`),
+    ).not.toBeNull();
+    expect([...question.querySelectorAll(".reply-question__foot button")].map((node) => node.textContent)).toEqual([
+      "Done",
+    ]);
+    expect(host.textContent).not.toContain("Which logo types should I explore?");
+    await act(async () => root.unmount());
+    expect(setResults).toHaveBeenLastCalledWith(expect.any(Symbol), false);
+    root = createRoot(host);
+    chat.remove();
+    question.remove();
+  }, 30_000);
 });
