@@ -171,7 +171,7 @@ function OwnedVisualDirections({
   const identity = useProjectIdentity(projectId, undefined, { logoDirections: true });
   const { client, generation } = identity;
   const ownedLogo =
-    isCurrent(account) && logo.workspace?.ownerId === account.userId && logo.workspace.projectId === projectId;
+    isCurrent(account) && logo.workspace?.ownerId === account.workspaceId && logo.workspace.projectId === projectId;
   const source = ownedLogo ? (logo.stagePayloads?.concepts?.payload.selected ?? null) : null;
   const candidate = useLogoCandidate(ownedLogo ? logo.client : null, account, projectId, source);
   const [history, setHistory] = useState<{
@@ -335,7 +335,9 @@ function OwnedVisualDirections({
       if (client.current()) setChoosing(null);
     }
   }
-  const visible = Boolean(isCurrent(account) && identity.verified && identity.verified.userId === account.userId);
+  const visible = Boolean(
+    isCurrent(account) && identity.verified && identity.verified.workspaceId === account.workspaceId,
+  );
   const descriptions = describeVisualDirections(batch?.systems ?? []);
   const cards = [0, 1, 2].map((index) => {
     const system = batch?.systems[index];

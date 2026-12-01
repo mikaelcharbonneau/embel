@@ -90,7 +90,7 @@ export function namingDraftBlocked(
 ): boolean {
   return (
     !workspace ||
-    workspace.ownerId !== account.userId ||
+    workspace.ownerId !== account.workspaceId ||
     workspace.generation !== account.generation ||
     workspace.saved.id !== projectId ||
     workspace.conflict ||
@@ -166,7 +166,7 @@ export function useProjectNaming({ account, projectId }: { account: VerifiedAcco
   const { isCurrent, expire, drafts, namingBrainDrafts } = useAccountSession();
   const [scope] = useState(() => createNamingRequestScope(account, isCurrent, expire));
   const cache = overviewCache(drafts);
-  const cacheKey = `${account.userId}:${account.generation}:${projectId}`;
+  const cacheKey = `${account.workspaceId}:${account.generation}:${projectId}`;
   const [overview, setOverview] = useState<ProjectNamingOverview | null>(() => cache.get(cacheKey) ?? null);
   const current = useRef<ProjectNamingOverview | null>(overview);
   const [readError, setReadError] = useState<string | null>(null);
@@ -193,12 +193,12 @@ export function useProjectNaming({ account, projectId }: { account: VerifiedAcco
   const workspace = useSyncExternalStore(drafts.subscribe, getWorkspace, emptyWorkspace);
   const blocked = namingDraftBlocked(workspace, account, projectId);
   const owned = useCallback(
-    (value: { ownerId: string; projectId: string }) => namingOwned(value, account.userId, projectId),
-    [account.userId, projectId],
+    (value: { ownerId: string; projectId: string }) => namingOwned(value, account.workspaceId, projectId),
+    [account.workspaceId, projectId],
   );
   const ownedProject = useCallback(
-    (project: AccountProject) => project.id === projectId && project.owner_id === account.userId,
-    [account.userId, projectId],
+    (project: AccountProject) => project.id === projectId && project.owner_id === account.workspaceId,
+    [account.workspaceId, projectId],
   );
   const publish = useCallback(
     (next: ProjectNamingOverview) => {
@@ -218,7 +218,7 @@ export function useProjectNaming({ account, projectId }: { account: VerifiedAcco
     (project: AccountProject) => {
       if (!scope.current()) return;
       const previous = drafts.get(projectId);
-      if (previous?.ownerId === account.userId && previous.saved.id === projectId) {
+      if (previous?.ownerId === account.workspaceId && previous.saved.id === projectId) {
         if (project.current_revision < previous.saved.current_revision) return;
         if (accountDraftChanged(previous) || previous.conflict) {
           drafts.set({
@@ -231,7 +231,7 @@ export function useProjectNaming({ account, projectId }: { account: VerifiedAcco
       }
       if (
         !drafts.set({
-          ownerId: account.userId,
+          ownerId: account.workspaceId,
           generation: account.generation,
           saved: project,
           draft: accountProjectDraft(project),

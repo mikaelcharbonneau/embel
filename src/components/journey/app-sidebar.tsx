@@ -141,6 +141,11 @@ export function useAppSidebar(pathname: string) {
 
 const SidebarContext = createContext({ iconOnly: false });
 
+/** Whether the sidebar shows only its icon strip, for rows placed in it from elsewhere (the workspace switcher). */
+export function useSidebarIconOnly() {
+  return useContext(SidebarContext).iconOnly;
+}
+
 /**
  * The app's full-height sidebar: the Embel mark, New brand, the main pages, and at the bottom the account area the
  * shell passes in. It is mounted once and stays the same element on every page. Below 1024 px it is a drawer.
@@ -149,11 +154,14 @@ export function AppSidebar({
   sidebar,
   pathname,
   items,
+  switcher,
   footer,
 }: {
   sidebar: AppSidebarState;
   pathname: string;
   items: readonly NavItem[];
+  /** The workspace switcher: a row under the brand, while someone is signed in. */
+  switcher?: ReactNode;
   footer: ReactNode;
 }) {
   const { collapsed, iconOnly, drawer, closeDrawer, toggle } = sidebar;
@@ -195,7 +203,7 @@ export function AppSidebar({
             <Icon name={drawer || !collapsed ? "panel-left-close" : "panel-left-open"} />
           </button>
         </div>
-        {/* A workspace switcher, once workspaces exist, goes here: a row under the brand. */}
+        {switcher}
         <Link
           href="/"
           className={`e-button e-button--secondary e-button--sm ${styles.newBrand}`}

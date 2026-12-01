@@ -47,11 +47,11 @@ export function AccountProjectEntry({ projectId, view }: { projectId: string; vi
 }
 
 function OwnedProjectEntry({ account, projectId }: { account: VerifiedAccount; projectId: string }) {
-  const { drafts, isCurrent, expire } = useAccountSession(),
+  const { drafts, isCurrent, expire, followWorkspace } = useAccountSession(),
     router = useRouter();
   const retained = useSyncExternalStore(drafts.subscribe, () => drafts.get(projectId), empty);
   const owned =
-    retained?.ownerId === account.userId &&
+    retained?.ownerId === account.workspaceId &&
     retained.generation === account.generation &&
     retained.saved.id === projectId
       ? retained
@@ -76,7 +76,7 @@ function OwnedProjectEntry({ account, projectId }: { account: VerifiedAccount; p
             signal,
             expectedOwnerId: account.userId,
           });
-          if (workspace.ownerId !== account.userId || workspace.projectId !== projectId)
+          if (workspace.ownerId !== account.workspaceId || workspace.projectId !== projectId)
             throw new AccountRequestError(401);
           return workspace;
         },
@@ -89,7 +89,7 @@ function OwnedProjectEntry({ account, projectId }: { account: VerifiedAccount; p
       return (
         /^#strategy(?:-|$)/u.test(window.location.hash) ||
         Boolean(
-          latest?.ownerId === account.userId &&
+          latest?.ownerId === account.workspaceId &&
           latest.generation === account.generation &&
           needsStrategyRecovery(latest),
         )
@@ -111,7 +111,9 @@ function OwnedProjectEntry({ account, projectId }: { account: VerifiedAccount; p
           expectedOwnerId: account.userId,
         });
         if (!current()) return;
-        if (project.owner_id !== account.userId || project.id !== projectId) {
+        // A brand of another of the person's workspaces: the tab moves there and this page reads it again.
+        if (project.id === projectId && followWorkspace(project.owner_id)) return;
+        if (project.owner_id !== account.workspaceId || project.id !== projectId) {
           expire(account);
           return;
         }
@@ -144,7 +146,7 @@ function OwnedProjectEntry({ account, projectId }: { account: VerifiedAccount; p
       logo.dispose();
       clients.identity.dispose();
     };
-  }, [account, projectId, keepStrategy, attempt, drafts, isCurrent, expire, router]);
+  }, [account, projectId, keepStrategy, attempt, drafts, isCurrent, expire, followWorkspace, router]);
 
   if (!isCurrent(account)) return null;
   if (keepStrategy || needsStrategyRecovery(owned)) return <AccountProjectEditor projectId={projectId} />;

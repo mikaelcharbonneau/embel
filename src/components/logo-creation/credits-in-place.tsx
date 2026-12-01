@@ -19,14 +19,17 @@ export type CreditBalance = { balance: number | null; periodEnd: string | null; 
  */
 export function useCreditBalance(account: VerifiedAccount): CreditBalance {
   const { isCurrent } = useAccountSession();
-  const [state, setState] = useState<{ userId: string; balance: number; periodEnd: string } | null>(null);
+  const [state, setState] = useState<{ workspaceId: string; balance: number; periodEnd: string } | null>(null);
   const [version, setVersion] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    void boundedAccountRequest("/api/credits", creditSummaryResponseSchema, { signal: controller.signal })
+    void boundedAccountRequest("/api/credits", creditSummaryResponseSchema, {
+      signal: controller.signal,
+      workspaceId: account.workspaceId,
+    })
       .then(({ credits }) => {
         if (!controller.signal.aborted && isCurrent(account))
-          setState({ userId: account.userId, balance: credits.balance, periodEnd: credits.periodEnd });
+          setState({ workspaceId: account.workspaceId, balance: credits.balance, periodEnd: credits.periodEnd });
       })
       .catch(() => {
         /* Unknown: nothing is marked, and the server still decides. */
@@ -38,7 +41,7 @@ export function useCreditBalance(account: VerifiedAccount): CreditBalance {
       window.removeEventListener("focus", again);
     };
   }, [account, isCurrent, version]);
-  const own = state?.userId === account.userId ? state : null;
+  const own = state?.workspaceId === account.workspaceId ? state : null;
   return {
     balance: own?.balance ?? null,
     periodEnd: own?.periodEnd ?? null,

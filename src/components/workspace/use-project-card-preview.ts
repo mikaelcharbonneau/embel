@@ -60,8 +60,8 @@ export function useProjectCardPreview(
   // committed element (skeleton, full card or none), whichever render put it there.
   const [element, target] = useState<HTMLElement | null>(null);
   const [visible, setVisible] = useState(false);
-  const { userId, generation } = account;
-  const identity = `${userId}:${generation}:${projectId}:${revision}`;
+  const { userId, workspaceId, generation } = account;
+  const identity = `${userId}:${workspaceId}:${generation}:${projectId}:${revision}`;
   const cacheKey = `card:${artwork ? "artwork" : "plain"}:${projectId}:${revision}`;
   // A card this tab already read for this owner and session shows what it showed, and refreshes quietly (D-073).
   const [state, setState] = useState<PreviewState | null>(() => {
@@ -82,7 +82,7 @@ export function useProjectCardPreview(
 
   useEffect(() => {
     if (!enabled || !visible || !current) return;
-    const captured: VerifiedAccount = { status: "ready", userId, generation };
+    const captured: VerifiedAccount = { status: "ready", userId, workspaceId, generation };
     const controller = new AbortController();
     const clients = {
       logo: artwork ? createAccountLogoClient(captured, projectId, isCurrent, expire) : null,
@@ -133,7 +133,7 @@ export function useProjectCardPreview(
           expectedOwnerId: userId,
         });
         if (!live()) return;
-        if (project.id !== projectId || project.owner_id !== userId || project.current_revision !== revision)
+        if (project.id !== projectId || project.owner_id !== workspaceId || project.current_revision !== revision)
           throw new AccountRequestError(409);
         publish({ displayName: contextDisplayName(project.context) });
         const progress = await readProjectVisualState(project, clients.logo, controller.signal);
@@ -149,7 +149,7 @@ export function useProjectCardPreview(
             }
             const value = await readProjectCardPreview({
               client: clients.logo,
-              ownerId: userId,
+              ownerId: workspaceId,
               projectId,
               signal: controller.signal,
               progress,
@@ -208,6 +208,7 @@ export function useProjectCardPreview(
     userId,
     viewCache,
     visible,
+    workspaceId,
   ]);
 
   function rejectImage(url: string) {
@@ -223,7 +224,7 @@ export function useProjectCardPreview(
    * A picture kept for this tab moves with its entry; one still owned by a running read is not carried over. */
   function renamed(name: string, nextRevision: number) {
     if (!current || !enabled || nextRevision <= revision) return;
-    const nextIdentity = `${userId}:${generation}:${projectId}:${nextRevision}`;
+    const nextIdentity = `${userId}:${workspaceId}:${generation}:${projectId}:${nextRevision}`;
     const nextKey = `card:${artwork ? "artwork" : "plain"}:${projectId}:${nextRevision}`;
     const change = (value: PreviewState): PreviewState => ({ ...value, identity: nextIdentity, displayName: name });
     const kept = viewCache?.get<PreviewState>(account, cacheKey);

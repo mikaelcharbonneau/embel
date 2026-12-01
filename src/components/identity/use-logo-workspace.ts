@@ -188,7 +188,7 @@ export function useLogoWorkspace({
     result: Promise<LogoWorkspaceReloadResult>;
   } | null>(null);
   const scope = account
-    ? { ownerId: account.userId, generation: account.generation, projectId, memory, injected }
+    ? { ownerId: account.workspaceId, generation: account.generation, projectId, memory, injected }
     : null;
   const committedScope = useRef<Scope | null>(null);
   const client =
@@ -211,7 +211,7 @@ export function useLogoWorkspace({
 
   useLayoutEffect(() => {
     const captured: Scope | null = account
-      ? { ownerId: account.userId, generation: account.generation, projectId, memory, injected }
+      ? { ownerId: account.workspaceId, generation: account.generation, projectId, memory, injected }
       : null;
     committedScope.current = captured;
     return () => {
@@ -231,7 +231,7 @@ export function useLogoWorkspace({
       if (cancelled || !isCurrent(account)) return;
       if (!isAccountLogoClientCurrent(candidate, account, projectId)) {
         setActivity({
-          scope: { ownerId: account.userId, generation: account.generation, projectId, memory, injected },
+          scope: { ownerId: account.workspaceId, generation: account.generation, projectId, memory, injected },
           busy: false,
           failed: true,
           error: "The logo client is unavailable for this verified account.",
@@ -239,7 +239,7 @@ export function useLogoWorkspace({
         return;
       }
       setTransport({
-        scope: { ownerId: account.userId, generation: account.generation, projectId, memory, injected },
+        scope: { ownerId: account.workspaceId, generation: account.generation, projectId, memory, injected },
         client: candidate,
       });
     });
@@ -264,7 +264,13 @@ export function useLogoWorkspace({
       if (!account || !client || !isCurrent(account)) return "not_ready";
       // One operation at a time. The caller decides what a held lock means; it is never a failure.
       if (operation.current) return "locked";
-      const capturedScope = { ownerId: account.userId, generation: account.generation, projectId, memory, injected };
+      const capturedScope = {
+        ownerId: account.workspaceId,
+        generation: account.generation,
+        projectId,
+        memory,
+        injected,
+      };
       if (!committedScope.current || !sameScope(committedScope.current, capturedScope)) return "not_ready";
       const token = { controller: new AbortController(), scope: capturedScope, editableSave };
       operation.current = token;
@@ -358,7 +364,7 @@ export function useLogoWorkspace({
           isCurrent: current,
         });
         if (!baseline || !current()) return;
-        const scope = { ownerId: verified.userId, generation: verified.generation, projectId, memory, injected };
+        const scope = { ownerId: verified.workspaceId, generation: verified.generation, projectId, memory, injected };
         const latest = memory.get(projectId);
         if (latest !== previous) {
           // Another reader of this project (the Logo and Creative direction steps
@@ -424,7 +430,7 @@ export function useLogoWorkspace({
           const baseline = await readBaseline(source, value.workspace!, signal, unchanged);
           if (baseline && unchanged())
             setPayloads({
-              scope: { ownerId: verified.userId, generation: verified.generation, projectId, memory, injected },
+              scope: { ownerId: verified.workspaceId, generation: verified.generation, projectId, memory, injected },
               baseline,
             });
         });
@@ -683,7 +689,7 @@ export function useLogoWorkspace({
       const baseline = await readBaseline(source, shared, signal, sameVersion);
       if (baseline && sameVersion())
         setPayloads({
-          scope: { ownerId: verified.userId, generation: verified.generation, projectId, memory, injected },
+          scope: { ownerId: verified.workspaceId, generation: verified.generation, projectId, memory, injected },
           baseline,
         });
     });
