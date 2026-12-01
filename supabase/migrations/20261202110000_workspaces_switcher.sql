@@ -21,8 +21,9 @@
 --
 -- Every new function is private by default; grants are explicit.
 --
--- Rollback: restore fluid_private.create_first_workspace and public.account_deletion_purge
--- from 20261201200000_workspaces_foundation.sql, public.account_deletions_pending from
+-- Rollback: restore fluid_private.create_first_workspace from
+-- 20261201200000_workspaces_foundation.sql, public.account_deletion_purge from
+-- 20261202100100_workspace_access_functions.sql, public.account_deletions_pending from
 -- 20261110200000_account_deletion_and_export.sql and fluid_private.advance_account_profile_revision
 -- from 20261110190000_baseline.sql; drop the functions created below, the columns
 -- account_profiles.current_workspace_id, workspaces.deletion_requested_at and
@@ -265,7 +266,8 @@ grant execute on function public.workspace_deletion_begin(uuid) to service_role;
 -- the rows of tables without an owner column that point at them, in passes (a delete refused by
 -- a foreign key waits for its children). With p_workspace_only, only owner_id counts (not
 -- auth_user_id), and tables whose owner_id refers to auth.users (records about a person) are
--- left alone. The caller holds the generation lock and the receipt.
+-- left alone. The caller holds the generation locks and the receipt, and ends the purge with
+-- fluid_private.finish_purge() once it has cleared anything else inside it.
 create function fluid_private.purge_owned_rows(p_owner uuid, p_receipt uuid, p_workspace_only boolean)
 returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -328,12 +330,20 @@ begin
     end if;
   end loop;
 
-  set constraints all immediate;
-  delete from fluid_private.account_purge_transactions where xact = pg_catalog.pg_current_xact_id();
-  perform pg_catalog.set_config('embel.account_purge', '', true);
   return jsonb_build_object('deletedRows', total, 'tables', tables);
 end $$;
 revoke all on function fluid_private.purge_owned_rows(uuid, uuid, boolean) from public, anon, authenticated, service_role;
+
+-- Ends a purge: the postponed foreign key checks run (a purge that left a dangling reference
+-- fails and rolls back), and the history triggers refuse deletes again.
+create function fluid_private.finish_purge() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  set constraints all immediate;
+  delete from fluid_private.account_purge_transactions where xact = pg_catalog.pg_current_xact_id();
+  perform pg_catalog.set_config('embel.account_purge', '', true);
+end $$;
+revoke all on function fluid_private.finish_purge() from public, anon, authenticated, service_role;
 
 -- Server only: deletes every row of the workspace in one transaction, after copying the
 -- accounting amounts. It takes the workspace's generation lock, as start_generation does, so no
@@ -348,6 +358,7 @@ begin
   if not found then raise exception 'deletion_not_started' using errcode = 'P0002'; end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('embel_generation:' || p_workspace::text, 0));
   result := fluid_private.purge_owned_rows(p_workspace, r.id, true);
+  perform fluid_private.finish_purge();
   update fluid_private.account_deletion_receipts
      set state = case when state = 'completed' then state else 'data_deleted' end,
          data_deleted_at = coalesce(data_deleted_at, clock_timestamp()),
@@ -424,9 +435,9 @@ $$;
 revoke all on function public.account_deletions_pending(interval, integer) from public, anon, authenticated;
 grant execute on function public.account_deletions_pending(interval, integer) to service_role;
 
--- The account purge of 20261201200000_workspaces_foundation.sql, with its loop moved into
--- fluid_private.purge_owned_rows and one new guard: the person's other workspaces must be gone
--- first. Their first workspace counts as theirs to purge only when its id is the account's id.
+-- The account purge of 20261202100100_workspace_access_functions.sql (part 2), with its loop
+-- moved into fluid_private.purge_owned_rows and one new guard: the person's other workspaces
+-- must be gone first. Their first workspace is purged here only when its id is the account's.
 create or replace function public.account_deletion_purge(p_owner uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare r fluid_private.account_deletion_receipts; m bigint; total bigint; tables jsonb; result jsonb;
@@ -438,7 +449,9 @@ begin
   if exists (select 1 from public.workspace_members x where x.user_id = p_owner and x.role = 'owner' and x.workspace_id <> p_owner) then
     raise exception 'workspaces_remaining' using errcode = '55000';
   end if;
-  -- The same lock start_generation takes: no run can be admitted mid-purge.
+  -- The same locks start_generation takes, in the same order (the person's, then their first
+  -- workspace's): no run can be admitted mid-purge, in any workspace.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('embel_generation_person:' || p_owner::text, 0));
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('embel_generation:' || p_owner::text, 0));
 
   result := fluid_private.purge_owned_rows(p_owner, r.id, false);
@@ -459,6 +472,11 @@ begin
     total := total + m; tables := tables || jsonb_build_object('public.workspaces', m);
   end if;
   update public.workspaces set created_by = null where created_by = p_owner;
+  -- Their name as who started a run or created a brand in a workspace that stays (part 2). The
+  -- brand lifecycle guard lets this purge clear it on a brand in the trash.
+  update public.generation_runs set requested_by = null where requested_by = p_owner;
+  update public.projects set created_by = null where created_by = p_owner;
+  perform fluid_private.finish_purge();
 
   update fluid_private.account_deletion_receipts
      set state = case when state = 'completed' then state else 'data_deleted' end,

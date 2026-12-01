@@ -208,7 +208,7 @@ export async function getCreditSummary(auth: AuthenticatedContext) {
 const catalogSchema = z.object({ kinds: z.array(z.object({ kind: generationKindSchema, enabled: z.boolean() })) });
 /** Kinds the engine currently accepts. Credits and plans stay in the catalog. */
 export async function enabledGenerationKinds(auth: AuthenticatedContext): Promise<ReadonlySet<string>> {
-  const { data, error } = await auth.client.rpc("get_generation_catalog", { p_workspace_id: auth.workspaceId });
+  const { data, error } = await auth.client.rpc("get_generation_catalog");
   databaseFailure(error);
   const catalog = catalogSchema.safeParse(data);
   if (!catalog.success) throw new ApiError("integration_unavailable");

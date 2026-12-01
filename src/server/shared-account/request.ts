@@ -17,12 +17,16 @@ export async function issueSharedAccountRequest(
   signal?: AbortSignal,
 ): Promise<string> {
   const unavailable = () => new ApiError("integration_unavailable");
-  if (signal?.aborted || !z.uuid().safeParse(auth.userId).success) throw unavailable();
+  if (signal?.aborted || !z.uuid().safeParse(auth.userId).success || !z.uuid().safeParse(auth.workspaceId).success)
+    throw unavailable();
   try {
+    // The request acts in the named workspace (Home: the tab's; Identity: the brand's), which the person must belong
+    // to. The delegation itself stays the person's.
     const query = auth.client.rpc("issue_shared_account_request", {
       p_lane: lane,
       p_action: action,
       p_arguments: args,
+      p_workspace_id: auth.workspaceId,
     });
     const result = await (signal && typeof query.abortSignal === "function" ? query.abortSignal(signal) : query);
     const parsed = delegation.safeParse(result.data);
