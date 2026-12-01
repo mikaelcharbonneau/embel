@@ -3,7 +3,6 @@ import { accountProjectSchema } from "@/domain/project-api";
 import type { AccountSaveActivity, AccountWorkspace } from "@/components/workspace/account-draft-memory";
 import { accountProjectDraft } from "@/components/workspace/project-draft-adapter";
 import {
-  accountBarSaveState,
   accountSaveLabel,
   accountSaveStatus,
   type AccountSaveStatus,
@@ -37,7 +36,7 @@ const saving: AccountSaveActivity = { ...idle, busy: "save" };
 const loading: AccountSaveActivity = { ...idle, busy: "load" };
 const failed: AccountSaveActivity = { ...idle, failed: true };
 
-describe("one save status for the project bar and the project page", () => {
+describe("one save status for the project page and its conversation", () => {
   it.each<[string, AccountWorkspace | null, AccountSaveActivity | null, boolean, AccountSaveStatus]>([
     ["nothing read yet", null, null, false, "unknown"],
     ["nothing read yet, page open", null, idle, false, "unknown"],
@@ -74,19 +73,18 @@ describe("one save status for the project bar and the project page", () => {
             const confirmed = base === clean && !conflict && !activity?.busy && !readFailed;
             expect(status === "saved").toBe(confirmed);
             expect(accountSaveLabel(status) === "Saved").toBe(confirmed);
-            expect(accountBarSaveState(status) === "saved").toBe(confirmed);
           }
   });
 
-  it("turns each status into the page's words and the bar's indicator, which never disagree", () => {
-    const shown = (status: AccountSaveStatus) => [accountSaveLabel(status), accountBarSaveState(status)];
-    expect(shown("saved")).toEqual(["Saved", "saved"]);
-    expect(shown("saving")).toEqual(["Saving…", "saving"]);
-    expect(shown("queued")).toEqual(["Saving…", "saving"]);
-    expect(shown("failed")).toEqual(["Changes not saved", "error"]);
-    expect(shown("conflict")).toEqual(["Changes not saved", "error"]);
-    expect(shown("unsaved")).toEqual(["Changes not saved", "unsaved"]);
-    expect(shown("loading_latest")).toEqual(["Loading the latest version…", "error"]);
-    expect(shown("unknown")).toEqual(["Changes not saved", null]);
+  it("turns each status into the page's words", () => {
+    const shown = (status: AccountSaveStatus) => accountSaveLabel(status);
+    expect(shown("saved")).toBe("Saved");
+    expect(shown("saving")).toBe("Saving…");
+    expect(shown("queued")).toBe("Saving…");
+    expect(shown("failed")).toBe("Changes not saved");
+    expect(shown("conflict")).toBe("Changes not saved");
+    expect(shown("unsaved")).toBe("Changes not saved");
+    expect(shown("loading_latest")).toBe("Loading the latest version…");
+    expect(shown("unknown")).toBe("Changes not saved");
   });
 });

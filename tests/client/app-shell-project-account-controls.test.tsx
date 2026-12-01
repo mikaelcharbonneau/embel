@@ -83,6 +83,11 @@ async function render() {
   });
 }
 const trigger = () => host.querySelector<HTMLButtonElement>("[data-account-menu-trigger]")!;
+/** The monogram (or the account icon) inside the account row. */
+const avatar = () => trigger().querySelector<HTMLElement>(".e-avatar")!;
+/** Everything on the page, including dialogs, which open at the end of the document. */
+const page = () => document.body.textContent;
+const credits = () => host.querySelector<HTMLAnchorElement>('header#app-sidebar a[href="/plans"]');
 const menu = () => document.getElementById(trigger().getAttribute("aria-controls")!)!;
 const isOpen = () => trigger().getAttribute("aria-expanded") === "true";
 const rows = () => [...menu().querySelectorAll<HTMLElement>('[role="menuitem"]')];
@@ -183,13 +188,17 @@ describe("project account and activity controls", () => {
       expect(host.querySelectorAll("[data-account-menu-trigger]")).toHaveLength(1);
       const button = trigger();
       expect(button.tagName).toBe("BUTTON");
-      expect(button.classList).toContain("e-avatar");
+      expect(button.closest("header#app-sidebar")).not.toBeNull();
+      expect(button.textContent).toContain("Account");
       expect(button.getAttribute("aria-label")).toBe("Account menu");
       expect(button.hasAttribute("aria-busy")).toBe(false);
       expect(button.getAttribute("aria-haspopup")).toBe("menu");
       expect(button.getAttribute("aria-expanded")).toBe("false");
       // The verified owner's initials, never the name itself.
-      expect(button.textContent).toBe("PA");
+      expect(avatar().textContent).toBe("PA");
+      expect(host.textContent).not.toContain("Private name");
+      // The sidebar shows the balance and plan from the same single read.
+      expect(credits()?.getAttribute("aria-label")).toBe("112 credits left, Pro plan");
       // Closed, the menu is hidden and holds no rows.
       expect(menu().getAttribute("role")).toBe("menu");
       expect(menu().hidden).toBe(true);
@@ -274,8 +283,10 @@ describe("project account and activity controls", () => {
     expect(rowLabels()).toEqual(["See plans", "Settings", "Activity", "Help", "Sign out"]);
     expect(row("See plans")!.getAttribute("href")).toBe("/plans");
     expect(document.activeElement).toBe(row("See plans"));
-    // Credits only: no money anywhere in the menu.
+    // Credits only: no money anywhere in the menu or the sidebar.
     expect(menu().textContent).not.toMatch(/\$|USD/);
+    expect(credits()?.textContent).toBe("00 credits leftPro");
+    expect(host.querySelector("header#app-sidebar")?.textContent).not.toMatch(/\$|USD/);
   });
 
   it("says the plan can't be shown when the balance can't be read, without inventing one", async () => {
@@ -286,6 +297,9 @@ describe("project account and activity controls", () => {
     expect(summary()?.textContent).toContain("Your plan can’t be shown right now.");
     expect(summary()?.textContent).not.toMatch(/credits left|Pro|Free/);
     expect(rowLabels()).toEqual(["Settings", "Plans", "Activity", "Help", "Sign out"]);
+    // The sidebar row still leads to Plans but shows no number it doesn't have.
+    expect(credits()?.textContent).toBe("Credits");
+    expect(credits()?.getAttribute("aria-label")).toBe("Plans and credits");
   });
 
   it.each([500, 503])("offers honest account controls after a %s session response", async (status) => {
@@ -294,17 +308,21 @@ describe("project account and activity controls", () => {
     await render();
     expect(trigger().getAttribute("aria-busy")).toBe("true");
     expect(trigger().getAttribute("aria-label")).toBe("Account menu, checking your account");
-    expect(trigger().textContent).toBe("");
+    expect(avatar().textContent).toBe("");
     await openMenu();
     expect(summary()?.textContent).toBe("Checking your account…");
     expect(rows()).toHaveLength(0);
     expect(host.textContent).not.toContain("Private");
+    expect(credits()).toBeNull();
     expect(calls("/api/billing")).toHaveLength(0);
 
     await act(async () => initial.resolve(new Response(null, { status })));
     expect(trigger().hasAttribute("aria-busy")).toBe(false);
     expect(trigger().getAttribute("aria-label")).toBe("Account menu");
-    expect(trigger().querySelector('[data-icon="user"]')).not.toBeNull();
+    expect(avatar().querySelector('[data-icon="user"]')).not.toBeNull();
+    // An account that couldn't be checked offers no Settings or credits rows, only the menu's recovery.
+    expect(credits()).toBeNull();
+    expect(host.querySelector('header#app-sidebar a[href="/settings"]')).toBeNull();
     expect(summary()?.textContent).toBe("Your account couldn’t be checked. Check your connection and try again.");
     expect(rowLabels()).toEqual(["Check account", "Sign in"]);
     expect(row("Check account")!.tagName).toBe("BUTTON");
@@ -333,7 +351,7 @@ describe("project account and activity controls", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2);
     });
-    expect(trigger().textContent).toBe("PA");
+    expect(avatar().textContent).toBe("PA");
     expect(rowLabels()).toEqual(["Settings", "Plans", "Activity", "Help", "Sign out"]);
     expect(summary()?.textContent).toContain(emailOf(owner));
   });
@@ -352,9 +370,13 @@ describe("project account and activity controls", () => {
     const signIn = host.querySelector<HTMLAnchorElement>('header a[href="/sign-in"]')!;
     const signUp = host.querySelector<HTMLAnchorElement>('header a[href="/sign-up"]')!;
     expect(signIn.textContent).toBe("Sign in");
-    expect(signIn.classList).toContain("e-nav__item");
+    expect(signIn.classList).not.toContain("e-button");
     expect(signUp.textContent).toBe("Create account");
-    expect(signUp.classList).toContain("e-button");
+    expect(signUp.classList).toContain("e-button--primary");
+    // Create account comes last, at the bottom of the sidebar; no Settings or credits without an account.
+    expect(signIn.compareDocumentPosition(signUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(credits()).toBeNull();
+    expect(host.querySelector('header a[href="/settings"]')).toBeNull();
     expect(host.textContent).not.toContain("Private");
     expect(calls("/api/session")).toHaveLength(1);
     expect(calls("/api/billing")).toHaveLength(0);
@@ -395,34 +417,36 @@ describe("project account and activity controls", () => {
     const recheck = deferred<Response>();
     sessionRead = () => recheck.promise;
     await act(async () => account.refresh());
-    expect(host.textContent).not.toContain("Private");
+    expect(page()).not.toContain("Private");
     expect(activityDialog()).toBeNull();
     expect(trigger().getAttribute("aria-busy")).toBe("true");
     expect(trigger().getAttribute("aria-label")).toBe("Account menu, checking your account");
-    expect(trigger().textContent).toBe("");
+    expect(avatar().textContent).toBe("");
     await openMenu();
     expect(summary()?.textContent).toBe("Checking your account…");
     expect(rows()).toHaveLength(0);
-    expect(host.textContent).not.toContain(emailOf(owner));
-    expect(host.textContent).not.toContain("credits left");
+    expect(page()).not.toContain(emailOf(owner));
+    expect(page()).not.toContain("credits left");
+    expect(credits()).toBeNull();
 
     currentOwner = other;
     await act(async () => recheck.resolve(Response.json({ user: { id: other } })));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2);
     });
-    expect(trigger().textContent).toBe("PC");
+    expect(avatar().textContent).toBe("PC");
+    expect(credits()?.textContent).toContain("40 credits left");
     expect(summary()?.textContent).toContain(emailOf(other));
     expect(summary()?.textContent).toContain("40 credits left this month");
-    expect(host.textContent).not.toContain(emailOf(owner));
-    expect(host.textContent).not.toContain("112 credits");
+    expect(page()).not.toContain(emailOf(owner));
+    expect(page()).not.toContain("112 credits");
     expect(calls("/api/billing")).toHaveLength(2);
     jobsRead = async () => activity(other, "Current owner activity");
     await act(async () => row("Activity")!.click());
     await act(async () => oldActivity.resolve(activity(owner, "Old owner activity")));
-    expect(host.textContent).toContain("Current owner activity");
-    expect(host.textContent).not.toContain(owner);
-    expect(host.textContent).not.toContain("Old owner activity");
+    expect(page()).toContain("Current owner activity");
+    expect(page()).not.toContain(owner);
+    expect(page()).not.toContain("Old owner activity");
     expect(account.session).toMatchObject({ status: "ready", userId: other });
   });
 });
