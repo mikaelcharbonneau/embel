@@ -1645,7 +1645,8 @@ export function AccountGuidedInterview({
   const namingText = namingOpen && !action?.onSendText;
   // The project page has no Saved indicator any more: a save that is under way or did not go through shows here.
   // "Saved" is never said (docs/state-machines.md, J3).
-  const saveNotice = storage.saveLabel && storage.saveLabel !== "Saved" ? storage.saveLabel : undefined;
+  const saveNotice =
+    storage.saveLabel && storage.saveLabel !== "Saved" ? <span role="status">{storage.saveLabel}</span> : undefined;
   const replyBox = (
     <section className="conversation-reply" aria-label={namingOpen ? "Naming composer" : "Strategy composer"}>
       <WorkspaceReplyBox

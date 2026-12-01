@@ -104,8 +104,7 @@ async function inWorkspace(projectId: string, fetcher: typeof fetch) {
     { reply: "external", onReplyChange: (value) => (state.reply = value), onContinue: vi.fn() },
     {
       chat,
-      overlay: null,
-      setRows: vi.fn(),
+      setResults: vi.fn(),
       setSummary: vi.fn(),
       setMessage: (_step, text) => state.messages.push(text),
     },

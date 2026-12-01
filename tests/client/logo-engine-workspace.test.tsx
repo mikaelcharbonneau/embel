@@ -238,7 +238,7 @@ describe("the Logo screen on the generation engine", () => {
       projectId,
       fetcher,
       { reply: "external", onReplyChange: vi.fn(), onContinue: vi.fn() },
-      { chat, overlay: null, setRows: vi.fn(), setSummary: vi.fn(), setMessage },
+      { chat, setResults: vi.fn(), setSummary: vi.fn(), setMessage },
     );
     await until(() =>
       expect(setMessage).toHaveBeenLastCalledWith("logo", expect.stringMatching(/^Concept 1 is your logo\./u)),
