@@ -1,0 +1,215 @@
+/* The app's full-height sidebar (December 1 design): white, a hairline on its right, no shadow. Its width is the
+   shell's first grid column (src/styles/concept-shell.css). Below 1024 px it is a drawer over the page. */
+.sidebar {
+  position: relative;
+  z-index: calc(var(--z-nav) + 1);
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  height: 100svh;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-right: 1px solid var(--color-border);
+  background: var(--color-bg-paper);
+  color: var(--color-text);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-height: 40px;
+  margin-bottom: var(--space-2);
+  padding-left: var(--space-2);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  border-radius: var(--radius-small);
+  color: var(--color-text);
+  font: var(--text-title-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-title-sm);
+  text-decoration: none;
+}
+
+.newBrand {
+  width: 100%;
+  margin-bottom: var(--space-3);
+}
+
+.nav > ul {
+  display: grid;
+  gap: var(--space-0-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row: icon and label, 40 px tall, 6 px corners. The current page has the selected fill. */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--color-text);
+  font: var(--text-label);
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: var(--color-bg-hover);
+  }
+}
+.row[aria-current] {
+  background: var(--color-bg-selected);
+}
+.label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.newBrand .label,
+.primary .label {
+  flex: none;
+}
+.plan,
+.chevron {
+  flex: none;
+  color: var(--color-text-muted);
+}
+.plan {
+  font: var(--text-small);
+}
+.number {
+  display: none;
+}
+.avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-round);
+  font: var(--text-caption);
+}
+
+/* Settings, credits and the account (or the two ways in), pinned to the bottom. */
+.foot {
+  display: grid;
+  gap: var(--space-0-5);
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+.primary {
+  width: 100%;
+  margin-top: var(--space-1);
+}
+.account {
+  display: flex;
+  width: 100%;
+}
+/* The account menu opens upward from its row. */
+.foot .account > :global(.e-menu) {
+  top: auto;
+  bottom: calc(100% + var(--space-2));
+  left: 0;
+  right: auto;
+  min-width: 232px;
+  transform-origin: bottom left;
+}
+
+.menuButton,
+.scrim {
+  display: none;
+}
+
+/* The icon strip: 64 px, icons only. Labels stay as the accessible names; tooltips name each control. */
+@media (min-width: 1024px) {
+  .sidebar[data-collapsed] .top {
+    flex-direction: column;
+    padding-left: 0;
+  }
+  .sidebar[data-collapsed] .word,
+  .sidebar[data-collapsed] .plan,
+  .sidebar[data-collapsed] .chevron,
+  .sidebar[data-collapsed] .creditsIcon {
+    display: none;
+  }
+  .sidebar[data-collapsed] .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sidebar[data-collapsed] .row {
+    justify-content: center;
+    padding: 0;
+  }
+  .sidebar[data-collapsed] .newBrand,
+  .sidebar[data-collapsed] .primary {
+    padding: 0;
+  }
+  .sidebar[data-collapsed] .number {
+    display: block;
+  }
+}
+
+/* Below 1024 px: hidden until "Open the menu"; then a drawer over the page with a scrim behind it. */
+@media (max-width: 1023px) {
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: calc(var(--z-popover) + 10);
+    width: min(304px, 86vw);
+    height: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    visibility: hidden;
+    transform: translateX(-100%);
+  }
+  .sidebar[data-drawer] {
+    visibility: visible;
+    transform: none;
+    box-shadow: var(--shadow-modal);
+  }
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-popover) + 9);
+    background: var(--color-bg-scrim);
+  }
+  .menuButton {
+    display: inline-grid;
+    position: absolute;
+    z-index: var(--z-nav);
+    top: var(--space-3);
+    left: var(--space-3);
+  }
+}
+@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+  .sidebar {
+    transition:
+      transform var(--duration-slow) var(--ease-drawer),
+      visibility var(--duration-slow);
+  }
+}

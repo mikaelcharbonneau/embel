@@ -28,12 +28,12 @@ export function ProjectOpening() {
   );
 }
 
-/** The page error for a brand that can't be opened: what happened, the one way to try again and the way back. The
- * project bar returns to the app's navigation, since there is no brand to show in it. */
 /** The project workspace listens here: while this page shows its own error card, the workspace's read-failure strip
  * would say the same thing twice (D-030), so it steps aside. */
 export const ProjectPageErrorContext = createContext<((shown: boolean) => void) | null>(null);
 
+/** The page error for a brand that can't be opened: what happened, the one way to try again and the way back. The tab
+ * keeps the page's own title, since there is no brand to name in it. */
 export function ProjectUnavailable({
   projectId,
   reason,
@@ -49,7 +49,7 @@ export function ProjectUnavailable({
   onRetry?: () => void;
   retryLabel?: string;
 }) {
-  useProjectHeader({ projectId, projectName: "", steps: [], saveState: null, unavailable: true });
+  useProjectHeader({ projectId, projectName: "", steps: [], unavailable: true });
   const reportPageError = useContext(ProjectPageErrorContext);
   useEffect(() => {
     reportPageError?.(true);
