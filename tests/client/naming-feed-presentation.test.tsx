@@ -12,6 +12,7 @@ import {
   type ProjectNameEntry,
 } from "@/domain/project-naming";
 import type { NamingFeed } from "@/components/naming/use-naming-feed";
+import { assignNameStyles, NAME_STYLES } from "@/components/naming/name-style";
 
 const context = contextSnapshotSchema.parse({ description: "Synthetic presentation fixture" }),
   ownerId = "a0000000-0000-4000-8000-000000000001",
@@ -107,16 +108,16 @@ it("keeps favorite feedback usable while names are written, filling the page wit
     expect(favorite.disabled).toBe(false);
     await act(async () => favorite.click());
     expect(onRetain).toHaveBeenCalledWith(entries[0], "favorite");
-    // 12 names and 28 cards in their final shape: the first 40 of this run.
+    // 12 names and 28 tiles in their final shape: the first 40 of this run.
     expect(host.querySelectorAll('[role="radiogroup"] input[type="radio"]')).toHaveLength(12);
-    expect(host.querySelectorAll(".e-name-card--skeleton")).toHaveLength(28);
+    expect(host.querySelectorAll('[role="radiogroup"] [data-name-skeleton][aria-hidden="true"]')).toHaveLength(28);
     expect(host.textContent).not.toMatch(/Generate \d+|Regenerate|Load more|\$/);
     const more = [...host.querySelectorAll("button")].find((button) => button.textContent === "Suggest more names")!;
     expect(more.disabled).toBe(true);
   });
 });
 
-it("shows 40 names a page as one-row cards, the whole name the choice, with Details and the heart", async () => {
+it("shows 40 names a page as styled tiles, the whole tile the choice, with the heart and Details", async () => {
   const onSelect = vi.fn(),
     onInspect = vi.fn(),
     onRetain = vi.fn();
@@ -130,10 +131,25 @@ it("shows 40 names a page as one-row cards, the whole name the choice, with Deta
       expect(host.textContent).toContain("All 100");
       expect(radios()[1]!.checked).toBe(true);
       expect(host.querySelector("#project-name-" + entries[1]!.candidate.id)?.hasAttribute("data-selected")).toBe(true);
-      // Compact cards show only the name: no domain status and no brainstorm label (both live in Details).
-      const card = host.querySelector(".e-name-card")!;
+      // Tiles show only the name: no domain status and no brainstorm label (both live in Details).
+      const card = host.querySelector<HTMLElement>("#project-name-" + entries[0]!.candidate.id)!;
       expect(card.textContent).toBe("Juniper 1");
+      expect(card.querySelector(".e-name-card__name")?.textContent).toBe("Juniper 1");
+      expect(card.querySelector(".e-name-card__name")?.getAttribute("translate")).toBe("no");
+      expect(card.className).not.toMatch(/undefined/);
       expect(host.querySelector('[role="radiogroup"]')?.textContent).not.toMatch(/\.com|domain|Unchecked brainstorm/i);
+      // Each tile in the style the list gives its name: type and colour only, no symbol.
+      const expected = assignNameStyles(entries.map((entry) => entry.candidate.value));
+      const tiles = [...host.querySelectorAll<HTMLElement>("[data-name-style]")];
+      expect(tiles.map((tile) => tile.dataset.nameStyle)).toEqual(expected.slice(0, 40));
+      const look = NAME_STYLES.find((style) => style.key === expected[0])!;
+      expect(card.style.getPropertyValue("--name-bg")).toBe(look.background);
+      expect(card.style.getPropertyValue("--name-fg")).toBe(look.color);
+      expect(card.style.getPropertyValue("--name-font")).toBe(look.font);
+      expect(card.querySelector("label")!.querySelector("svg, img, [data-icon]")).toBeNull();
+      expect(host.textContent).toContain(
+        "These styles are previews to help you compare names. Your logo is drawn later, in the Logo step.",
+      );
       await act(async () => radios()[4]!.click());
       expect(onSelect).toHaveBeenCalledWith(entries[4]);
       await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Details for Juniper 3"]')!.click());
@@ -283,4 +299,25 @@ it("says there are no credits left where the other steps say it, and offers no T
     await mount(createElement(NamingFeedStatus, { feed: { ...feedOf(status), ...at }, blocked: false }), async (host) =>
       expect(host.textContent).not.toContain("You have no credits left"),
     );
+});
+
+it("keeps a name's style while only saved names are shown, and marks favorites and earlier-strategy names", async () => {
+  const entries = Array.from({ length: 6 }, (_, index) => brainstorm(index + 1));
+  entries[3] = { ...entries[3]!, retention: { ...entries[3]!.retention, saved: true, favorite: true } };
+  const earlier = { ...entries[4]!, candidate: { ...entries[4]!.candidate, strategyKey: "older-strategy" } };
+  entries[4] = earlier;
+  const expected = assignNameStyles(entries.map((entry) => entry.candidate.value));
+  await mount(results({ entries }), async (host) => {
+    const tile = (index: number) => host.querySelector<HTMLElement>("#project-name-" + entries[index]!.candidate.id)!;
+    expect(tile(3).hasAttribute("data-favorite")).toBe(true);
+    expect(tile(3).querySelector<HTMLButtonElement>('[aria-label="Unfavorite Juniper 4"]')?.ariaPressed).toBe("true");
+    // The radio's name says Saved to assistive technology; the tile itself shows only the name.
+    expect(tile(3).querySelector("label")!.textContent).toBe("Juniper 4 · Saved");
+    expect(tile(4).querySelector("label")!.textContent).toBe("Juniper 5Earlier strategy");
+    expect(tile(4).querySelector(".e-name-card__name")!.textContent).toBe("Juniper 5");
+    const button = (text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === text)!;
+    await act(async () => button("Saved 1").click());
+    expect(host.querySelectorAll('input[type="radio"]')).toHaveLength(1);
+    expect(tile(3).dataset.nameStyle).toBe(expected[3]);
+  });
 });

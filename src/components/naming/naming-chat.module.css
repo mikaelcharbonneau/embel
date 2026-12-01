@@ -259,7 +259,7 @@
   }
 }
 
-/* The names: heading row, the compact name grid (e-name-grid, e-name-card) and its action row. */
+/* The names: heading row and action row (the tiles themselves are in name-style.module.css). */
 .names {
   display: grid;
   gap: var(--space-5);
@@ -275,14 +275,6 @@
 .namesHead h2 {
   font: var(--text-title-md);
   letter-spacing: var(--tracking-title-md);
-}
-.nameNote {
-  display: block;
-  font: var(--text-small);
-  color: var(--color-text-muted);
-}
-.skeletonLine {
-  flex: 1 1 auto;
 }
 .namesEmpty {
   display: grid;

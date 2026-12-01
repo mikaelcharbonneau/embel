@@ -73,11 +73,16 @@ export type InlineNamingConversation = {
    */
   overlay?: HTMLElement | null;
   /**
-   * Reports the chosen name (marked on its card, not yet confirmed) or null, for a reply box that shows it as a chip.
+   * Reports the chosen name (marked on its tile, not yet confirmed) or null, for a reply box that shows it as a chip.
    * Called only when the choice changes.
    */
-  onNameChoice?: (choice: { candidateId: string; name: string; current: boolean } | null) => void;
+  onNameChoice?: (choice: ReportedNameChoice | null) => void;
 };
+/**
+ * The chosen name as `onNameChoice` reports it. `current`: it is already the project's name. `styleKey`: its style
+ * in the names; pass it to `NameStyleChip` (name-style.tsx) so the chip matches the name's tile.
+ */
+export type ReportedNameChoice = { candidateId: string; name: string; current: boolean; styleKey: string | null };
 
 export function inlineNamingMessage(host: InlineNamingConversation, content: ReactNode) {
   return host.messages && createPortal(content, host.messages);

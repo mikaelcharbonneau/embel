@@ -342,6 +342,37 @@ it("chooses, saves and favorites the name from its details, and closes on Close"
   expect(button("Choose this name")).toBeUndefined();
 });
 
+it("opens as a modal dialog over the whole window without an overlay host, with the name in its style on top", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json(caps)),
+  );
+  const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
+  const show = vi.spyOn(HTMLDialogElement.prototype, "show");
+  try {
+    await render("Kestrel Analytics", { styleKey: "outfit" });
+    const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+    expect(showModal).toHaveBeenCalledOnce();
+    expect(show).not.toHaveBeenCalled();
+    expect(dialog.closest(".e-workspace__overlay")).toBeNull();
+    expect(document.getElementById(dialog.getAttribute("aria-labelledby")!)?.textContent).toBe("Kestrel Analytics");
+    // The banner is decorative (the title already says the name) and sits above the checks.
+    const banner = dialog.querySelector<HTMLElement>("[data-name-style]")!;
+    expect(banner.dataset.nameStyle).toBe("outfit");
+    expect(banner.textContent).toBe("Kestrel Analytics");
+    expect(banner.getAttribute("aria-hidden")).toBe("true");
+    expect(banner.querySelector('[translate="no"]')?.textContent).toBe("Kestrel Analytics");
+    expect(
+      banner.compareDocumentPosition(dialog.querySelector('[role="tablist"]')!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await act(async () => dialog.dispatchEvent(new Event("cancel", { cancelable: true })));
+    expect(callbacks.onClose).toHaveBeenCalledOnce();
+  } finally {
+    showModal.mockRestore();
+    show.mockRestore();
+  }
+});
+
 it("opens in the Workspace overlay without a modal, and Escape closes only the topmost dialog", async () => {
   vi.stubGlobal(
     "fetch",

@@ -7,12 +7,18 @@ import { GuidedThinking } from "@/components/workspace/guided-thinking";
 import styles from "./naming-chat.module.css";
 import { AccountStatus, useAccountSession, type VerifiedAccount } from "@/components/workspace/account-session";
 import { namingStrategyKey, type ProjectNameEntry } from "@/domain/project-naming";
-import { inlineNamingMessage, NamingApproachWidgets, type InlineNamingConversation } from "./naming-approach-widgets";
+import {
+  inlineNamingMessage,
+  NamingApproachWidgets,
+  type InlineNamingConversation,
+  type ReportedNameChoice,
+} from "./naming-approach-widgets";
 import { useNamingFeed } from "./use-naming-feed";
 import { NamingFeedResults, NamingFeedStatus } from "./naming-feed-results";
 import { NameDetails } from "./name-details";
 import { initialNamingView, namingViewNeedsReset, useProjectNaming } from "./use-project-naming";
 import { useCustomProjectNames } from "./use-custom-project-names";
+import { nameStylesById } from "./name-style";
 import { nameValueSchema, type NamingSource } from "@/domain/naming";
 
 /** Voice · Name inside the project conversation: the choices questions, then the names. */
@@ -154,6 +160,8 @@ function AccountProjectNaming({
   custom.items.forEach(keep);
   feed.entries.forEach((row) => keep(row.entry));
   const names = [...lookup.values()].sort(createdOrder);
+  // One style per name for the tiles, the details and the chosen-name report.
+  const styleKeys = nameStylesById(names);
   const strategyKey = namingStrategyKey(project.context);
   const run = feed.state?.feed?.run ?? null;
   // Generation has started once; your own names alone do not count, so the last answer still starts it.
@@ -299,6 +307,7 @@ function AccountProjectNaming({
       key={inspected.candidate.id}
       account={account}
       entry={inspected}
+      styleKey={styleKeys.get(inspected.candidate.id)}
       chosen={chosenEntry?.candidate.id === inspected.candidate.id}
       earlierContext={inspected.candidate.strategyKey !== strategyKey}
       pending={pending}
@@ -382,6 +391,7 @@ function AccountProjectNaming({
             onSelect={(entry) => setPendingChoice(entry.candidate.id)}
             onInspect={setPreviewEntry}
             manual={manual || undefined}
+            styleKeys={styleKeys}
           />,
           inline.results,
         )}
@@ -392,6 +402,7 @@ function AccountProjectNaming({
                 candidateId: chosenEntry.candidate.id,
                 name: chosenEntry.candidate.value,
                 current: chosenEntry.candidate.id === currentSelection?.candidate.id,
+                styleKey: styleKeys.get(chosenEntry.candidate.id) ?? null,
               }
             : null
         }
@@ -407,17 +418,19 @@ function NameChoiceReport({
   choice,
   onChoice,
 }: {
-  choice: { candidateId: string; name: string; current: boolean } | null;
+  choice: ReportedNameChoice | null;
   onChoice?: InlineNamingConversation["onNameChoice"];
 }) {
   const report = useRef(onChoice);
   useLayoutEffect(() => {
     report.current = onChoice;
   });
-  const { candidateId, name, current } = choice ?? {};
+  const { candidateId, name, current, styleKey } = choice ?? {};
   useEffect(() => {
-    report.current?.(candidateId && name ? { candidateId, name, current: Boolean(current) } : null);
-  }, [candidateId, name, current]);
+    report.current?.(
+      candidateId && name ? { candidateId, name, current: Boolean(current), styleKey: styleKey ?? null } : null,
+    );
+  }, [candidateId, name, current, styleKey]);
   useEffect(() => () => report.current?.(null), []);
   return null;
 }

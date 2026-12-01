@@ -10,6 +10,7 @@ import { DomainPanels, DomainsPanel, useDomainSearch } from "./name-domains";
 import { HandlesPanel } from "./name-handles";
 import { TrademarksPanel } from "./name-trademarks";
 import { useLiveChecks } from "./use-live-checks";
+import { NameStyleBanner } from "./name-style";
 import { WorkAreaLayer } from "@/components/workspace/work-area-layer";
 import styles from "./name-details.module.css";
 
@@ -17,13 +18,14 @@ const tabs = ["Domains", "Handles", "Trademarks"] as const;
 type Tab = (typeof tabs)[number];
 
 /**
- * A name's details: its story and the checks Embel can run for it. An extra-large dialog over the work area
- * (in the Workspace overlay when there is one, otherwise an ordinary modal dialog). Choosing the name here marks it,
- * as on its card; Send in the reply box moves on.
+ * A name's details: the name in its preview style, its story and the checks Embel can run for it. An extra-large
+ * modal dialog over the whole window (or, when an overlay host is given, a dialog in that host that leaves the rest
+ * usable). Choosing the name here marks it, as on its tile; Send in the reply box moves on.
  */
 export function NameDetails({
   account,
   entry,
+  styleKey,
   chosen,
   earlierContext,
   pending,
@@ -41,6 +43,8 @@ export function NameDetails({
 }: {
   account: VerifiedAccount;
   entry: ProjectNameEntry;
+  /** The name's style in the names (`nameStylesById`), so the banner matches its tile. */
+  styleKey?: string;
   chosen: boolean;
   earlierContext: boolean;
   pending: boolean;
@@ -126,6 +130,7 @@ export function NameDetails({
             </>
           }
         >
+          <NameStyleBanner name={name} styleKey={styleKey} />
           <div className="e-tabs" role="tablist" aria-label="Checks for this name">
             {tabs.map((item, index) => (
               <button
