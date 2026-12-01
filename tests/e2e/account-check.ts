@@ -21,14 +21,35 @@ export function watchNormalAppErrors(page: Page) {
   return { pageErrors, consoleErrors, expectedNetworkErrors };
 }
 
-/** The round account button in the navigation pill. */
+/** The account row at the bottom of the sidebar. Below 1024 px it sits in the drawer, closed until opened. */
 export const accountMenuButton = (page: Page) => page.locator("[data-account-menu-trigger]");
 
-/** The account menu next to that button. Its rows exist only while it is open. */
+/** The account menu next to that button (it opens upward). Its rows exist only while it is open. */
 export const accountMenu = (page: Page) => page.locator('[data-account-menu-trigger] + [role="menu"]');
+
+/** The sidebar, the page's one banner landmark. */
+export const sidebar = (page: Page) => page.locator("header#app-sidebar");
+
+/** Below 1024 px the sidebar is a drawer; this opens it when it is closed. Wider windows show it already. */
+export async function openSidebar(page: Page) {
+  const menu = page.getByRole("button", { name: "Open the menu", exact: true });
+  if (await menu.isVisible()) {
+    if ((await menu.getAttribute("aria-expanded")) !== "true") await menu.click();
+    await expect(page.getByRole("button", { name: "Close the menu", exact: true })).toBeVisible();
+  }
+  await expect(sidebar(page)).toBeVisible();
+}
+
+/** Closes the drawer if it is open (below 1024 px); the page behind it is inert until then. */
+export async function closeSidebar(page: Page) {
+  const close = page.getByRole("button", { name: "Close the menu", exact: true });
+  if (await close.isVisible()) await close.click();
+  await expect(close).toBeHidden();
+}
 
 export async function openAccountMenu(page: Page) {
   const button = accountMenuButton(page);
+  await openSidebar(page);
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
   await expect(button).toHaveAttribute("aria-expanded", "true");
 }
