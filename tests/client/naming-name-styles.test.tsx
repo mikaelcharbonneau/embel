@@ -106,12 +106,17 @@ it("keeps neighbouring names apart, keeps names' styles as more are added, and s
     const list = names(120, seed);
     const keys = assignNameStyles(list);
     expect(assignNameStyles(list)).toEqual(keys);
+    // No two names within three places of each other share a style: neighbours in a row, and above in 2 or 3 columns.
     for (let index = 1; index < keys.length; index++)
-      expect(keys[index], `${seed}: ${list[index - 1]} / ${list[index]}`).not.toBe(keys[index - 1]);
-    // A name keeps its own style unless the one before it has it.
+      for (let back = 1; back <= Math.min(3, index); back++)
+        expect(keys[index], `${seed}: ${list[index - back]} / ${list[index]}`).not.toBe(keys[index - back]);
+    // A name keeps its own style unless one of the three before it has it.
     keys.forEach((key, index) => {
-      if (index === 0 || nameStyleKey(list[index]!) !== keys[index - 1]) expect(key).toBe(nameStyleKey(list[index]!));
+      if (!keys.slice(Math.max(0, index - 3), index).includes(nameStyleKey(list[index]!)))
+        expect(key).toBe(nameStyleKey(list[index]!));
     });
+    // Most names show their own style.
+    expect(keys.filter((key, index) => key === nameStyleKey(list[index]!)).length).toBeGreaterThan(70);
     // More names after the first 40 leave those 40 as they were.
     expect(assignNameStyles(list.slice(0, 40))).toEqual(keys.slice(0, 40));
   }
@@ -129,10 +134,26 @@ it("falls back to the name's own style for an unknown key, and sizes the type so
   expect(nameStyle("gloock", "Roadmark").key).toBe("gloock");
   const archivo = nameStyle("archivo", "Axle and Ember");
   const tile = nameStyleVars(archivo, "Axle and Ember", "tile") as Record<string, string>;
-  // Five letters in the longest word, at a capital's width in this style, inside the tile's padding.
-  expect(tile["--name-size"]).toBe(`min(21px, 9.5cqw, calc((100cqw - 32px) / ${(5 * archivo.advance).toFixed(2)}))`);
+  // Capped in px and by the tile's width, and by what keeps the widest word ("EMBER", in capitals) on one line.
+  const size = /^min\(21px, 9\.5cqw, calc\(\(100cqw - 32px\) \/ ([0-9.]+)\)\)$/u.exec(tile["--name-size"]!);
+  expect(size).not.toBeNull();
+  // EMBER at this style's capital width with its tracking: about 4.8 ems, never less.
+  expect(Number(size![1])).toBeGreaterThan(4.6);
+  expect(Number(size![1])).toBeLessThan(5.4);
   expect(tile["--name-stretch"]).toBe("125%");
   expect(tile["--name-case"]).toBe("uppercase");
+  // Wide letters count for more than narrow ones, so a word of m's gets smaller type than a word of i's.
+  const width = (name: string) =>
+    Number(
+      /\/ ([0-9.]+)\)\)$/u.exec(
+        (nameStyleVars(nameStyle("gloock", name), name, "tile") as Record<string, string>)["--name-size"]!,
+      )![1],
+    );
+  expect(width("Mmmmmmmmmm")).toBeGreaterThan(width("Iiiiiiiiii") * 2);
+  // Every letter of a monospace typeface counts the same.
+  const mono = (name: string) =>
+    (nameStyleVars(nameStyle("jetbrains-mono", name), name, "tile") as Record<string, string>)["--name-size"];
+  expect(mono("mmmm")).toBe(mono("iiii"));
   const banner = nameStyleVars(archivo, "Axle and Ember", "banner") as Record<string, string>;
   expect(banner["--name-size"]).toMatch(/^min\(22px, calc\(\(100cqw - 48px\)/u);
   expect((nameStyleVars(archivo, "Axle and Ember", "chip") as Record<string, string>)["--name-size"]).toBe("11px");

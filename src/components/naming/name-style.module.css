@@ -127,9 +127,19 @@
 .tile[data-favorite] .actions {
   opacity: 1;
 }
+/* With a mouse, a favorite keeps only its heart in view until the tile is hovered or focused. */
+@media (hover: hover) {
+  .tile[data-favorite]:not(:hover, :focus-within) .actions > :not([aria-pressed="true"]) {
+    opacity: 0;
+  }
+}
+/* On touch screens the buttons always show, so the name sits below them. */
 @media (hover: none) {
   .actions {
     opacity: 1;
+  }
+  .hit {
+    padding: calc(var(--button-height-sm) + var(--space-2) * 2) var(--space-3) var(--space-3);
   }
 }
 /* A tile still being written. */

@@ -24,10 +24,13 @@ export type NameStyle = {
   /** How large this typeface is set beside the others, so all twelve look about the same size. */
   scale: number;
   /**
-   * A wide letter's width in ems in this style, tracking included (measured from the typeface: the 85th percentile
-   * of its lowercase letters, or of its capitals for a style set in capitals). It keeps a long word inside its tile.
+   * The typeface's average lowercase and capital letter widths in ems, before tracking, measured from its font
+   * files. With the letter widths below they keep the longest word of a name inside its tile.
    */
-  advance: number;
+  lower: number;
+  upper: number;
+  /** Every letter is as wide as the others. */
+  monospace?: boolean;
 };
 
 const sans = "ui-sans-serif, system-ui, sans-serif",
@@ -43,7 +46,8 @@ export const NAME_STYLES = [
     background: "#10202E",
     color: "#F2E9D8",
     scale: 1,
-    advance: 0.74,
+    lower: 0.633,
+    upper: 0.82,
   },
   {
     key: "instrument-serif",
@@ -54,7 +58,8 @@ export const NAME_STYLES = [
     background: "#EFE7D6",
     color: "#1D1B16",
     scale: 1.22,
-    advance: 0.49,
+    lower: 0.413,
+    upper: 0.483,
   },
   {
     key: "unbounded",
@@ -65,7 +70,8 @@ export const NAME_STYLES = [
     background: "#171717",
     color: "#F2A541",
     scale: 0.76,
-    advance: 0.79,
+    lower: 0.721,
+    upper: 0.883,
   },
   {
     key: "space-grotesk",
@@ -75,7 +81,8 @@ export const NAME_STYLES = [
     background: "#E3EAF0",
     color: "#17324D",
     scale: 1,
-    advance: 0.61,
+    lower: 0.557,
+    upper: 0.632,
   },
   {
     key: "fraunces",
@@ -85,7 +92,8 @@ export const NAME_STYLES = [
     background: "#2F3B2E",
     color: "#E8E3C9",
     scale: 1.05,
-    advance: 0.62,
+    lower: 0.556,
+    upper: 0.724,
   },
   {
     key: "archivo",
@@ -97,7 +105,8 @@ export const NAME_STYLES = [
     background: "#F4D35E",
     color: "#1B1B1B",
     scale: 0.7,
-    advance: 1.03,
+    lower: 0.697,
+    upper: 0.91,
   },
   {
     key: "jetbrains-mono",
@@ -108,7 +117,9 @@ export const NAME_STYLES = [
     background: "#F5F5F0",
     color: "#2B2D6E",
     scale: 0.84,
-    advance: 0.57,
+    lower: 0.6,
+    upper: 0.6,
+    monospace: true,
   },
   {
     key: "bricolage-grotesque",
@@ -118,7 +129,8 @@ export const NAME_STYLES = [
     background: "#BC4219",
     color: "#FFF4E6",
     scale: 1.05,
-    advance: 0.62,
+    lower: 0.564,
+    upper: 0.665,
   },
   {
     key: "young-serif",
@@ -128,7 +140,8 @@ export const NAME_STYLES = [
     background: "#3A2A24",
     color: "#F1DCC9",
     scale: 1,
-    advance: 0.66,
+    lower: 0.579,
+    upper: 0.783,
   },
   {
     key: "outfit",
@@ -139,7 +152,8 @@ export const NAME_STYLES = [
     background: "#FFFFFF",
     color: "#191919",
     scale: 0.7,
-    advance: 0.96,
+    lower: 0.499,
+    upper: 0.66,
   },
   {
     key: "red-hat-display",
@@ -149,7 +163,8 @@ export const NAME_STYLES = [
     background: "#0E4D45",
     color: "#F6F1E7",
     scale: 1,
-    advance: 0.63,
+    lower: 0.563,
+    upper: 0.715,
   },
   {
     key: "gloock",
@@ -159,7 +174,8 @@ export const NAME_STYLES = [
     background: "#E7DCCB",
     color: "#6B2D1F",
     scale: 1.1,
-    advance: 0.62,
+    lower: 0.526,
+    upper: 0.689,
   },
 ] as const satisfies readonly NameStyle[];
 
@@ -192,18 +208,23 @@ export function nameStyleKey(name: string): NameStyleKey {
   return NAME_STYLES[hashOf(seedOf(name)) % COUNT]!.key;
 }
 
+/** How many names before a name must not share its style: its neighbours in a row and, up to three across, above. */
+const NEIGHBOURS = 3;
 /**
- * The styles of a list of names, in the order they are shown. Each name keeps its own style unless the name just
- * before it already has that style; it then takes another one, still decided by the name. Names already in the
- * list keep their style when more names are added after them.
+ * The styles of a list of names, in the order they are shown. Each name keeps its own style unless one of the three
+ * names just before it already has that style; it then takes another one, still decided by the name. So tiles next
+ * to each other, or above each other in two or three columns, differ. Names already in the list keep their style
+ * when more names are added after them.
  */
 export function assignNameStyles(names: readonly string[]): NameStyleKey[] {
-  let previous = -1;
+  const recent: number[] = [];
   return names.map((name) => {
     const hash = hashOf(seedOf(name));
     let index = hash % COUNT;
-    if (index === previous) index = (index + 1 + ((hash >>> 8) % (COUNT - 1))) % COUNT;
-    previous = index;
+    for (let shift = (hash >>> 8) % COUNT, tries = 0; recent.includes(index) && tries < COUNT; tries++)
+      index = (hash + 1 + shift + tries) % COUNT;
+    recent.push(index);
+    if (recent.length > NEIGHBOURS) recent.shift();
     return NAME_STYLES[index]!.key;
   });
 }
@@ -222,6 +243,27 @@ export function nameStyle(key: string | null | undefined, name: string): NameSty
   return (key && byKey.get(key)) || byKey.get(nameStyleKey(name))!;
 }
 
+// Each letter's width beside its typeface's average letter of the same case, averaged over the eleven proportional
+// typefaces above (measured from their font files). Other characters count as an average letter.
+// prettier-ignore
+const relativeWidths: Readonly<Record<string, number>> = {
+  a: 1.08, b: 1.12, c: 0.99, d: 1.14, e: 1.01, f: 0.72, g: 1.07, h: 1.12, i: 0.51, j: 0.5, k: 1.05, l: 0.5, m: 1.71,
+  n: 1.13, o: 1.09, p: 1.13, q: 1.12, r: 0.79, s: 0.9, t: 0.73, u: 1.11, v: 1.01, w: 1.5, x: 1.02, y: 1.02, z: 0.93,
+  A: 1.02, B: 0.98, C: 1.02, D: 1.08, E: 0.92, F: 0.87, G: 1.09, H: 1.1, I: 0.44, J: 0.74, K: 1.02, L: 0.85, M: 1.33,
+  N: 1.09, O: 1.12, P: 0.94, Q: 1.13, R: 1, S: 0.89, T: 0.94, U: 1.05, V: 1, W: 1.45, X: 1.03, Y: 0.98, Z: 0.9,
+};
+/** About how wide `word` is set in `style`, in ems, a little generously so it is never underestimated by much. */
+function wordWidth(word: string, style: NameStyle) {
+  const shown =
+    style.transform === "uppercase" ? word.toUpperCase() : style.transform === "lowercase" ? word.toLowerCase() : word;
+  const tracking = parseFloat(style.tracking);
+  let width = 0;
+  for (const char of shown.normalize("NFD").replace(/\p{M}/gu, "")) {
+    const capital = char !== char.toLowerCase();
+    width += (style.monospace ? 1 : (relativeWidths[char] ?? 1)) * (capital ? style.upper : style.lower) + tracking;
+  }
+  return width * 1.06;
+}
 const letters = (text: string) => [...text].length;
 /** Type sizes in px before a style's scale: shorter names are set larger, as in the approved design. */
 function tileSize(name: string, longest: number) {
@@ -240,8 +282,10 @@ function tileSize(name: string, longest: number) {
  * name wraps only between words and never overflows.
  */
 export function nameStyleVars(style: NameStyle, name: string, surface: "tile" | "banner" | "chip"): CSSProperties {
-  const longest = Math.max(1, ...name.trim().split(/\s+/u).map(letters));
-  const fit = (padding: number) => `calc((100cqw - ${padding}px) / ${(longest * style.advance).toFixed(2)})`;
+  const words = name.trim().split(/\s+/u);
+  const longest = Math.max(1, ...words.map(letters));
+  const widest = Math.max(0.5, ...words.map((word) => wordWidth(word, style)));
+  const fit = (padding: number) => `calc((100cqw - ${padding}px) / ${widest.toFixed(2)})`;
   const tile = Math.round(tileSize(name, longest) * style.scale);
   const size =
     surface === "tile"
@@ -306,7 +350,7 @@ const classes = (...names: (string | false | null | undefined)[]) => names.filte
  * - `styleKey`: the style the names gave this name, as reported by `InlineNamingConversation.onNameChoice`
  *   (`choice.styleKey`). Pass it wherever it is known, so the chip matches the name's tile exactly. Without it (or
  *   with a value that is not a style key) the chip uses the style the name has by itself (`nameStyleKey(name)`),
- *   which is the tile's style too unless the tile before it in the names had that same style.
+ *   which is the tile's style too unless one of the three tiles before it in the names had that same style.
  * - `className`: extra classes for placement (margins, alignment). Size and colours come from the style.
  *
  * It renders one inline `span` with `translate="no"` and `data-name-style` (the style key). It is plain text, not a
