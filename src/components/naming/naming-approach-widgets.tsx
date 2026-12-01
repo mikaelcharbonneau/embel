@@ -51,6 +51,11 @@ export type InlineNamingConversation = {
   messages: HTMLDivElement | null;
   /** Below the naming questions: Embel's message with the names themselves. */
   results: HTMLDivElement | null;
+  /**
+   * Attached to the reply box: where the current naming question's options render. Embel's question text stays in
+   * `messages`. Without it the options render with the question, in `messages`.
+   */
+  question?: HTMLElement | null;
   /** Where the naming composer renders. Unused when `reply` is "workspace". */
   composer: HTMLDivElement | null;
   /**
