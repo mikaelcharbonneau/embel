@@ -37,6 +37,11 @@ export function OpeningGuidedConversation({
             <div className="e-turn e-turn--user e-turn--settled">
               <div className="e-turn__bubble">
                 <p className="e-turn__text">{prompt}</p>
+                {/* The place of the brief's Edit button, which arrives with the saved project: the bubble keeps its
+                    width, so the prompt does not move. */}
+                <div className="guided-brief-editor" aria-hidden="true">
+                  <span className="e-icon-button e-icon-button--sm brief-edit-trigger" />
+                </div>
               </div>
             </div>
             <article className="e-turn e-turn--settled" aria-label="Embel status">
