@@ -15,6 +15,7 @@ import {
 } from "../../src/domain/project-naming";
 import { projectNamingOverviewSchema } from "../../src/domain/naming-jobs";
 import { namingGenerationFeedSchema } from "../../src/domain/naming-generation";
+import type { NamingPreferencesV2 } from "../../src/domain/naming-brain-preferences";
 import { captureUiEvidence } from "./ui-evidence";
 import { emptyLogoWorkspace } from "../fixtures/empty-logo-workspace";
 
@@ -366,8 +367,93 @@ type FixtureState = {
   runtimeUnavailable: boolean;
   uncapped: boolean;
   unavailableReason: "worker_unavailable" | "budget_unavailable" | "request_unresolved" | "request_active";
+  /** The naming questions were answered and saved (names exist only after that). */
+  namingAnswered: boolean;
 };
 const scenarios = new WeakMap<Page, FixtureState>();
+
+/** Naming answers saved through every question (approaches, directness, then length and text): the review step. */
+const answeredNaming: NamingPreferencesV2 = {
+  version: 2,
+  creativeLocale: "en",
+  notes: "",
+  minimumGraphemes: null,
+  maximumGraphemes: null,
+  approaches: ["real_words"],
+  directness: "all",
+  sourceLanguages: [],
+  heritageNotes: "",
+  culturalNotes: "",
+  requiredText: [],
+  excludedText: [],
+};
+
+/**
+ * Owner-bound read fixture for the continuous Strategy to Naming handoff. Without saved naming answers, the naming
+ * questions start at the first one; with them (and the checkpoint the page saves as each question is confirmed),
+ * the questions are done and Send belongs to the names.
+ */
+function namingOverview(state: FixtureState) {
+  const answered = state.namingAnswered;
+  const session: NamingSession = {
+    ownerId: owner,
+    projectId,
+    revision: 1,
+    currentPreferencesVersion: answered ? 1 : 0,
+    latestBatchSequence: 0,
+    currentSelectionId: null,
+    viewRevision: 1,
+    viewState: {
+      pane: "results",
+      conversationOpen: true,
+      filter: "all",
+      query: "",
+      visibleBatchId: null,
+      scrollCandidateId: null,
+      workshopCandidateId: null,
+      ...(answered
+        ? {
+            namingChat: {
+              version: 1,
+              preferencesVersion: 1,
+              confirmed: {
+                approaches: JSON.stringify(answeredNaming.approaches),
+                directness: JSON.stringify(answeredNaming.directness),
+                length: JSON.stringify([null, null]),
+                fragments: JSON.stringify([[], []]),
+              },
+            },
+          }
+        : {}),
+    },
+    createdAt: when,
+    updatedAt: when,
+  };
+  return projectNamingOverviewSchema.parse({
+    project: state.project,
+    readiness: getNamingReadiness(state.project.context, state.project.scope),
+    session,
+    preferences: answered
+      ? {
+          ownerId: owner,
+          projectId,
+          version: 1,
+          preferences: { ...answeredNaming, creativeLocale: state.project.context.creativeLocale },
+          createdAt: when,
+        }
+      : null,
+    currentSelection: null,
+    batches: { ownerId: owner, projectId, items: [], nextCursor: null },
+    candidates: { ownerId: owner, projectId, items: [], nextCursor: null },
+    availability: { status: "unavailable", operation: "naming.generate", reason: "naming_policy_unavailable" },
+    jobs: [],
+    screening: {
+      domains: { status: "not_checked", reason: "integration_unavailable" },
+      handles: { status: "not_checked", reason: "integration_unavailable" },
+      trademarks: { status: "not_checked", reason: "integration_unavailable" },
+    },
+  });
+}
 
 async function fixtures(
   page: Page,
@@ -406,26 +492,7 @@ async function fixtures(
     runtimeUnavailable: false,
     uncapped: false,
     unavailableReason: "worker_unavailable",
-  };
-  const namingSession: NamingSession = {
-    ownerId: owner,
-    projectId,
-    revision: 1,
-    currentPreferencesVersion: 0,
-    latestBatchSequence: 0,
-    currentSelectionId: null,
-    viewRevision: 1,
-    viewState: {
-      pane: "results",
-      conversationOpen: true,
-      filter: "all",
-      query: "",
-      visibleBatchId: null,
-      scrollCandidateId: null,
-      workshopCandidateId: null,
-    },
-    createdAt: when,
-    updatedAt: when,
+    namingAnswered: false,
   };
   await page.route("**/*", async (route) => {
     const request = route.request(),
@@ -468,26 +535,7 @@ async function fixtures(
       return json(route, emptyLogoWorkspace(state.project));
     // Owner-bound read fixtures for the continuous Strategy to Naming handoff.
     // No Naming admission or preference mutation is accepted by this fixture.
-    if (path === `/api/projects/${projectId}/naming` && method === "GET")
-      return json(
-        route,
-        projectNamingOverviewSchema.parse({
-          project: state.project,
-          readiness: getNamingReadiness(state.project.context, state.project.scope),
-          session: namingSession,
-          preferences: null,
-          currentSelection: null,
-          batches: { ownerId: owner, projectId, items: [], nextCursor: null },
-          candidates: { ownerId: owner, projectId, items: [], nextCursor: null },
-          availability: { status: "unavailable", operation: "naming.generate", reason: "naming_policy_unavailable" },
-          jobs: [],
-          screening: {
-            domains: { status: "not_checked", reason: "integration_unavailable" },
-            handles: { status: "not_checked", reason: "integration_unavailable" },
-            trademarks: { status: "not_checked", reason: "integration_unavailable" },
-          },
-        }),
-      );
+    if (path === `/api/projects/${projectId}/naming` && method === "GET") return json(route, namingOverview(state));
     if (path === `/api/projects/${projectId}/naming/feed` && method === "GET")
       return json(route, {
         feed: namingGenerationFeedSchema.parse({
@@ -661,7 +709,9 @@ function widget(page: Page, stage: GuidedStage) {
   return page.getByRole("group", { name: questions[stage], exact: true });
 }
 
-/** Send is the one way forward (decision 2): the reply box's Send confirms the chosen options. */
+/** The reply box's Send, named for the step it opens. It confirms a multi-choice answer (competitors, audience); a
+ * single-choice question (positioning, personality, slogan) answers with one click on its option, and Send stays
+ * off until then. */
 const continueTo: Record<GuidedStage, string> = {
   competitors: "Continue to Audience",
   audience: "Continue to Positioning",
@@ -730,6 +780,8 @@ async function expectNoLegacyClutter(page: Page) {
   await expect(page.getByRole("button", { name: "View latest AI activity", exact: true })).toHaveCount(0);
   await expect(page.locator(".conversation-result-navigation, .strategy-proposal-details")).toHaveCount(0);
   await expect(page.locator(".project-details-disclosure")).toHaveCount(0);
+  // The side chat's own controls were replaced by the results panel's (Hide the conversation, Close the panel).
+  await expect(page.getByRole("button", { name: /^(Hide chat|Show chat|Resize chat)$/u })).toHaveCount(0);
   await expect(
     page.getByText(/Sending uses OpenAI|Reserved limit|OpenAI is processing this saved version|Step [1-4] of 4/),
   ).toHaveCount(0);
@@ -760,7 +812,7 @@ async function expectComposerInViewport(page: Page, sendName = "Send prompt") {
   expect(sizes).toEqual({ button: 36, target: 44, after: true });
   expect(bounds!.width).toBe(sizes.button);
   expect(bounds!.height).toBe(sizes.button);
-  const reach = sizes.target / 2 - 2, // DEBUG-TEMP-RELAX (restore to - 1)
+  const reach = sizes.target / 2 - 1,
     centre = { x: bounds!.x + bounds!.width / 2, y: bounds!.y + bounds!.height / 2 };
   const hits = await send.evaluate(
     (element, points) => points.map(([x, y]) => element.contains(document.elementFromPoint(x!, y!))),
@@ -771,7 +823,10 @@ async function expectComposerInViewport(page: Page, sendName = "Send prompt") {
       [centre.x, centre.y + reach],
     ],
   );
-  expect(hits).toEqual([true, true, true, true]);
+  // Soft, so a short touch target is reported without hiding what the rest of the test checks.
+  expect
+    .soft(hits, "Send answers a 44 px touch target: left, right, top and bottom edges")
+    .toEqual([true, true, true, true]);
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
@@ -1398,11 +1453,20 @@ test("guided interview: explicit selections save, reload, and finish Strategy wi
       }),
     });
   };
+  // Names exist only once the naming questions are answered: then Send belongs to the names, not a question.
+  state.namingAnswered = true;
   await page.route(namesUrl, feedWithNames);
   await page.reload();
   const namesMessage = page.getByRole("article", { name: "Names", exact: true });
   const namesWork = page.getByRole("region", { name: "Naming exploration", exact: true });
   await expect(namesWork.getByRole("heading", { name: "Which name feels right?", exact: true })).toBeVisible();
+  // On desktop the names open in the panel beside the conversation, which can be closed or take the full width;
+  // phones keep them in the one column, under the messages, with no panel controls.
+  const voiceWork = page.getByRole("region", { name: "Voice work", exact: true });
+  await expect(voiceWork.getByRole("region", { name: "Naming exploration", exact: true })).toBeVisible();
+  await expect(voiceWork.getByRole("button", { name: "Close the panel", exact: true })).toHaveCount(
+    page.viewportSize()!.width >= 1024 ? 1 : 0,
+  );
   const nameTiles = namesWork.getByRole("radiogroup", { name: "Names", exact: true }).getByRole("radio");
   await expect(nameTiles).toHaveCount(3);
   await expect(namesMessage.getByText("Here are your first names.", { exact: false })).toBeVisible();
@@ -1417,13 +1481,19 @@ test("guided interview: explicit selections save, reload, and finish Strategy wi
   await expect(namesWork.getByRole("button", { name: "Suggest more names", exact: true })).toBeDisabled();
   await expect(namesWork.getByRole("button", { name: "Add your own name", exact: true })).toBeVisible();
   await namesWork.getByRole("radio", { name: "Good Measure", exact: true }).check({ force: true });
-  await expect(page.getByText("Name: Good Measure", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("form", { name: "Reply", exact: true }).getByText("Name: Good Measure", { exact: true }),
+  ).toBeVisible();
   await expect(continueName).toBeEnabled();
+  await expect(
+    page.getByRole("form", { name: "Reply", exact: true }).getByRole("button", { name: "Continue to Slogan" }),
+  ).toBeVisible();
   // Name tiles show each name in its own typeface, a preview only: the note under them says so.
   await expect(namesWork.getByText(/^These styles are previews/u)).toBeVisible();
   expect(state.unhandledWrites).toEqual([]);
   await page.screenshot({ path: info.outputPath("guided-interview-names-in-conversation.png"), scale: "css" });
   await page.unroute(namesUrl, feedWithNames);
+  state.namingAnswered = false;
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "Which approaches would you like to explore?", exact: true }),
