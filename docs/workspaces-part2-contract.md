@@ -89,6 +89,28 @@ to a list of accepted hashes. Part 2 adds a second hash for:
 `issue_shared_logo_request`, `shared_logo_http_redeem`, `shared_logo_http_context_owner`.
 Release order: deploy code with both hashes, apply the migrations, later drop the old hashes.
 
+## Adding person functions in later parts
+
+`tests/database/workspace-scan.test.ts` fails on any function or policy that uses `auth.uid()`
+without a reviewed reason. A later part that adds functions where `auth.uid()` deliberately
+means the person (`create_workspace`, `set_current_workspace`, `list_my_workspaces`,
+`accept_workspace_invitation`, `leave_workspace`, …) lists them in its own module in
+`scripts/db/person-functions/` (`part3.mjs`, `part5.mjs`, `part6.mjs`), so merges never conflict:
+
+```js
+export const personFunctions = { "public.create_workspace(text)": "the creator becomes the owner" };
+export const personPolicies = { "public.workspace_invitations invitation_reader_read": "the invited person" };
+export const workspaceTables = []; // new tables whose owner_id names a workspace
+export const personTables = {}; // new tables whose owner_id or auth_user_id names a person
+```
+
+Signatures are `regprocedure` text with an empty search path (`public.leave_workspace(uuid)`,
+no spaces after commas); policies are `<schema.table> <policy name>`. Every export is optional.
+An entry must exist and still use `auth.uid()` (a stale entry fails the scan). The generator
+ignores this directory. A new table with an `owner_id` or `auth_user_id` column must be
+classified there, and a workspace table's policies for `authenticated` must use
+`member_workspace_ids()`.
+
 ## What the server must change (part 3)
 
 The web server still assumes `owner_id = auth.userId` in about 30 places (`.eq("owner_id",
