@@ -16,18 +16,45 @@ Credits per plan live in `fluid_private.plans`; prices and lookup keys in `src/d
 `scripts/stripe/ensure-products.mjs` (a test keeps the two equal). Plan prices appear on the Plans page and
 at checkout; cost estimates for generations still appear nowhere.
 
+## The workspace pays (December 2, 2026)
+
+Since workspaces ([workspaces.md](workspaces.md), part 4), a plan and its credits belong to a **workspace**,
+not to a person. Everything below that says "account" about billing means the workspace: every billing and
+credit row's `owner_id` is a workspace id (a person's first workspace has the account's id, later ones random
+ids).
+
+- **One Stripe customer per workspace.** Created on the workspace's first Checkout with the idempotency key
+  `embel-customer-<workspace id>`, the owner's email (receipts go there), and metadata `embel_owner_id` (the key
+  the webhook reads) and `embel_workspace_id`, both the workspace id. Checkout's `client_reference_id` and
+  metadata name the workspace too. One live subscription per workspace; a person who owns two workspaces can
+  pay for each.
+- **Only the owner manages billing.** Checkout and the portal check `public.authorize_workspace_billing` with
+  the person's own login: a member is refused with **403 `workspace_owner_required`** ("Only the workspace owner
+  can change the plan."), a stranger gets 404. Members see the plan, the credits, the renewal date and the
+  people count read-only (`GET /api/billing`, `get_billing_summary(p_workspace_id)`), and spend the credits.
+- **Free credits go to one workspace per person, once ever:** their first (`workspaces.free_allowance`; claims
+  are kept in `fluid_private.free_allowance_claims` even after a deletion). Any other workspace on Free gets
+  **0** credits a month; one that returns to Free from a paid plan starts its Free period with 0 (credits never
+  roll over). Paid plans give every workspace their full allowance.
+- **People per plan, counting the owner:** Free 1, Pro 3, Studio 10 (`fluid_private.plans.max_members`). The
+  Plans page shows them on each plan and the summary answers the workspace's member count and limit.
+- **Which workspace.** The browser names the workspace it acts in (`X-Embel-Workspace`); the server checks
+  membership. Each Plans page, credits row and Workspace settings section shows the current workspace's plan
+  and reads it again after a switch.
+
 ## How it works
 
 1. **Plans page** (`/plans`, linked from the sidebar's credits row and the account menu, from Settings → Account → Plan and credits, and
    from the out-of-credits prompt). It shows the three plans, the current plan, credits left and when they
    renew. One click on **Upgrade** calls `POST /api/billing/checkout` and opens Stripe Checkout; there is
    no confirmation screen of our own.
-2. **Checkout** (`src/server/billing/sessions.ts`): `mode: subscription`, `managed_payments[enabled]=true`,
-   the plan's price found by lookup key, the account's Stripe customer (created once, with
-   `metadata.embel_owner_id`, and reused), `client_reference_id` and metadata = the account id, return URLs on
-   `APP_ORIGIN` (`/plans?checkout=success|cancelled`). Parameters Managed Payments controls itself are never
+2. **Checkout** (`src/server/billing/sessions.ts`), the workspace owner only: `mode: subscription`,
+   `managed_payments[enabled]=true`, the plan's price found by lookup key, the workspace's Stripe customer
+   (created once, with `metadata.embel_owner_id` and `metadata.embel_workspace_id`, and reused),
+   `client_reference_id` and metadata = the workspace id, return URLs on `APP_ORIGIN`
+   (`/plans?checkout=success|cancelled`). Parameters Managed Payments controls itself are never
    sent (`automatic_tax`, `payment_method_types`, `customer_update`, `tax_id_collection`, `invoice_creation`,
-   `subscription_data.default_tax_rates`, `subscription_data.invoice_settings`, Connect fields). An account
+   `subscription_data.default_tax_rates`, `subscription_data.invoice_settings`, Connect fields). A workspace
    with a live subscription is refused (`409 billing_active`) and uses Manage instead.
 3. **Webhook** (`POST /api/billing/stripe-webhook`, `src/server/billing/webhook-endpoint.ts` and
    `webhook.ts`): verifies the `Stripe-Signature` header over the raw body with `STRIPE_WEBHOOK_SECRET`,
@@ -40,7 +67,8 @@ at checkout; cost estimates for generations still appear nowhere.
    A signed delivery that does not verify answers 400 and logs `stripe_webhook_signature_rejected`: with
    a wrong `STRIPE_WEBHOOK_SECRET` every event is refused and paid plans never arrive, so look for that
    line when a payment does not show up.
-4. **Manage** (`POST /api/billing/portal`): the Stripe customer portal, which Managed Payments supports, for
+4. **Manage** (`POST /api/billing/portal`), the workspace owner only: the Stripe customer portal, which
+   Managed Payments supports, for
    cancelling (at the period end), switching between Pro and Studio, the payment method and invoices.
    **Switch to …** opens the portal straight on the confirmation of that change
    (`flow_data.type = subscription_update_confirm`). A switch to the larger plan applies at once; a switch
@@ -70,7 +98,7 @@ earlier one can still be paid.
 and each open a page. Before it looks at open pages, the server now takes a short claim on the
 account's billing row (`billing_claim_checkout`) and gives it back as soon as the new page exists or
 the attempt failed (`billing_release_checkout`). The request that does not get the claim answers 409
-`checkout_opening` ("Checkout is already opening for this account. Try again in a moment."), which the
+`checkout_opening` ("Checkout is already opening for this workspace. Try again in a moment."), which the
 Plans page shows with Try again. A claim that is never given back ends by itself after 30 seconds.
 
 If two subscriptions ever become live for one account anyway, the webhook logs
@@ -96,25 +124,37 @@ and no exception for it).
   credits stay Studio's, and the renewal invoice starts the period with Pro's 150. Nothing is paid back
   mid-period. Switching down and back up in one period grants nothing extra.
 - **Cancellation** keeps the plan until the end of the paid period. When Stripe ends the subscription
-  (`customer.subscription.deleted`), the account returns to Free and gets the Free allowance for the current
-  calendar month. If that final event were missed, `ensure_credit_period` does the same once the period is over.
+  (`customer.subscription.deleted`), the workspace returns to Free and gets the Free allowance for the current
+  calendar month (30 credits for a person's first workspace, 0 for any other). If that final event were missed,
+  `ensure_credit_period` does the same once the period is over.
 - **Renewal not paid yet** (Stripe retrying a failed payment, `past_due`): the plan stays, nothing new is
   granted until an invoice is paid. A subscription that Stripe finally cancels or marks unpaid returns the
   account to Free.
-- **Free accounts** are unchanged: calendar months, 30 credits, granted lazily by `ensure_credit_period`.
-- The billing tables are in `fluid_private` and every row has an `owner_id`, so account deletion purges them.
-  `billing_events` keeps only Stripe event ids and types.
+- **Free workspaces**: calendar months, granted lazily by `ensure_credit_period`: 30 credits for a workspace
+  with the Free allowance (each person's first), 0 for any other (migration
+  `20261202120000_workspace_billing`).
+- The billing tables are in `fluid_private` and every row has an `owner_id` (the workspace), so deleting the
+  workspace or its owner's account purges them. `billing_events` keeps only Stripe event ids and types.
 - Functions callable by the server only (`service_role`): `billing_link_customer`, `billing_owner_state`,
   `billing_owner_for_customer`, `billing_event_seen`, `billing_record_event`, `billing_apply_subscription`,
-  `billing_apply_invoice`. For the signed-in person: `get_billing_summary` (plan, balance, period end,
-  subscription state, plans; no payment detail).
+  `billing_apply_invoice`, `billing_claim_checkout`, `billing_release_checkout`,
+  `billing_live_subscription_count`, `billing_owned_customers`. For a signed-in member:
+  `get_billing_summary(p_workspace_id)` (plan, balance, period end, subscription state, plans with their
+  member limits, and the workspace: id, name, the reader's role, member count and limit, whether it has the
+  Free allowance, its monthly credits; no payment detail). For the owner only: `authorize_workspace_billing`
+  (the workspace and the owner's email, before Checkout and the portal).
 
-## Account deletion
+## Account and workspace deletion
 
-Before the purge, `deleteSignedInAccount` cancels the account's Stripe subscriptions immediately (best
-effort, logged as `account_deletion_billing_cancel` on failure). As a safety net, a webhook for a
-subscription whose Stripe customer is ours (`metadata.embel_owner_id`) but whose account no longer exists
-cancels that subscription. The Stripe customer and its invoices stay with Stripe, the merchant of record.
+Before the purge, `deleteSignedInAccount` cancels at once the Stripe subscriptions of every workspace the
+person owns alone (`cancelSubscriptionsForDeletion`, best effort, logged as `account_deletion_billing_cancel`
+on failure). A workspace that still has other members is left alone and logged as
+`account_deletion_billing_shared_workspace`: its plan is theirs too, and deleting the account is refused while
+the person owns one. Deleting a workspace on its own calls `cancelSubscriptionsForWorkspace(workspaceId)`
+first (logged as `workspace_deletion_billing_cancel`), both in `src/server/billing/account-deletion.ts`. As a
+safety net, a webhook for a subscription whose Stripe customer is ours (`metadata.embel_owner_id` or
+`embel_workspace_id`) but whose workspace no longer exists cancels that subscription. The Stripe customer and
+its invoices stay with Stripe, the merchant of record.
 
 ## Tax code and tax behavior
 
@@ -203,7 +243,7 @@ Pinned versions: `stripe` 23.0.1 (released October 22, 2026), API version `2026-
   the plan changes to Pro at the renewal; plan and credits stay until then, and Stripe pays nothing back.
   Cancel: the plan shows "ends on …" and stays until the period end.
 - **Renewals and cancellation endings with test clocks:** Dashboard → Billing → Test clocks → create a clock,
-  create a customer on it with `metadata.embel_owner_id` set to a test account's id and record it with
+  create a customer on it with `metadata.embel_owner_id` set to a test workspace's id and record it with
   `billing_link_customer`, create the subscription for that customer, then advance the clock past the period
   end. The renewal invoice grants a fresh allowance; a cancelled one returns the account to Free. (Customers
   created by Checkout cannot be attached to a clock afterwards.)
