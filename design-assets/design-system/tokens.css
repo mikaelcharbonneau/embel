@@ -1,4 +1,4 @@
-/* Embel Design System — generated from tokens.json */
+/* Embel Design System — generated from tokens.json; the radius, shadow, press and navigation values were changed by hand on December 1, 2026 (see SNAPSHOT.md) */
 @font-face { font-family: "Geist"; src: url("fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 @font-face { font-family: "Instrument Sans"; src: url("fonts/InstrumentSans-Variable.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
 :root {
@@ -17,21 +17,21 @@
   /* spacing */
   --space-0-5: 2px; --space-1: 4px; --space-1-5: 6px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px; --space-16: 64px; --space-24: 96px;
   --space-card: 24px; --space-stack: 20px; --space-section: 48px; --space-gutter: 16px;
-  /* radius */
-  --radius-inset: 4px; --radius-small: 8px; --radius-control: 12px; --radius-card: 16px; --radius-panel: 20px; --radius-pill: 999px;
-  /* shadow */
-  --shadow-none: none; --shadow-raised: 0 12px 32px -16px rgb(25 25 25 / 0.28); --shadow-overlay: 0 16px 40px -16px rgb(25 25 25 / 0.30); --shadow-modal: 0 24px 80px rgb(25 25 25 / 0.15);
+  /* radius: --radius-round is for genuine circles and tracks only; --radius-pill is deprecated (nothing is pill-shaped any more) and kept as an alias of --radius-control */
+  --radius-inset: 3px; --radius-small: 6px; --radius-control: 6px; --radius-card: 8px; --radius-panel: 8px; --radius-pill: 6px; --radius-round: 999px;
+  /* shadow: surfaces in the page are flat and rely on a 1px border; only what sits on top of other content (menus, dialogs, toasts, drawers, the floating reply box) keeps a tight, faint shadow */
+  --shadow-none: none; --shadow-raised: none; --shadow-overlay: 0 4px 12px -2px rgb(25 25 25 / 0.12); --shadow-modal: 0 8px 24px -4px rgb(25 25 25 / 0.16);
   /* layering */
   --z-base: 0; --z-raised: 1; --z-sticky: 10; --z-nav: 30; --z-popover: 40; --z-toast: 60; --z-skip-link: 70;
-  /* layout */
-  --container-reading: 792px; --container-page: 1056px; --measure: 68ch; --nav-height: 56px; --nav-offset: 16px; --target-min: 44px; --link-target-min: 24px; --field-max: 480px; --grid-gap: 16px;
+  /* layout: a sidebar replaced the floating navigation bar, so nothing sits above the page and --nav-height and --nav-offset are 0 */
+  --container-reading: 792px; --container-page: 1056px; --measure: 68ch; --nav-height: 0px; --nav-offset: 0px; --sidebar-width: 264px; --sidebar-width-collapsed: 64px; --target-min: 44px; --link-target-min: 24px; --field-max: 480px; --grid-gap: 16px;
   /* component sizes */
   --button-height: 44px; --button-height-sm: 36px; --button-padding-x: 16px; --field-padding-x: 12px; --control-box: 20px; --chip-height: 36px; --badge-height: 24px; --icon-sm: 16px; --icon-md: 20px; --icon-lg: 24px; --avatar-sm: 32px; --avatar-md: 40px; --menu-row-height: 40px; --menu-min-width: 200px; --table-row-height: 48px; --progress-height: 4px;
-  --dialog-width-sm: 440px; --dialog-width-md: 560px; --dialog-width-lg: 860px; --dialog-width-xl: 1100px; --drawer-width-md: 480px; --drawer-width-lg: 860px; --workspace-chat-width: 400px; --focus-ring-width: 2px; --focus-ring-offset: 2px; --focus-ring-inset: -2px; --pattern-dot-size: 24px; --empty-visual: 56px;
-  /* duration, easing, movement */
+  --dialog-width-sm: 440px; --dialog-width-md: 560px; --dialog-width-lg: 860px; --dialog-width-xl: 1100px; --drawer-width-md: 480px; --drawer-width-lg: 860px; --focus-ring-width: 2px; --focus-ring-offset: 2px; --focus-ring-inset: -2px; --pattern-dot-size: 24px; --empty-visual: 56px;
+  /* duration, easing, movement: controls do not shrink when pressed (--press-scale is 1) */
   --duration-fast: 120ms; --duration-press: 160ms; --duration-base: 200ms; --duration-slow: 300ms; --duration-loop-pulse: 1.6s; --duration-loop-spin: 0.8s; --duration-loop-sweep: 2.4s; --menu-duration: 150ms; --toast-duration: 5s; --tooltip-delay: 500ms;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --press-scale: 0.97; --enter-scale: 0.97; --enter-shift: 4px; --stagger: 40ms;
+  --press-scale: 1; --enter-scale: 0.97; --enter-shift: 4px; --stagger: 40ms;
   /* type primitives */
   --font-size-1: 12px; --font-size-2: 13px; --font-size-3: 14px; --font-size-4: 16px; --font-size-5: 18px; --font-size-6: 20px; --font-size-7: 24px; --font-size-8: 32px; --font-size-9: 44px;
   --font-weight-regular: 400; --font-weight-medium: 500; --font-weight-semibold: 600;

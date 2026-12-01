@@ -31,7 +31,7 @@ src/styles/globals.css
 # Design-audit evidence: captured exports and screenshots, kept byte-for-byte as recorded.
 design-audit/evidence/
 
-# A read-only snapshot of the published design system, kept as published.
+# The design system's copy in the repo (ahead of the published version since December 1; see its SNAPSHOT.md).
 design-assets/design-system/
 
 # The design system's component layer, copied byte-for-byte from design-assets/design-system/components/bundle.css

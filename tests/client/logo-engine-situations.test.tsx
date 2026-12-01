@@ -103,7 +103,7 @@ async function inWorkspace(projectId: string, fetcher: typeof fetch) {
     projectId,
     fetcher,
     { reply: "external", onReplyChange: (value) => (state.reply = value), onContinue: vi.fn() },
-    { chat, overlay: null, setRows: vi.fn(), setSummary: vi.fn(), setMessage: vi.fn() },
+    { chat, setResults: vi.fn(), setSummary: vi.fn(), setMessage: vi.fn() },
   );
   await until(drawn);
   await until(() => expect(state.reply).not.toBeNull());

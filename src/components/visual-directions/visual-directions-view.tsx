@@ -5,8 +5,6 @@ import { useId, useState, type ReactNode } from "react";
 import { DirectionTypeSample } from "./direction-type-sample";
 import { Button, IconButton, Spinner } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { WorkAreaLayer } from "@/components/workspace/work-area-layer";
-import { useWorkspaceOverlayHost, useWorkspaceResultRows } from "@/components/workspace/workspace-slots";
 import { EmptyState } from "@/components/ui/feedback";
 import { Icon } from "@/components/ui/icon";
 import { InlineMessage } from "@/components/ui/message";
@@ -98,10 +96,6 @@ export function VisualDirectionsView({
   const titleId = useId(),
     reasonId = useId();
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  // In the Workspace the larger view opens over the work area only, so the chat stays usable beside it.
-  const overlay = useWorkspaceOverlayHost();
-  // In the Workspace the work column narrows so the row of three boards stays in view (decision 1).
-  useWorkspaceResultRows(1);
   const ready = cards.filter((card) => card !== null);
   const expanded = ready.find((card) => card.id === expandedId) ?? null;
   if (expandedId && !expanded) setExpandedId(null);
@@ -302,55 +296,50 @@ export function VisualDirectionsView({
       {history}
 
       {expanded ? (
-        <WorkAreaLayer host={overlay} onEscape={() => setExpandedId(null)}>
-          <Dialog
-            size="lg"
-            media
-            modal={!overlay}
-            title={expanded.title}
-            onClose={() => setExpandedId(null)}
-            footer={
-              <>
-                <Button
-                  icon="chevron-left"
-                  disabled={ready.length < 2}
-                  onClick={() => {
-                    const at = ready.indexOf(expanded);
-                    setExpandedId(ready[(at - 1 + ready.length) % ready.length]!.id);
-                  }}
-                >
-                  Previous
-                </Button>
-                <Button
-                  disabled={ready.length < 2}
-                  onClick={() => {
-                    const at = ready.indexOf(expanded);
-                    setExpandedId(ready[(at + 1) % ready.length]!.id);
-                  }}
-                >
-                  Next
-                  <Icon name="chevron-right" size="sm" />
-                </Button>
-                <Button
-                  variant={expanded.selected ? "secondary" : "primary"}
-                  aria-pressed={Boolean(expanded.selected && !expanded.stale)}
-                  disabled={
-                    !expanded.onChoose || expanded.stale || expanded.pending || Boolean(expanded.disabledReason)
-                  }
-                  onClick={() => {
-                    choose(expanded);
-                    setExpandedId(null);
-                  }}
-                >
-                  {expanded.selected && !expanded.stale ? "Chosen" : "Choose this direction"}
-                </Button>
-              </>
-            }
-          >
-            <div className={styles.enlarged}>{expanded.preview}</div>
-            {expanded.summary && <p className="e-muted">{expanded.summary}</p>}
-          </Dialog>
-        </WorkAreaLayer>
+        <Dialog
+          size="lg"
+          media
+          title={expanded.title}
+          onClose={() => setExpandedId(null)}
+          footer={
+            <>
+              <Button
+                icon="chevron-left"
+                disabled={ready.length < 2}
+                onClick={() => {
+                  const at = ready.indexOf(expanded);
+                  setExpandedId(ready[(at - 1 + ready.length) % ready.length]!.id);
+                }}
+              >
+                Previous
+              </Button>
+              <Button
+                disabled={ready.length < 2}
+                onClick={() => {
+                  const at = ready.indexOf(expanded);
+                  setExpandedId(ready[(at + 1) % ready.length]!.id);
+                }}
+              >
+                Next
+                <Icon name="chevron-right" size="sm" />
+              </Button>
+              <Button
+                variant={expanded.selected ? "secondary" : "primary"}
+                aria-pressed={Boolean(expanded.selected && !expanded.stale)}
+                disabled={!expanded.onChoose || expanded.stale || expanded.pending || Boolean(expanded.disabledReason)}
+                onClick={() => {
+                  choose(expanded);
+                  setExpandedId(null);
+                }}
+              >
+                {expanded.selected && !expanded.stale ? "Chosen" : "Choose this direction"}
+              </Button>
+            </>
+          }
+        >
+          <div className={styles.enlarged}>{expanded.preview}</div>
+          {expanded.summary && <p className="e-muted">{expanded.summary}</p>}
+        </Dialog>
       ) : null}
     </section>
   );
@@ -452,7 +441,6 @@ export function ChosenBrandView({
 }) {
   const titleId = useId();
   const [open, setOpen] = useState(false);
-  const overlay = useWorkspaceOverlayHost();
   return (
     <section className={styles.workspace} aria-labelledby={titleId}>
       <h2 className={styles.title} id={titleId} tabIndex={-1}>
@@ -487,11 +475,9 @@ export function ChosenBrandView({
         </div>
       </div>
       {open ? (
-        <WorkAreaLayer host={overlay} onEscape={() => setOpen(false)}>
-          <Dialog size="lg" media modal={!overlay} title={title} onClose={() => setOpen(false)}>
-            <div className={styles.enlarged}>{enlarged}</div>
-          </Dialog>
-        </WorkAreaLayer>
+        <Dialog size="lg" media title={title} onClose={() => setOpen(false)}>
+          <div className={styles.enlarged}>{enlarged}</div>
+        </Dialog>
       ) : null}
     </section>
   );

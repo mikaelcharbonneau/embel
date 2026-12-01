@@ -17,7 +17,6 @@ function BrandHeader({ projectId }: { projectId: string }) {
       { id: "strategy", label: "Strategy", status: "done", number: 1 },
       { id: "identity", label: "Identity", status: "current", number: 3 },
     ] as JourneyStepView[],
-    saveState: null,
   });
   return null;
 }
@@ -78,13 +77,17 @@ async function until(assertion: () => void) {
   throw error;
 }
 const trigger = () => host.querySelector<HTMLButtonElement>("[data-account-menu-trigger]")!;
+/** The monogram (or the account icon) inside the account row. */
+const avatar = () => trigger().querySelector<HTMLElement>(".e-avatar")!;
+const sidebar = () => host.querySelector<HTMLElement>("header#app-sidebar")!;
 const menu = () => document.getElementById(trigger().getAttribute("aria-controls")!)!;
 const isOpen = () => trigger().getAttribute("aria-expanded") === "true";
 const rows = () => [...menu().querySelectorAll<HTMLElement>('[role="menuitem"]')];
 const summary = () => menu().querySelector<HTMLElement>(".e-menu__summary");
 const mainNav = () => host.querySelector<HTMLElement>('nav[aria-label="Main navigation"]')!;
 const navLinks = () => [...mainNav().querySelectorAll<HTMLAnchorElement>(":scope > ul > li > a")];
-const brandMark = () => mainNav().querySelector<HTMLElement>(".e-nav__brand .e-mark");
+const brandLink = () => sidebar().querySelector<HTMLAnchorElement>('a[aria-label="Embel home"]')!;
+const brandMark = () => brandLink().querySelector<HTMLElement>(".e-mark");
 const sessionCalls = () => fetcher.mock.calls.filter(([path]) => path === "/api/session");
 async function openMenu() {
   if (!isOpen()) await act(async () => trigger().click());
@@ -145,20 +148,24 @@ afterEach(async () => {
 });
 
 describe("persistent workspace shell", () => {
-  it("keeps the floating navigation, mark and focus across route changes", async () => {
+  it("keeps the sidebar, mark and focus across route changes", async () => {
     await render();
-    await until(() => expect(trigger().textContent).toBe("PN"));
+    await until(() => expect(avatar().textContent).toBe("PN"));
     const links = navLinks();
     const mark = brandMark(),
+      frame = sidebar(),
       generation = account.session.generation;
-    expect(host.querySelector("header .e-nav")).not.toBeNull();
+    expect(mainNav().closest("header")).toBe(frame);
     expect(links.map((link) => link.textContent)).toEqual(["Home", "Projects", "Library"]);
-    links.forEach((link) => expect(link.classList).toContain("e-nav__item"));
+    links.forEach((link) => expect(link.querySelector(".e-icon")).not.toBeNull());
     // The mark is a CSS mask, not an image.
     expect(mark).not.toBeNull();
     expect(mark!.getAttribute("aria-hidden")).toBe("true");
-    expect(mainNav().querySelector("img")).toBeNull();
-    expect(mainNav().querySelector("details")).toBeNull();
+    expect(brandLink().getAttribute("href")).toBe("/");
+    expect(frame.querySelector("img")).toBeNull();
+    expect(frame.querySelector("details")).toBeNull();
+    // "Skip to content" stays the first thing to focus.
+    expect(host.querySelector("a[href], button")?.textContent).toBe("Skip to content");
     links[1]!.focus();
     const routes = ["/brands", "/assets", "/settings", "/sign-in", "/sign-up", "/"];
     for (const pathname of routes) {
@@ -172,40 +179,48 @@ describe("persistent workspace shell", () => {
         );
       });
       expect(brandMark()).toBe(mark);
+      expect(sidebar()).toBe(frame);
       expect(document.activeElement).toBe(links[1]);
       expect(account.session.generation).toBe(generation);
     }
-    expect(host.querySelector('aside, .mobile-menu, [aria-label="Open navigation"]')).toBeNull();
+    // No Tools page and no workspace switcher until those exist.
+    expect(frame.textContent).not.toMatch(/Tools|workspace/i);
     expect(sessionCalls()).toHaveLength(1);
   });
 
-  it("becomes the project bar inside a project and keeps the same account menu", async () => {
+  it("keeps the same sidebar and account menu inside a project, with no bar above the page", async () => {
     await render();
-    await until(() => expect(trigger().textContent).toBe("PN"));
+    await until(() => expect(avatar().textContent).toBe("PN"));
     const button = trigger(),
       panel = menu(),
-      frame = host.querySelector("header");
+      frame = sidebar(),
+      links = navLinks();
     route.pathname = "/brands/account/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     await render();
-    expect(host.querySelector('nav[aria-label="Main navigation"]')).toBeNull();
-    expect(host.querySelector("header")?.textContent).toContain("Loading project…");
+    expect(sidebar()).toBe(frame);
+    expect(navLinks()).toEqual(links);
+    // Projects stays highlighted inside a project.
+    expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([null, "page", null]);
+    expect(host.querySelectorAll("header")).toHaveLength(1);
+    expect(host.querySelector('nav[aria-label="Brand journey"]')).toBeNull();
+    expect(host.textContent).not.toContain("Loading project…");
+    expect(host.querySelector("main#main-content")?.previousElementSibling?.tagName).not.toBe("HEADER");
     expect(trigger()).toBe(button);
     expect(menu()).toBe(panel);
-    expect(host.querySelector("header")).toBe(frame);
     route.pathname = "/";
     await render();
-    expect(mainNav()).not.toBeNull();
+    expect(sidebar()).toBe(frame);
     expect(trigger()).toBe(button);
     expect(menu()).toBe(panel);
   });
 
-  it("gives a brand that can't be opened the app's navigation back instead of a bar that keeps loading", async () => {
+  it("shows a brand that can't be opened its own page error, with the app's navigation as everywhere", async () => {
     await render();
-    await until(() => expect(trigger().textContent).toBe("PN"));
+    await until(() => expect(avatar().textContent).toBe("PN"));
     const projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     route.pathname = `/brands/account/${projectId}`;
     await render(<ProjectUnavailable projectId={projectId} reason="Check your connection and try again." />);
-    expect(host.querySelector("header")?.textContent).not.toContain("Loading project…");
+    expect(host.textContent).not.toContain("Loading project…");
     expect(mainNav()).not.toBeNull();
     expect(host.querySelector('[role="alert"] h1')?.textContent).toBe("We couldn’t open this brand");
     expect(
@@ -219,7 +234,7 @@ describe("persistent workspace shell", () => {
     expect(projectDocumentTitle({ projectName: "Mosswood", steps: [] })).toBe("Mosswood · Embel");
     document.title = "Strategy · Embel";
     await render();
-    await until(() => expect(trigger().textContent).toBe("PN"));
+    await until(() => expect(avatar().textContent).toBe("PN"));
     const projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     route.pathname = `/brands/account/${projectId}`;
     await render(<BrandHeader projectId={projectId} />);
@@ -248,7 +263,7 @@ describe("persistent workspace shell", () => {
     navLinks().forEach((link, index) => expect(link).toBe(links[index]));
     expect(links[1]!.getAttribute("aria-current")).toBe("page");
     expect(brandMark()).toBe(mark);
-    expect(mainNav().querySelector(".e-nav__brand")?.getAttribute("href")).toBe("/");
+    expect(brandLink().getAttribute("href")).toBe("/");
   });
 
   it("closes the account menu on an outside press without passing that press through, then lets presses through again", async () => {
@@ -285,7 +300,7 @@ describe("persistent workspace shell", () => {
         Outside control
       </button>,
     );
-    await until(() => expect(trigger().textContent).toBe("PN"));
+    await until(() => expect(avatar().textContent).toBe("PN"));
     const outside = host.querySelector<HTMLButtonElement>("[data-outside]")!;
     await openMenu();
     expect(document.activeElement).toBe(rows()[0]);
@@ -306,7 +321,7 @@ describe("persistent workspace shell", () => {
     "dismisses the account menu on actual navigation without remounting it (intercepted: %s)",
     async (intercepted) => {
       await render();
-      await until(() => expect(trigger().textContent).toBe("PN"));
+      await until(() => expect(avatar().textContent).toBe("PN"));
       const button = trigger(),
         panel = menu();
       await openMenu();
@@ -329,7 +344,7 @@ describe("persistent workspace shell", () => {
         Outside control
       </button>,
     );
-    await until(() => expect(trigger().textContent).toBe("PN"));
+    await until(() => expect(avatar().textContent).toBe("PN"));
     await openMenu();
     for (const inside of [summary()!, rows()[1]!, trigger()]) {
       const event = await pointerDown(inside);
@@ -352,7 +367,9 @@ describe("persistent workspace shell", () => {
     const button = trigger();
     expect(button.getAttribute("aria-busy")).toBe("true");
     expect(button.getAttribute("aria-label")).toBe("Account menu, checking your account");
-    expect(button.textContent).toBe("");
+    expect(avatar().textContent).toBe("");
+    // Settings and the credits wait for a verified account.
+    expect(sidebar().querySelector('a[href="/settings"], a[href="/plans"]')).toBeNull();
     await openMenu();
     expect(summary()?.textContent).toBe("Checking your account…");
     expect(rows()).toHaveLength(0);
@@ -360,7 +377,7 @@ describe("persistent workspace shell", () => {
     expect(host.textContent).not.toContain("Private fixture");
     expect(host.querySelector('header a[href="/sign-in"]')).toBeNull();
     await act(async () => initial.resolve(Response.json({ user: { id: owner } })));
-    await until(() => expect(button.textContent).toBe("PN"));
+    await until(() => expect(avatar().textContent).toBe("PN"));
     expect(trigger()).toBe(button);
     expect(button.hasAttribute("aria-busy")).toBe(false);
     expect(button.getAttribute("aria-label")).toBe("Account menu");
@@ -372,7 +389,7 @@ describe("persistent workspace shell", () => {
     await act(async () => account.refresh());
     expect(trigger()).toBe(button);
     expect(button.getAttribute("aria-busy")).toBe("true");
-    expect(button.textContent).toBe("");
+    expect(avatar().textContent).toBe("");
     await openMenu();
     expect(summary()?.textContent).toBe("Checking your account…");
     expect(host.textContent).not.toContain("fixture@example.invalid");
@@ -380,13 +397,13 @@ describe("persistent workspace shell", () => {
     expect(host.textContent).not.toContain("Sign in");
     expect(host.querySelector('header a[href="/sign-in"]')).toBeNull();
     await act(async () => recheck.resolve(Response.json({ authenticated: false })));
-    // Signed out, the pill offers the two ways in instead of an account menu.
+    // Signed out, the sidebar offers the two ways in instead of an account menu.
     await until(() => expect(host.querySelector('header a[href="/sign-in"]')?.textContent).toBe("Sign in"));
     expect(host.querySelector('header a[href="/sign-up"]')?.textContent).toBe("Create account");
     expect(host.querySelector("[data-account-menu-trigger]")).toBeNull();
     expect(host.textContent).not.toContain("Private fixture");
     expect(host.textContent).not.toContain("fixture@example.invalid");
-    // On an account page the card offers both ways in, so the pill doesn't repeat them.
+    // On an account page the card offers both ways in, so the sidebar doesn't repeat them.
     route.pathname = "/sign-in";
     await render();
     expect(host.querySelector('header a[href="/sign-in"]')).toBeNull();
@@ -403,7 +420,7 @@ describe("persistent workspace shell", () => {
 
   it("shows the owner's initials and email with the plan, falling back to the email's first letter", async () => {
     await render();
-    await until(() => expect(trigger().textContent).toBe("PN"));
+    await until(() => expect(avatar().textContent).toBe("PN"));
     await openMenu();
     await until(() => expect(summary()?.textContent).toContain("112 credits left this month"));
     expect(summary()!.firstElementChild?.textContent).toBe("fixture@example.invalid");
@@ -421,7 +438,7 @@ describe("persistent workspace shell", () => {
         },
       });
     await render();
-    await until(() => expect(trigger().textContent).toBe("F"));
+    await until(() => expect(avatar().textContent).toBe("F"));
     await openMenu();
     expect(summary()!.firstElementChild?.textContent).toBe("fixture@example.invalid");
     expect(menu().textContent).not.toMatch(/Refresh connection|Check account/);
@@ -435,7 +452,9 @@ describe("persistent workspace shell", () => {
     const button = trigger();
     expect(button.getAttribute("aria-busy")).toBe("true");
     expect(button.getAttribute("aria-label")).toBe("Account menu, checking your account");
-    expect(button.textContent).toBe("");
+    expect(avatar().textContent).toBe("");
+    // The session itself is verified, so Settings is already offered in the sidebar.
+    expect(sidebar().querySelector('a[href="/settings"]')?.textContent).toBe("Settings");
     await openMenu();
     expect(summary()?.textContent).toBe("Checking your account…");
     expect(menu().textContent).not.toContain("fixture@example.invalid");
@@ -446,8 +465,8 @@ describe("persistent workspace shell", () => {
     expect(trigger()).toBe(button);
     expect(button.getAttribute("aria-label")).toBe("Account menu");
     // No name or email to show: the generic account icon, never a guessed identity.
-    expect(button.textContent).toBe("");
-    expect(button.querySelector('[data-icon="user"]')).not.toBeNull();
+    expect(avatar().textContent).toBe("");
+    expect(avatar().querySelector('[data-icon="user"]')).not.toBeNull();
     expect(rows().map((row) => row.textContent)).toEqual(["Settings", "Plans", "Activity", "Help", "Sign out"]);
   });
 
@@ -467,9 +486,9 @@ describe("persistent workspace shell", () => {
   );
 });
 
-it("reaches every destination from the pill without a separate mobile menu or Tools menu", async () => {
+it("reaches every destination from the sidebar without a separate Tools menu", async () => {
   await render();
-  await until(() => expect(trigger().textContent).toBe("PN"));
+  await until(() => expect(avatar().textContent).toBe("PN"));
   expect(navLinks().map((link) => link.getAttribute("href"))).toEqual(["/", "/brands", "/assets"]);
   expect(mainNav().querySelector("details")).toBeNull();
   await openMenu();

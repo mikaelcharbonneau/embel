@@ -9,6 +9,7 @@ import {
 } from "../../src/domain/inspiration";
 import { DEFAULT_PROFILE_VALUES } from "../../src/domain/account-profile";
 import { contextSnapshotSchema } from "../../src/domain/projects";
+import { accountMenu, openAccountMenu } from "./account-check";
 // Fixture API state only; the real admin page, gallery components and client requests.
 // The database rules are exercised in tests/database/admin-inspiration.test.ts and the
 // routes in tests/server/admin-inspiration.test.ts.
@@ -244,8 +245,9 @@ const openEditor = async (page: Page, index: number) => {
 test("an admin finds the page from the account menu and sees every brand and logo", async ({ page }) => {
   await setup(page);
   await page.goto("/settings");
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitem", { name: "Admin" }).click();
+  // The account menu is at the bottom of the sidebar; below 1024 px the helper opens the drawer first.
+  await openAccountMenu(page);
+  await accountMenu(page).getByRole("menuitem", { name: "Admin" }).click();
   await expect(page).toHaveURL(/\/admin\/inspiration$/u);
   await expect(page.getByRole("heading", { level: 1, name: "Admin" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Inspiration" })).toHaveAttribute("aria-current", "page");
@@ -267,8 +269,8 @@ test("an admin finds the page from the account menu and sees every brand and log
 test("other accounts see no Admin link and no admin page", async ({ page }) => {
   await setup(page, { admin: false });
   await page.goto("/settings");
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+  await openAccountMenu(page);
+  await expect(accountMenu(page).getByRole("menuitem", { name: "Settings" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Admin" })).toHaveCount(0);
   await page.goto("/admin");
   await expect(page.getByText("This page is not available to this account")).toBeVisible();

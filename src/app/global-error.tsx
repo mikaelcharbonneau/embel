@@ -51,7 +51,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
                   minHeight: 44,
                   padding: "10px 18px",
                   border: "1px solid #191919",
-                  borderRadius: 999,
+                  borderRadius: 6,
                   background: "#191919",
                   color: "#fff",
                   cursor: "pointer",

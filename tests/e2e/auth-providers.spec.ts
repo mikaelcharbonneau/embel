@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { openSidebar, sidebar } from "./account-check";
 
 // Synthetic same-origin responses only: no provider is ever contacted and no account is created.
 // Which providers are offered is decided on the server (the real Supabase project's enabled providers), which the
@@ -169,7 +170,9 @@ test("auth providers: in the overlay the row keeps focus in Email, the Tab trap 
 }, testInfo) => {
   const posts = await signedOut(page);
   await page.goto("/settings");
-  await page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true }).click();
+  // Signed out, the sidebar offers Sign in; below 1024 px it is in the drawer.
+  await openSidebar(page);
+  await sidebar(page).getByRole("link", { name: "Sign in", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Welcome back", exact: true });
   await expect(dialog).toBeVisible();
   const found = await offered(dialog);

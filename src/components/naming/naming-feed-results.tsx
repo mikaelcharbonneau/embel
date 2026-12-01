@@ -6,15 +6,17 @@ import { NoCreditsNote } from "@/components/logo-creation/credits-in-place";
 import type { ProjectNameEntry } from "@/domain/project-naming";
 import { NAMING_RUN_TARGET } from "@/domain/naming-generation";
 import type { NamingFeed } from "./use-naming-feed";
+import { nameStyle, nameStylesById, nameStyleVars, useNameFontClasses } from "./name-style";
 import styles from "./naming-chat.module.css";
+import tiles from "./name-style.module.css";
 
 /** Names shown at once; "Show 40 more names" reveals the next ones. The engine writes 100 names a run. */
 export const NAMES_PAGE = 40;
 
 /**
- * The Name step's work: every name as a compact one-row card, four across in the work area. The whole name is the
- * choice (a radio, visually hidden; the ring alone shows the chosen one); Details and the heart are quiet icon
- * buttons. Choosing marks the name; Send in the reply box moves on.
+ * The Name step's work: every name as a tile in its own typeface and colours (name-style.tsx), as many across as
+ * fit. The whole tile is the choice (a radio, visually hidden; the ring alone shows the chosen one); the heart and
+ * Details are small buttons on the tile. Choosing marks the name; Send in the reply box moves on.
  */
 export function NamingFeedResults({
   entries,
@@ -27,8 +29,11 @@ export function NamingFeedResults({
   onSelect,
   onInspect,
   manual,
+  styleKeys,
 }: {
   entries: readonly ProjectNameEntry[];
+  /** Each name's style by candidate id (`nameStylesById` of these entries), shared with its details. */
+  styleKeys?: ReadonlyMap<string, string>;
   feed: NamingFeed;
   selectedId?: string;
   strategyKey: string;
@@ -41,6 +46,7 @@ export function NamingFeedResults({
   manual?: ReactNode;
 }) {
   const group = useId();
+  const fonts = useNameFontClasses();
   const [onlySaved, setOnlySaved] = useState(false);
   const [limit, setLimit] = useState(NAMES_PAGE);
   const [manualOpen, setManualOpen] = useState(false);
@@ -54,6 +60,8 @@ export function NamingFeedResults({
   const coming = writing ? Math.max(0, run ? run.target - run.savedCount : NAMING_RUN_TARGET) : 0;
   const skeletons = onlySaved ? 0 : Math.max(0, Math.min(limit, entries.length + coming) - shown.length);
   const hidden = list.length - shown.length;
+  // Styles follow the whole list, so a name keeps its style while Saved is on.
+  const keys = styleKeys ?? nameStylesById(entries);
   return (
     <section className={styles.names} aria-label="Naming exploration">
       <div className={styles.namesHead}>
@@ -92,12 +100,18 @@ export function NamingFeedResults({
         </div>
       ) : (
         (shown.length > 0 || skeletons > 0) && (
-          <div className="e-name-grid" role="radiogroup" aria-label="Names" aria-busy={writing || undefined}>
+          <div
+            className={`${tiles.grid} ${fonts}`}
+            role="radiogroup"
+            aria-label="Names"
+            aria-busy={writing || undefined}
+          >
             {shown.map((entry) => (
               <NameCard
                 key={entry.candidate.id}
                 group={group}
                 entry={entry}
+                styleKey={keys.get(entry.candidate.id)}
                 selected={selectedId === entry.candidate.id}
                 earlierContext={entry.candidate.strategyKey !== strategyKey}
                 pending={pending}
@@ -108,12 +122,22 @@ export function NamingFeedResults({
               />
             ))}
             {Array.from({ length: skeletons }, (_, index) => (
-              <div key={`skeleton-${index}`} className="e-name-card e-name-card--skeleton" aria-hidden="true">
-                <Skeleton width={60} className={styles.skeletonLine} />
+              <div
+                key={`skeleton-${index}`}
+                className={`${tiles.tile} ${tiles.skeleton}`}
+                data-name-skeleton
+                aria-hidden
+              >
+                <Skeleton width={60} />
               </div>
             ))}
           </div>
         )
+      )}
+      {shown.length > 0 && (
+        <p className={tiles.previewNote}>
+          These styles are previews to help you compare names. Your logo is drawn later, in the Logo step.
+        </p>
       )}
       <div className={styles.namesActions}>
         <Button
@@ -143,6 +167,7 @@ export function NamingFeedResults({
 function NameCard({
   group,
   entry,
+  styleKey,
   selected,
   earlierContext,
   pending,
@@ -153,6 +178,7 @@ function NameCard({
 }: {
   group: string;
   entry: ProjectNameEntry;
+  styleKey?: string;
   selected: boolean;
   earlierContext: boolean;
   pending: boolean;
@@ -162,41 +188,53 @@ function NameCard({
   onInspect: () => void;
 }) {
   const { candidate, retention } = entry;
+  const style = nameStyle(styleKey, candidate.value);
   return (
-    <div id={`project-name-${candidate.id}`} className="e-name-card" data-selected={selected || undefined}>
-      <label className="e-check">
+    <div
+      id={`project-name-${candidate.id}`}
+      className={`${tiles.surface} ${tiles.tile}`}
+      style={nameStyleVars(style, candidate.value, "tile")}
+      data-name-style={style.key}
+      data-selected={selected || undefined}
+      data-favorite={retention.favorite || undefined}
+    >
+      <label className={tiles.hit}>
         <input
           type="radio"
-          className="e-box"
+          className={tiles.radio}
           name={group}
           value={candidate.id}
           checked={selected}
           disabled={pending || blocked}
           onChange={onSelect}
         />
-        <span className="e-name-card__name">
+        <span className={`e-name-card__name ${tiles.word}`} translate="no">
           {candidate.value}
-          {earlierContext && <span className={styles.nameNote}>Earlier strategy</span>}
-          {retention.saved && <span className="e-sr"> · Saved</span>}
         </span>
+        {retention.saved && <span className="e-sr"> · Saved</span>}
+        {earlierContext && <span className={tiles.note}>Earlier strategy</span>}
       </label>
-      <IconButton
-        size="sm"
-        icon="info"
-        label={`Details for ${candidate.value}`}
-        aria-haspopup="dialog"
-        tooltip={false}
-        onClick={onInspect}
-      />
-      <IconButton
-        size="sm"
-        icon="heart"
-        label={`${retention.favorite ? "Unfavorite" : "Favorite"} ${candidate.value}`}
-        pressed={retention.favorite}
-        tooltip={false}
-        disabled={pending}
-        onClick={onFavorite}
-      />
+      <div className={tiles.actions}>
+        <IconButton
+          size="sm"
+          icon="heart"
+          variant="on-artwork"
+          label={`${retention.favorite ? "Unfavorite" : "Favorite"} ${candidate.value}`}
+          pressed={retention.favorite}
+          tooltip={false}
+          disabled={pending}
+          onClick={onFavorite}
+        />
+        <IconButton
+          size="sm"
+          icon="info"
+          variant="on-artwork"
+          label={`Details for ${candidate.value}`}
+          aria-haspopup="dialog"
+          tooltip={false}
+          onClick={onInspect}
+        />
+      </div>
     </div>
   );
 }

@@ -119,7 +119,7 @@ Every text/background and icon/background pair the system paints, with the outli
 | Edge of a danger message | `color-border-danger-soft` #e5c4c4 | `color-bg-danger-soft` #faeeee | 1.42:1 | none | decorative |
 | Edge of a warning message | `color-border-warning-soft` #e3ce9c | `color-bg-warning-soft` #fff8e9 | 1.46:1 | none | decorative |
 | Edge of a positive message | `color-border-positive-soft` #c8d8cc | `color-bg-positive-soft` #eef3ef | 1.32:1 | none | decorative |
-| Dot grid | `pattern-dot-color` #c9c8c2 | `color-bg-canvas` #f7f7f5 | 1.56:1 | none | decorative |
+| Dot grid (not used since December 1, 2026) | `pattern-dot-color` #c9c8c2 | `color-bg-canvas` #f7f7f5 | 1.56:1 | none | decorative |
 | Skeleton fill | `color-bg-skeleton` #e4e3df | `color-bg-paper` #ffffff | 1.28:1 | none | decorative |
 | Skeleton fill | `color-bg-skeleton` #e4e3df | `color-bg-canvas` #f7f7f5 | 1.19:1 | none | decorative |
 

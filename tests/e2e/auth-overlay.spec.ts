@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { accountMenu, accountMenuButton } from "./account-check";
+import { accountMenu, accountMenuButton, closeSidebar, openAccountMenu, openSidebar, sidebar } from "./account-check";
 
 // Synthetic same-origin responses only. No provider authentication or account creation.
 async function signedOut(page: Page) {
@@ -11,17 +11,24 @@ async function signedOut(page: Page) {
     }),
   );
 }
+/** Below 1024 px the sidebar is a drawer, closed until "Open the menu" is pressed. */
+const menuButton = (page: Page) => page.getByRole("button", { name: "Open the menu", exact: true });
+
 async function openOverlay(page: Page) {
-  // Signed out, the pill offers Sign in and Create account directly.
-  const trigger = page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true });
-  await expect(page.getByRole("banner").getByRole("link", { name: "Create account", exact: true })).toHaveAttribute(
+  // Signed out, the sidebar offers Sign in and Create account directly; below 1024 px they are in the drawer.
+  const drawer = await menuButton(page).isVisible();
+  await openSidebar(page);
+  const signIn = sidebar(page).getByRole("link", { name: "Sign in", exact: true });
+  await expect(sidebar(page).getByRole("link", { name: "Create account", exact: true })).toHaveAttribute(
     "href",
     "/sign-up",
   );
   await expect(accountMenuButton(page)).toHaveCount(0);
-  await trigger.click();
+  await signIn.click();
   const dialog = page.getByRole("dialog", { name: "Welcome back", exact: true });
   await expect(dialog).toBeVisible();
+  // Following the link closed the drawer, so there the visible opener focus returns to is "Open the menu".
+  const trigger = drawer ? menuButton(page) : signIn;
   // Where focus starts is covered by its own test below.
   return { dialog, trigger };
 }
@@ -79,7 +86,7 @@ test("auth overlay: closing returns focus to a visible Home opener without chang
   await expect(prompt).toHaveValue("A neighborhood workshop for learning practical repair skills.");
 });
 
-test("auth overlay: focus restoration to the pill's Sign in works without checkVisibility", async ({ page }) => {
+test("auth overlay: focus restoration to the sidebar's opener works without checkVisibility", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(Element.prototype, "checkVisibility", { configurable: true, value: undefined });
   });
@@ -110,16 +117,22 @@ test("auth overlay: continuation clears the slot; direct visits and reloads use 
   await expect(card.getByRole("heading", { name: "Sign in to Embel" })).toBeVisible();
   const box = await card.boundingBox();
   if (testInfo.project.name === "desktop") {
-    // The same 440 px card as the dialog, centred on the page.
+    // The same 440 px card as the dialog, centred in the page area beside the sidebar.
+    const main = (await page.locator("#main-content").boundingBox())!;
     expect(box?.width).toBe(440);
-    expect(box?.x).toBe(500);
+    expect(Math.abs(box!.x + box!.width / 2 - (main.x + main.width / 2))).toBeLessThanOrEqual(1);
+    expect(box!.x).toBeGreaterThanOrEqual(main.x);
   }
-  // The standalone card has no link of its own back to Home; the navigation's Home is the way back.
+  // The standalone card has no link of its own back to Home; the sidebar's Home is the way back. The sidebar
+  // does not repeat Sign in and Create account on the sign-in page itself.
+  await openSidebar(page);
   await expect(
-    page
+    sidebar(page)
       .getByRole("navigation", { name: "Main navigation", exact: true })
       .getByRole("link", { name: "Home", exact: true }),
   ).toHaveAttribute("href", "/");
+  await expect(sidebar(page).getByRole("link", { name: /^(Sign in|Create account)$/ })).toHaveCount(0);
+  await closeSidebar(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await page.screenshot({ path: testInfo.outputPath("sign-in-page.png"), scale: "css" });
 });
@@ -172,10 +185,16 @@ test("auth overlay: pending dismissal retains the global cookie-mutation fence a
   await expect(dialog).toHaveCount(0);
   expect(await detachedPassword?.evaluate((element) => (element as HTMLInputElement).value)).toBe("");
   await expect(page).toHaveURL(/\/settings$/);
+  // The Sign in link became the account row. Focus returns to it, or below 1024 px (where the drawer is closed)
+  // to "Open the menu".
   const accountButton = accountMenuButton(page);
-  await expect(accountButton).toBeVisible();
-  await expect(accountButton).toBeFocused();
-  await accountButton.click();
+  await expect(accountButton).toHaveCount(1);
+  if (await menuButton(page).isVisible()) await expect(menuButton(page)).toBeFocused();
+  else {
+    await expect(accountButton).toBeVisible();
+    await expect(accountButton).toBeFocused();
+  }
+  await openAccountMenu(page);
   await expect(accountMenu(page).getByRole("status")).toHaveText("Signing in…");
   await expect(accountMenu(page).getByRole("menuitem")).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));

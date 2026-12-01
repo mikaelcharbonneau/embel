@@ -27,15 +27,9 @@ import { ProjectAccountState, ProjectOpening, ProjectPageErrorContext } from "./
 import { Button } from "@/components/ui/button";
 import { InlineMessage } from "@/components/ui/message";
 import { reconcileAccountWorkspace } from "./account-draft-memory";
-import { accountBarSaveState, accountSaveStatus } from "./account-save-status";
 import { useProjectNextStep } from "./use-project-next-step";
 import { ProjectProgressContext, type ProjectProgress } from "./project-progress";
-import {
-  ConversationStepContext,
-  journeySectionId,
-  useProjectHeader,
-  type ConversationSteps,
-} from "@/components/journey/project-header";
+import { ConversationStepContext, useProjectHeader, type ConversationSteps } from "@/components/journey/project-header";
 import { journeyProgress, projectJourney, type JourneyStepView } from "@/domain/journey";
 import { WorkspaceNoticeContext } from "./workspace-layout";
 
@@ -121,7 +115,6 @@ function OwnedProjectShell({
   const { drafts, isCurrent, expire } = useAccountSession();
   const pathname = usePathname();
   const workspace = useSyncExternalStore(drafts.subscribe, () => drafts.get(projectId), empty);
-  const activity = useSyncExternalStore(drafts.subscribe, () => drafts.activity(projectId), empty);
   const [error, setError] = useState<string | null>(null);
   // The page below shows its own "We couldn’t open this brand" card; the strip then stays out of the way.
   const [pageError, setPageError] = useState(false);
@@ -169,7 +162,7 @@ function OwnedProjectShell({
       : null;
   const project = current?.saved ?? null;
   const evidence = useProjectNextStep(account, project);
-  // One answer for the bar, the notices and the pages below (docs/state-machines.md, J2). The bar follows the
+  // One answer for the tab title, the notices and the pages below (docs/state-machines.md, J2). The title follows the
   // conversation's answer the moment it is given, before its save is confirmed.
   const journey = project
     ? journeyProgress({
@@ -178,11 +171,6 @@ function OwnedProjectShell({
       })
     : null;
   const nextHref = journey?.next?.href ?? null;
-  // The same derivation as the project page (docs/state-machines.md, J3). "Saved" only reflects a project
-  // head confirmed by the server with no pending edits; a failed read shows its notice instead of a status.
-  const saveState = accountBarSaveState(
-    accountSaveStatus({ workspace: current, activity: current ? activity : null, readFailed: Boolean(error) }),
-  );
   useProjectHeader(
     project
       ? {
@@ -191,9 +179,7 @@ function OwnedProjectShell({
           steps: conversationJourney(
             projectJourney({ projectId, pathname, progress: journey, shown: conversation?.reached ?? null }),
             conversation,
-            projectId,
           ),
-          saveState,
         }
       : null,
   );
@@ -263,33 +249,25 @@ function OwnedProjectShell({
   );
 }
 
-/** Strategy links open the conversation at its Strategy section. While the
- * conversation is open, the step on screen is highlighted and the other steps
- * it holds link to their sections; done and upcoming steps keep their state. */
-function conversationJourney(
-  steps: JourneyStepView[],
-  conversation: ConversationSteps | null,
-  projectId: string,
-): JourneyStepView[] {
-  const conversationHref = projectStrategyHref(projectId);
-  return steps.map((step) => {
-    if (conversation?.sections.includes(step.id))
-      return {
-        ...step,
-        href: `${conversationHref}#${journeySectionId(step.id)}`,
-        status:
-          step.id === conversation.viewed
-            ? "current"
-            : step.status === "current"
-              ? step.complete
-                ? "done"
-                : "upcoming"
-              : step.status,
-      };
-    return step.href === conversationHref
-      ? { ...step, href: `${conversationHref}#${journeySectionId(step.id)}` }
-      : step;
-  });
+/** While the conversation is open, the step on screen is the current one (the tab names it); the other steps it
+ * holds keep their done or upcoming state. */
+function conversationJourney(steps: JourneyStepView[], conversation: ConversationSteps | null): JourneyStepView[] {
+  if (!conversation) return steps;
+  return steps.map((step) =>
+    conversation.sections.includes(step.id)
+      ? {
+          ...step,
+          status:
+            step.id === conversation.viewed
+              ? "current"
+              : step.status === "current"
+                ? step.complete
+                  ? "done"
+                  : "upcoming"
+                : step.status,
+        }
+      : step,
+  );
 }
 
 function sameEvidence(previous: ProjectStageEvidence | null, value: ProjectStageEvidence) {

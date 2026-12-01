@@ -5,8 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FoldedAnswer,
   GuidedChoices,
-  GuidedChoicesEmpty,
-  GuidedChoicesLoading,
   selectedOptions,
   type GuidedChoicesProps,
 } from "@/components/workspace/guided-interview-widgets";
@@ -141,8 +139,11 @@ describe("guided interview choice controls", () => {
     expect(host.textContent).not.toContain(competitor.recommendationReason);
     expect(host.querySelector<HTMLInputElement>("input")?.checked).toBe(false);
     expect(continueButton()).toBeUndefined();
-    // Send in the reply box carries the instruction: no counter or how-to line under the cards.
-    expect(host.textContent).not.toMatch(/selected|press Send/);
+    // The question is attached to the reply box: its title, a hint and how many are chosen of the most kept.
+    expect(host.querySelector(".reply-question__title")!.textContent).toBe("Which brands belong in your comparison?");
+    expect(host.querySelector(".reply-question__hint")!.textContent).toBe("Choose any that apply, or add your own.");
+    expect(host.querySelector(".reply-question__meta")!.textContent).toBe("0 of 20 selected");
+    expect(host.querySelector(".reply-question__body fieldset")).not.toBeNull();
     expect(onSelectionChange).not.toHaveBeenCalled();
     expect(host.querySelector("textarea")).toBeNull();
   });
@@ -296,18 +297,21 @@ describe("guided interview choice controls", () => {
   });
 });
 
-describe("waiting and failed steps", () => {
-  it("shows skeletons in the final shape while options are written, with no percentage or Stop in the work", async () => {
-    await act(async () => root.render(<GuidedChoicesLoading stage="audience" />));
-    expect(host.querySelector('[role="status"][aria-busy="true"]')).not.toBeNull();
-    expect(host.querySelectorAll(".e-choice")).toHaveLength(3);
-    expect(host.querySelector("button")).toBeNull();
-    expect(host.textContent).not.toMatch(/\d+\s?%|complete/i);
+describe("the question attached to the reply box", () => {
+  it("counts a multi-select answer and puts secondary actions in the foot", async () => {
+    await render(choices(audience), {
+      selectedIds: [audienceId],
+      additionalControls: <button type="button">Suggest more</button>,
+    });
+    expect(host.querySelector(".reply-question__meta")!.textContent).toBe("1 of 1 selected");
+    expect(host.querySelector(".reply-question__hint")!.textContent).toBe("Choose any that apply, then press Send.");
+    expect(host.querySelector(".reply-question__foot")!.textContent).toBe("Suggest more");
   });
 
-  it("shows a quiet empty state with no button after a response did not finish", async () => {
-    await act(async () => root.render(<GuidedChoicesEmpty stage="competitors" title="Competitors" research />));
-    expect(host.textContent).toContain("No competitors yet");
-    expect(host.querySelector("button")).toBeNull();
+  it("asks a single-choice question with no count: its click is the answer", async () => {
+    await render(choices(personality));
+    expect(host.querySelector(".reply-question__meta")).toBeNull();
+    expect(host.querySelector(".reply-question__hint")!.textContent).toBe("Choose one.");
+    expect(host.querySelector(".reply-question__foot")).toBeNull();
   });
 });

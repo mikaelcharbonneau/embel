@@ -116,31 +116,33 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-it("says not saved in the bar and on the page after a save fails, and Saved in both after the retry", async () => {
+// The project bar and its save indicator are gone (December 1 sidebar): the page's own status is the one place a
+// pending or failed save shows, and the header the page publishes only names the browser tab.
+it("says not saved on the page after a save fails, still after leaving and coming back, and Saved after the retry", async () => {
   patch = () => new Response(null, { status: 503 });
   await render();
-  expect(header?.saveState).toBe("saved");
   expect(mock.editor!.storage.saveLabel).toBe("Saved");
+  expect(header?.projectName).toBe("Save status fixture");
+  expect(header).not.toHaveProperty("saveState");
   await edit("A neighborhood lunch kitchen with a counter");
   await wait(650);
   await wait(0);
   expect(mock.editor!.storage.saveLabel).toBe("Changes not saved");
-  expect(header?.saveState).toBe("error");
-  // Leaving the conversation keeps the truth: nothing is saving any more.
+  expect(host.querySelector('[role="status"]')?.textContent).toBe("Changes not saved");
+  // Leaving the conversation and coming back keeps the truth: nothing is saving any more.
   await render(false);
-  expect(header?.saveState).toBe("error");
   await render();
-  expect(header?.saveState).toBe("error");
+  expect(mock.editor!.storage.saveLabel).toBe("Changes not saved");
   patch = accepted;
   await act(async () =>
     [...host.querySelectorAll("button")].find((button) => button.textContent === "Retry save")!.click(),
   );
   await wait(0);
   expect(mock.editor!.storage.saveLabel).toBe("Saved");
-  expect(header?.saveState).toBe("saved");
+  expect(header).not.toHaveProperty("saveState");
 });
 
-it("agrees while an edit waits for its automatic save and while it is being sent", async () => {
+it("says Saving… while an edit waits for its automatic save and while it is being sent", async () => {
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -152,17 +154,14 @@ it("agrees while an edit waits for its automatic save and while it is being sent
   await render();
   await edit("A neighborhood lunch kitchen with a counter");
   expect(mock.editor!.storage.saveLabel).toBe("Saving…");
-  expect(header?.saveState).toBe("saving");
   await wait(650);
   expect(mock.editor!.storage.saveLabel).toBe("Saving…");
-  expect(header?.saveState).toBe("saving");
   await act(async () => release());
   await wait(0);
   expect(mock.editor!.storage.saveLabel).toBe("Saved");
-  expect(header?.saveState).toBe("saved");
 });
 
-it("shows no save status, not Not saved, when the latest save could not be checked and nothing is unsaved", async () => {
+it("claims no save state when the latest save could not be checked and nothing is unsaved", async () => {
   const { accountProjectDraft } = await import("@/components/workspace/project-draft-adapter");
   mock.memory!.set({
     generation: 1,
@@ -177,6 +176,7 @@ it("shows no save status, not Not saved, when the latest save could not be check
   );
   await render(false);
   expect(host.textContent).toContain("We couldn’t check this brand’s latest save. Your work is kept.");
+  expect(host.textContent).not.toMatch(/Saved|Not saved|Changes not saved/);
   expect(header?.projectName).toBe("Save status fixture");
-  expect(header?.saveState).toBeNull();
+  expect(header).not.toHaveProperty("saveState");
 });

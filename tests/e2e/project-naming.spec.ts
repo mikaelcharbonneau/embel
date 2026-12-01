@@ -92,7 +92,11 @@ test("an older Naming link opens the brand conversation, never a separate Naming
   await page.goto(oldNamingAddress);
   await expect(page).toHaveURL(`/brands/account/${projectId}?view=strategy#journey-voice`);
   await expect(page.getByRole("region", { name: "Brand conversation", exact: true })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Brand journey", exact: true })).toBeVisible();
+  // The conversation is the journey: the step links that used to sit above it are gone, and the page has one
+  // banner, the sidebar.
+  await expect(page.getByRole("log", { name: "Conversation", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Brand journey", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("banner", { includeHidden: true })).toHaveCount(1);
   await expect(page.getByRole("textbox", { name: "Message Embel", exact: true })).toBeVisible();
   await expect(page.locator(".project-naming-page")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Find a name that feels right|Your selected name/ })).toHaveCount(0);

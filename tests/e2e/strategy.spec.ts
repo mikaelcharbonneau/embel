@@ -1,4 +1,5 @@
 import { expectProjectCanvas } from "./project-canvas-contract";
+import { sidebar } from "./account-check";
 import { expect, test, type Page, type Route, type TestInfo } from "@playwright/test";
 import { accountProjectSchema, type AccountProject } from "../../src/domain/project-api";
 import { contextSnapshotSchema } from "../../src/domain/projects";
@@ -178,8 +179,12 @@ test("account fixture: failed saving and a revision conflict retain brief edits 
   const notices = page.getByRole("log", { name: "Conversation", exact: true });
   await expect(notices.getByText("A newer version is saved in your account.", { exact: true })).toBeVisible();
   await expect(notices.getByRole("status").filter({ hasText: "Changes not saved" })).toBeVisible();
-  // The journey bar reads the same save state (docs/state-machines.md, J3).
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Not saved");
+  // The reply box reads the same save state (docs/state-machines.md, J3); the journey bar and its status are gone,
+  // and nothing in the sidebar claims or reports a save.
+  await expect(page.getByRole("form", { name: "Reply", exact: true }).getByRole("status")).toHaveText(
+    "Changes not saved",
+  );
+  await expect(sidebar(page).getByText(/^(Saved|Not saved|Saving…|Changes not saved)$/u)).toHaveCount(0);
   await page.getByRole("button", { name: "Edit brief", exact: true }).click();
   await expect(brief.getByRole("status")).toHaveText("Changes not saved");
   await expect(field).toHaveValue("An unfinished thought to keep,");

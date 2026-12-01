@@ -1,5 +1,12 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { checkNormalAccount, refocusWindow, signedOutInvite } from "./account-check";
+import {
+  checkNormalAccount,
+  closeSidebar,
+  openSidebar,
+  refocusWindow,
+  sidebar,
+  signedOutInvite,
+} from "./account-check";
 
 // Read-only synthetic fixtures. Reference names are never seeded into application data.
 // Projects is account-only since 96ef9f1; browser drafts appear only through explicit recovery.
@@ -66,11 +73,14 @@ test("Projects: account cards keep their name and destination, and search only h
   await page.goto("/brands");
   await expect(page.getByRole("heading", { name: "Projects", level: 1, exact: true })).toBeVisible();
   await expect(page.locator(".project-card")).toHaveCount(6);
+  // The sidebar marks Projects as the current page (below 1024 px, inside its drawer).
+  await openSidebar(page);
   await expect(
-    page
+    sidebar(page)
       .getByRole("navigation", { name: "Main navigation", exact: true })
       .getByRole("link", { name: "Projects", exact: true }),
   ).toHaveAttribute("aria-current", "page");
+  await closeSidebar(page);
   await expect(page.getByRole("link", { name: "New project", exact: true })).toHaveAttribute("href", "/");
   // Projects and Home share one card: a preview, the name and its link. Newest first.
   const first = page.locator(".project-card").first();

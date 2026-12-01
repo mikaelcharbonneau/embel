@@ -1,6 +1,6 @@
 # Embel working agreement
 
-User-confirmed preferences, updated November 11, 2026. Embel helps people turn product
+User-confirmed preferences, updated December 1, 2026. Embel helps people turn product
 ideas into usable branding. It has no customers yet. Prioritize a reliable,
 complete branding journey and a professional interface.
 
@@ -31,10 +31,13 @@ technical dependencies when changing them.
 - Choose, test and explain application AI models on already connected services.
   Current logo images: `gpt-image-2.6-sunburst` at low quality and low complexity
   on a transparent background (Creative direction boards: medium quality, opaque).
-- Follow the November 6 redesign: a floating pill navigation, rounder corners
-  and a neutral ink accent. Do not use magenta. Improve the layout, labels and
+- Follow the December 1 design: a full-height left sidebar with no top bar,
+  sharp corners (6 px controls, 8 px cards and panels, no pill shapes), flat
+  depth (borders, not soft shadows), a plain canvas with no dot grid, and a
+  neutral ink accent. Do not use magenta. Improve the layout, labels and
   interaction flow as needed; old references and pixel specifications do not
-  freeze those details. The plan is in
+  freeze those details. The record is `docs/app-shell-and-conversation-20261201.md`;
+  it replaces the navigation, shape and layout parts of
   `docs/brand-journey-redesign-plan-20261106.md`.
 - All existing projects and generated outputs inside Embel are disposable test
   data. Reset or
@@ -54,6 +57,20 @@ technical dependencies when changing them.
   (Inspiration, Logo, Creative direction) and Assets (Brand images, Brand
   guidelines, Design system). Competitor research starts automatically after
   the first message on Home, with no extra start click.
+- App shell (December 1): the sidebar holds the Embel mark, New brand, Home,
+  Projects and Library, with Settings, the credits left and the account menu at
+  the bottom. It collapses to icons, narrows by itself while the conversation's
+  side panel is open, and is a drawer on small screens. There is no step bar and
+  no Saved indicator; a pending or failed save shows by the reply box. No Tools
+  link and no workspace switcher until those exist (workspaces are planned as
+  their own project).
+- Brand conversation (December 1): one conversation at every width. A question's
+  options attach to the reply box and appear only when they are ready;
+  single-choice questions answer in one click and multi-choice questions use
+  Send. Results (names, inspiration, logo concepts, creative directions) open in
+  a panel beside the conversation; on desktop the conversation can be collapsed,
+  leaving a reply box that can be moved and resized. Names are shown as tiles,
+  each in its own typeface and colour. Dialogs cover the whole window.
 - The Logo step is for raster concepts. After choosing a concept, the next step
   presents three distinct raster visual identity directions using that exact
   chosen logo. Vector editing is optional, not a prerequisite for directions.

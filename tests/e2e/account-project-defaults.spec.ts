@@ -226,6 +226,11 @@ test("account default: failed automatic answer save stays retained and retries i
   await page.getByRole("textbox", { name: "Message Embel", exact: true }).fill(answer);
   await page.getByRole("button", { name: "Send prompt", exact: true }).click();
   await expect(page.getByRole("button", { name: "Retry save", exact: true })).toBeVisible();
+  // The failed save shows by the reply box (December 1); there is no status bar any more.
+  const saveStatus = page
+    .getByRole("form", { name: "Reply", exact: true })
+    .locator(".workspace-reply__notice [role=status]");
+  await expect(saveStatus).toHaveText("Changes not saved");
   await expect(page.getByRole("log", { name: "Conversation" }).getByText(answer, { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Message Embel", exact: true })).toHaveValue(answer);
   await page.waitForTimeout(1000);
@@ -235,6 +240,8 @@ test("account default: failed automatic answer save stays retained and retries i
   state.runtimeReady = false;
   await page.getByRole("button", { name: "Retry save", exact: true }).click();
   await expect.poll(() => state.projects.get(projectId)?.current_revision).toBe(2);
+  // Once saved, the reply box says nothing about saving: "Saved" is not shown on the page.
+  await expect(saveStatus).toHaveCount(0);
   await page.getByRole("button", { name: "Edit brief", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Edit current brief", exact: true });
   await expect(editor.getByRole("status")).toHaveText("Saved");

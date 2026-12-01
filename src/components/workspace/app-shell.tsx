@@ -2,11 +2,21 @@
 
 import { usePathname, useSelectedLayoutSegment, useSelectedLayoutSegments } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/icon";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import { ToastProvider } from "@/components/ui/toast";
-import { MainNavContent, NavFrame, type NavItem } from "@/components/journey/floating-nav";
-import { ProjectBarContent, ProjectMenu } from "@/components/journey/project-capsule";
+import {
+  AppSidebar,
+  isActiveHref,
+  SidebarAccountButton,
+  sidebarAccountMenuClass,
+  SidebarCredits,
+  SidebarLink,
+  SidebarMenuButton,
+  useAppSidebar,
+  type NavItem,
+} from "@/components/journey/app-sidebar";
 import { ProjectHeaderContext, projectDocumentTitle, type ProjectHeader } from "@/components/journey/project-header";
 import { AccountSessionProvider, useAccountSession } from "./account-session";
 import { useAdminAccess } from "@/components/admin/use-admin-access";
@@ -22,8 +32,14 @@ import { AccountProfileProvider, useAccountProfile } from "./account-profile-pro
 import { AccountAccessNotice, useSignOutFlow } from "./account-access";
 import { ActivityDialog } from "./generation-activity";
 import { preparePromptForSignIn } from "./prompt-recovery";
-import { creditsLeft, nextCreditsDate, planName, useBillingSummary } from "@/components/billing/use-billing-summary";
-import { SignedOutActions } from "@/components/auth/signed-out-actions";
+import {
+  creditsLeft,
+  nextCreditsDate,
+  planName,
+  useBillingSummary,
+  type BillingState,
+} from "@/components/billing/use-billing-summary";
+import { keepPromptForSignIn } from "@/components/auth/signed-out-actions";
 import { OutOfCreditsPrompt } from "@/components/billing/out-of-credits-prompt";
 import { SiteFooter } from "./site-footer";
 
@@ -49,9 +65,8 @@ export function AppShell({ children, auth }: { children: React.ReactNode; auth: 
   );
 }
 
-/** One floating pill for every page: brand, main pages and the account
- * menu. Inside a signed-in project it becomes the project bar (name, journey
- * steps, save status). The page area below it stays the scroll container. */
+/** One full-height sidebar for every page, projects included: brand, New brand, the main pages, and the account at
+ * the bottom. There is no bar above the page; the page area beside the sidebar is the scroll container. */
 function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const currentPathname = usePathname();
   const { session } = useAccountSession();
@@ -70,21 +85,19 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const projectWorkspace = /^\/brands\/(?:account\/)?[0-9a-f-]{36}(?:\/|$)/i.test(pathname);
   const usesBottomFade = isHome;
   const accountProjectId = /^\/brands\/account\/([0-9a-f-]{36})(?:\/|$)/i.exec(pathname)?.[1]?.toLowerCase();
-  // Until the project page reports its header, show the bar in its loading state
-  // rather than flashing the global navigation. A project that can't be opened gets the app's navigation back.
+  // A brand page reports its name and step for the tab title; one that can't be opened reports nothing to name.
   const header =
-    accountProjectId && session.status === "ready"
-      ? projectHeader?.projectId === accountProjectId
-        ? projectHeader.unavailable
-          ? null
-          : projectHeader
-        : { projectId: accountProjectId, projectName: "", steps: [], saveState: null }
+    accountProjectId &&
+    session.status === "ready" &&
+    projectHeader?.projectId === accountProjectId &&
+    !projectHeader.unavailable
+      ? projectHeader
       : null;
-  // On the account pages themselves the pill doesn't repeat "Sign in" and "Create account" (the card offers both).
+  // On the account pages themselves the sidebar doesn't repeat "Sign in" and "Create account" (the card offers both).
   const accountPage = !intercepted && ACCOUNT_PAGES.includes(currentPathname);
-  const account = <WorkspaceAccount pathname={currentPathname} accountPage={accountPage} />;
   const documentTitle = header ? projectDocumentTitle(header) : null;
   useBrandDocumentTitle(documentTitle);
+  const sidebar = useAppSidebar(currentPathname);
   // Page classes scope each route's existing layout rules.
   const pageClass = projectWorkspace
     ? "concept-project-workspace"
@@ -116,23 +129,23 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
   }, [usesBottomFade, pathname]);
 
   return (
-    <div className={`app-shell concept-shell ${pageClass}`}>
+    <div
+      className={`app-shell concept-shell ${pageClass}`}
+      data-sidebar={sidebar.collapsed ? "collapsed" : "expanded"}
+      data-drawer={sidebar.drawer ? "open" : undefined}
+    >
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
-      <div className="workspace-main">
-        <NavFrame variant={header ? "project" : "main"} account={account}>
-          {header ? (
-            <ProjectBarContent
-              projectName={header.projectName}
-              projectControl={header.projectName ? <ProjectMenu projectName={header.projectName} /> : undefined}
-              steps={header.steps}
-              saveState={header.saveState}
-            />
-          ) : (
-            <MainNavContent pathname={pathname} items={primary} />
-          )}
-        </NavFrame>
+      <AppSidebar
+        sidebar={sidebar}
+        pathname={pathname}
+        items={primary}
+        footer={<WorkspaceAccount pathname={currentPathname} activePath={pathname} accountPage={accountPage} />}
+      />
+      {/* While the drawer is open (below 1024 px) the page behind it is inert. */}
+      <div className="workspace-main" inert={sidebar.drawer}>
+        <SidebarMenuButton sidebar={sidebar} />
         <AccountAccessNotice />
         <ProjectHeaderContext.Provider value={setProjectHeader}>
           <main id="main-content" ref={mainRef} tabIndex={-1}>
@@ -172,15 +185,55 @@ function initials(name: string) {
   return parts.length ? (parts[0]![0]! + (parts.length > 1 ? parts.at(-1)![0]! : "")).toUpperCase() : null;
 }
 
-/** Signed out, the pill offers the two ways in (except on the account pages, whose card already does). Otherwise it
- * holds the account menu, which also covers checking, signing in and sign-out recovery. */
-function WorkspaceAccount({ pathname, accountPage }: { pathname: string; accountPage: boolean }) {
+/** The bottom of the sidebar. Signed out, the two ways in (except on the account pages, whose card already does).
+ * Otherwise Settings and the credits once the account is verified, then the account menu, which also covers checking,
+ * signing in and sign-out recovery. The plan and balance are read once here for both the row and the menu. */
+function WorkspaceAccount({
+  pathname,
+  activePath,
+  accountPage,
+}: {
+  pathname: string;
+  /** The page shown under any sign-in dialog, for the current-page highlight. */
+  activePath: string;
+  accountPage: boolean;
+}) {
   const { session } = useAccountSession();
-  if (session.status === "signed_out") return accountPage ? null : <SignedOutActions placement="nav" />;
-  return <WorkspaceAccountMenu pathname={pathname} />;
+  const billing = useBillingSummary();
+  // Signed out: the two ways in, Create account (filled) last. Both keep an unsent Home prompt for after sign-in.
+  if (session.status === "signed_out")
+    return accountPage ? null : (
+      <>
+        <SidebarLink href="/sign-in" icon="arrow-right" label="Sign in" onClick={keepPromptForSignIn} />
+        <SidebarLink href="/sign-up" icon="user" label="Create account" primary onClick={keepPromptForSignIn} />
+      </>
+    );
+  return (
+    <>
+      {session.status === "ready" && (
+        <>
+          <SidebarLink
+            href="/settings"
+            icon="settings"
+            label="Settings"
+            current={isActiveHref("/settings", activePath)}
+          />
+          <SidebarCredits
+            balance={
+              billing.status === "ready"
+                ? { credits: creditsLeft(billing.summary), plan: planName(billing.summary) }
+                : null
+            }
+            current={isActiveHref("/plans", activePath)}
+          />
+        </>
+      )}
+      <WorkspaceAccountMenu pathname={pathname} billing={billing} />
+    </>
+  );
 }
 
-function WorkspaceAccountMenu({ pathname }: { pathname: string }) {
+function WorkspaceAccountMenu({ pathname, billing }: { pathname: string; billing: BillingState }) {
   const { session, refresh, activity } = useAccountSession();
   const signingIn = isSigningIn(activity);
   const signingOut = isSigningOut(activity);
@@ -188,7 +241,6 @@ function WorkspaceAccountMenu({ pathname }: { pathname: string }) {
   const notice = sessionView({ status: session.status, activity }).notice;
   const line = notice ? sessionMenuLine(notice) : null;
   const profile = useAccountProfile();
-  const billing = useBillingSummary();
   const signOutFlow = useSignOutFlow();
   const [activityOpen, setActivityOpen] = useState(false);
   const ready = session.status === "ready";
@@ -272,24 +324,24 @@ function WorkspaceAccountMenu({ pathname }: { pathname: string }) {
   return (
     <>
       <Menu
+        align="start"
+        className={sidebarAccountMenuClass}
         closeOn={pathname}
         summary={summary}
         items={items}
         trigger={(props) => (
-          <button
-            {...props}
-            type="button"
-            className="e-avatar"
-            data-account-menu-trigger=""
-            aria-label={checking ? "Account menu, checking your account" : "Account menu"}
-            aria-busy={checking || undefined}
-          >
-            {monogram ?? <Icon name="user" size="sm" />}
-          </button>
+          <SidebarAccountButton
+            trigger={props}
+            checking={checking}
+            avatar={monogram ?? <Icon name="user" size="sm" />}
+          />
         )}
       />
-      {activityOpen && <ActivityDialog onClose={() => setActivityOpen(false)} />}
-      {signOutFlow.dialog}
+      {/* The dialogs open from the menu but live outside the sidebar: below 1024 px the sidebar is a drawer that is
+          hidden when closed, and a dialog must stay visible whatever the drawer does. Both only exist after a
+          person's action, so they never render on the server. */}
+      {activityOpen && createPortal(<ActivityDialog onClose={() => setActivityOpen(false)} />, document.body)}
+      {signOutFlow.dialog && createPortal(signOutFlow.dialog, document.body)}
     </>
   );
 }

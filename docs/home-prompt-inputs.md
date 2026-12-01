@@ -20,8 +20,9 @@ _November 24, 2026._ The Home prompt box has two buttons beside Send. Each acts 
   (the modes: idle, starting, listening, stopping, error) and `home-voice-control.tsx` (the button).
   `next.config.ts` allows the microphone for this site only.
 
-- **Also in the side chat.** The reply box inside a brand (`WorkspaceReplyBox`) has the same button,
-  just before Send; it is off while a message is being saved or Embel works.
+- **Also in the brand conversation.** The reply box inside a brand (`WorkspaceReplyBox`) has the same button,
+  just before Send; it is off while a message is being saved or Embel works. The reply box is the same element
+  whether it sits under the messages or floats over the results panel, so dictated text is kept when it moves.
 
 ## Attach (plus button)
 
@@ -38,9 +39,10 @@ _November 24, 2026._ The Home prompt box has two buttons beside Send. Each acts 
 - Code: `attachment-picker.tsx` (button and checks), `home-input-controls.tsx` (`HomeAttachmentChips`,
   `HomeInputControls`), server side unchanged (`src/server/home-attachments`, `/api/home/attachments`).
 
-## Attach in the side chat
+## Attach in the brand conversation
 
-The reply box inside a brand has the same plus button and chips (November 24).
+The reply box inside a brand has the same plus button and chips (November 24), at every width and also while it
+floats over the results panel (December 1).
 
 - On Send the chosen files are uploaded and verified (the same upload as on Home), added to the brand
   (`public.attach_home_files_to_project`, `POST /api/projects/[id]/brief-files`), and read by Embel

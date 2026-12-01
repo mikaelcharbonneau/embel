@@ -16,6 +16,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { notifyCreditsChanged } from "@/components/billing/use-billing-summary";
 import { IconButton } from "@/components/ui/button";
 import type { StepReply } from "@/features/logo-creation/model/step-reply";
 
@@ -39,10 +40,13 @@ export type WorkspaceReplyAction = {
   /** Typed text for this step ("describe a change"). Without it, typed text is a message to Embel. When it resolves
    * true, the text was taken and the reply box clears it (unless it was changed meanwhile). */
   onSendText?: (text: string) => void | Promise<boolean>;
+  /** Send's accessible name while text is typed ("Use this slogan"); "Send prompt" when absent. */
+  textLabel?: string;
   /** Why Send cannot start the work (no credits): Send is aria-disabled and described by this. */
   blockedReason?: string;
-  /** Embel is working: Stop replaces Send. */
-  working?: { label: string; onStop?: () => void; stopping?: boolean };
+  /** Embel is working: Stop replaces Send. `status` says what on ("Drawing six concepts…"), for the floating reply
+   * box, which shows it while the conversation is hidden. */
+  working?: { label: string; onStop?: () => void; stopping?: boolean; status?: string };
 };
 
 function chipAt(action: WorkspaceReplyAction | null, index: number) {
@@ -65,7 +69,12 @@ export function stepReplyAction(reply: StepReply): WorkspaceReplyAction {
     // off; the reply box adds no second message.
     blockedReason: undefined,
     working: reply.working
-      ? { label: reply.stopLabel ?? "Stop", onStop: reply.stop, stopping: Boolean(reply.stopping) }
+      ? {
+          label: reply.stopLabel ?? "Stop",
+          onStop: reply.stop,
+          stopping: Boolean(reply.stopping),
+          status: reply.workingLabel,
+        }
       : undefined,
   };
 }
@@ -89,14 +98,22 @@ function actionKey(action: WorkspaceReplyAction | null) {
     action.label ?? null,
     Boolean(action.onSend),
     Boolean(action.onSendText),
+    action.textLabel ?? null,
     action.blockedReason ?? null,
-    action.working ? [action.working.label, Boolean(action.working.onStop), Boolean(action.working.stopping)] : null,
+    action.working
+      ? [
+          action.working.label,
+          Boolean(action.working.onStop),
+          Boolean(action.working.stopping),
+          action.working.status ?? null,
+        ]
+      : null,
   ]);
 }
 
 /**
- * Registers what the reply box does for this step while the calling component is mounted. Steps rendered in the
- * Workspace's work area (names, logo concepts, creative directions) call it with their chips, Send and Stop. The
+ * Registers what the reply box does for this step while the calling component is mounted. Steps shown beside the
+ * conversation (names, logo concepts, creative directions) call it with their chips, Send and Stop. The
  * latest registration with an action wins; unmounting or passing null removes it. Handlers are always called in
  * their latest version. `fallback` marks a default that any other registration replaces.
  */
@@ -124,12 +141,14 @@ export function useWorkspaceReply(action: WorkspaceReplyAction | null, options: 
       ),
       placeholder: shape.placeholder,
       label: shape.label,
+      textLabel: shape.textLabel,
       blockedReason: shape.blockedReason,
       onSend: shape.onSend ? () => latest.current?.onSend?.() : undefined,
       onSendText: shape.onSendText ? (text) => latest.current?.onSendText?.(text) : undefined,
       working: shape.working && {
         label: shape.working.label,
         stopping: shape.working.stopping,
+        status: shape.working.status,
         onStop: shape.working.onStop ? () => latest.current?.working?.onStop?.() : undefined,
       },
     };
@@ -153,12 +172,14 @@ export function useReplyRegistry() {
   const fallback = registrations.filter((item) => item.fallback).at(-1);
   return { action: step?.action ?? null, fallback: fallback?.action ?? null, register };
 }
-/** Provide `register` from useReplyRegistry to the steps rendered in the work area. */
+/** Provide `register` from useReplyRegistry to the steps the conversation shows. */
 export const WorkspaceReplyRegistry = ReplyRegistryContext;
 
 /**
- * The reply box in the Workspace: chips for what is chosen, the text area, a dictation button and one send button. Send is the one primary
- * icon button; it is disabled only when there is nothing to send. While Embel works it becomes Stop in the same place.
+ * The conversation's reply box: chips for what is chosen, the text area, a dictation button and one send button. Send
+ * is the one primary icon button; it is disabled only when there is nothing to send. While Embel works it becomes Stop
+ * in the same place. The conversation layout draws the surface around it (with the question attached above it), so
+ * the box itself has no border there.
  */
 export function WorkspaceReplyBox({
   value,
@@ -183,7 +204,7 @@ export function WorkspaceReplyBox({
   readOnly?: boolean;
   /** Typed text can't be sent right now (the reply box still moves the step forward). */
   textDisabled?: boolean;
-  /** A short line under the reply box (save status). */
+  /** A short line in the reply box: a save that is under way or did not go through. */
   notice?: ReactNode;
   /** Files can be added to the brand from here. On Send they are added and read first; then the typed
    * text, if any, goes out as usual. Files alone never move a step forward. */
@@ -200,8 +221,20 @@ export function WorkspaceReplyBox({
   const blocked = Boolean(!typed && action?.blockedReason);
   const attached = attach?.files.length ?? 0;
   const held = Boolean(attach?.busy);
-  const sendLabel = typed || attached ? "Send prompt" : (action?.label ?? "Send prompt");
+  const sendLabel =
+    typed && !attached && action?.textLabel
+      ? action.textLabel
+      : typed || attached
+        ? "Send prompt"
+        : (action?.label ?? "Send prompt");
   const voice = useBrowserVoice();
+  // When Embel stops working, the work may have spent credits: the sidebar's count reads the balance again.
+  const isWorking = Boolean(working);
+  const wasWorking = useRef(isWorking);
+  useEffect(() => {
+    if (wasWorking.current && !isWorking) notifyCreditsChanged();
+    wasWorking.current = isWorking;
+  }, [isWorking]);
   const current = useRef({ value, onChange });
   useEffect(() => {
     current.current = { value, onChange };

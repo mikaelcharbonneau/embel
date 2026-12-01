@@ -2,7 +2,7 @@
    (agreed designs "Flow · 1–6"). Loaded after the original conversation
    styles; behaviour and markup contracts are unchanged. */
 
-/* Canvas and column: the dotted app background shows through, 792px of content. */
+/* Canvas and column: the plain app canvas shows through, 792px of content. */
 .project-stage-strategy .project-workspace-content,
 .project-workspace .guided-interview,
 .guided-interview-opening {
@@ -57,41 +57,38 @@
   min-height: 32px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: var(--color-bg-paper);
   color: var(--color-text);
 }
 :is(.project-workspace, .guided-interview-opening) .guided-choice-answer > .button {
   min-height: 40px;
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
 }
 
-/* The message box spans the conversation column with the rounder corners.
-   Behind it, the dotted canvas continues so content fades out cleanly. */
+/* The message box spans the conversation column. Behind it, the plain canvas continues so content fades out
+   cleanly. */
 .project-workspace .guided-interview,
 .guided-interview-opening {
   --fc-max-width: var(--container-reading);
-  --fc-radius: var(--radius-panel);
-  --fc-backing: var(--pattern-dot-grid) 0 0 / 22px 22px fixed, var(--color-bg-canvas);
+  --fc-radius: var(--radius-control);
+  --fc-backing: var(--color-bg-canvas);
 }
 
-/* The project conversation sits on the dotted canvas, like the rest of the redesign.
-   The standalone Name page, logo, directions and brand kit keep their white page
-   until they are redesigned (Phases 4–6). */
+/* The project conversation sits on the plain canvas, like the rest of the redesign. */
 .concept-project-workspace .workspace-main:has(.project-stage-strategy),
 .concept-project-workspace .workspace-main:has(.logo-conversation-message) {
   background-color: var(--color-bg-canvas);
-  background-image: var(--pattern-dot-grid);
-  background-size: var(--pattern-dot-size) var(--pattern-dot-size);
+  background-image: none;
 }
 
 /* The brief's edit button sits inside the bubble, below the "You" label. */
-/* Secondary actions inside the conversation are pills too. */
+/* Secondary actions inside the conversation share the controls' corners. */
 :is(.project-workspace, .guided-interview-opening) .guided-assistant-message .button.secondary {
   min-height: 40px;
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
 }
 
 /* Phase 3 · competitors: each card shows the competitor's own site icon, or a
@@ -133,7 +130,7 @@
   gap: var(--space-1-5);
 }
 :is(.project-workspace, .guided-interview-opening) .guided-choice-answer li .competitor-logo {
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   padding: 0;
   font-size: var(--font-size-1);
 }
@@ -149,7 +146,7 @@
 /* Phase 3 · Positioning: the angle is the card's heading, the statement its main line. */
 
 /* Strategy, complete: one summary card replaces the three answered questions. */
-/* Competitors: even pill chips, each with a small logo inset from its edge. */
+/* Competitors: even chips, each with a small logo inset from its edge. */
 /* Audience: a short list, one segment per line. */
 
 /* Voice · Slogan (optional): a live preview, the lines as compact cards, your own line, skip. */
@@ -195,7 +192,7 @@
   background: var(--color-bg-paper) center / 12px 12px no-repeat;
 }
 .guided-interview .naming-directness button::before {
-  border-radius: 50%;
+  border-radius: var(--radius-round);
 }
 .guided-interview .naming-approach-option[aria-pressed="true"]::before {
   border-color: var(--color-text);
@@ -214,27 +211,26 @@
 .guided-interview .guided-naming-messages .button.primary {
   min-height: 44px;
   padding: 0 var(--space-5);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
 }
-/* Answered naming questions sit under Embel's avatar, like the Strategy answers. */
+/* Answered naming questions line up with the other folded answers (Embel's messages have no avatar to sit under). */
 .guided-naming-messages > .guided-choice-answer {
-  margin-left: var(--space-12);
   border-radius: var(--radius-card);
   background: var(--chip-on-artwork-bg);
 }
-/* Answered Naming choices folded into one line (design: summary pills). */
+/* Answered Naming choices folded into one line. */
 .guided-summary-pill {
   display: inline-flex;
   align-self: flex-start;
   width: fit-content;
   align-items: center;
   gap: var(--space-2);
-  max-width: calc(100% - 44px);
+  max-width: 100%;
   min-height: 40px;
-  margin: 0 0 var(--space-1) var(--space-12);
+  margin: 0 0 var(--space-1);
   padding: 0 var(--space-4) 0 var(--space-1-5);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: var(--chip-on-artwork-bg);
   color: var(--color-text);
   font: inherit;
@@ -261,7 +257,7 @@
   height: 26px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--color-text);
   color: var(--color-bg-paper);
 }
@@ -287,7 +283,7 @@
   box-sizing: border-box;
 }
 .project-logo-creation:has(.logo-conversation-message) [class*="primaryButton"] {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   min-height: 44px;
   padding: 0 var(--space-5);
 }
@@ -298,8 +294,7 @@
 }
 .concept-project-workspace .workspace-main:has(.identity-conversation-message) {
   background-color: var(--color-bg-canvas);
-  background-image: var(--pattern-dot-grid);
-  background-size: var(--pattern-dot-size) var(--pattern-dot-size);
+  background-image: none;
 }
 
 /* Phase 5 · Identity · Inspiration: Embel's message above the gallery; Continue
@@ -333,18 +328,16 @@
   gap: var(--space-2);
   min-height: 44px;
   padding: 0 var(--space-5) 0 var(--space-5);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   background: var(--color-text);
   color: var(--color-bg-paper);
   text-decoration: none;
   font-size: var(--font-size-3);
   font-weight: 500;
-  box-shadow: var(--shadow-raised);
 }
 .concept-project-workspace .workspace-main:has(.inspiration-message) {
   background-color: var(--color-bg-canvas);
-  background-image: var(--pattern-dot-grid);
-  background-size: var(--pattern-dot-size) var(--pattern-dot-size);
+  background-image: none;
 }
 .identity-chosen-logo {
   width: 56px;

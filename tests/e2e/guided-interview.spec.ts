@@ -1,4 +1,5 @@
 import { expectProjectCanvas } from "./project-canvas-contract";
+import { sidebar } from "./account-check";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { accountProjectSchema, updateProjectInputSchema, type AccountProject } from "../../src/domain/project-api";
 import type { ContextSnapshot, GuidedStage, GuidedTurn } from "../../src/domain/projects";
@@ -14,6 +15,7 @@ import {
 } from "../../src/domain/project-naming";
 import { projectNamingOverviewSchema } from "../../src/domain/naming-jobs";
 import { namingGenerationFeedSchema } from "../../src/domain/naming-generation";
+import type { NamingPreferencesV2 } from "../../src/domain/naming-brain-preferences";
 import { captureUiEvidence } from "./ui-evidence";
 import { emptyLogoWorkspace } from "../fixtures/empty-logo-workspace";
 
@@ -365,8 +367,93 @@ type FixtureState = {
   runtimeUnavailable: boolean;
   uncapped: boolean;
   unavailableReason: "worker_unavailable" | "budget_unavailable" | "request_unresolved" | "request_active";
+  /** The naming questions were answered and saved (names exist only after that). */
+  namingAnswered: boolean;
 };
 const scenarios = new WeakMap<Page, FixtureState>();
+
+/** Naming answers saved through every question (approaches, directness, then length and text): the review step. */
+const answeredNaming: NamingPreferencesV2 = {
+  version: 2,
+  creativeLocale: "en",
+  notes: "",
+  minimumGraphemes: null,
+  maximumGraphemes: null,
+  approaches: ["real_words"],
+  directness: "all",
+  sourceLanguages: [],
+  heritageNotes: "",
+  culturalNotes: "",
+  requiredText: [],
+  excludedText: [],
+};
+
+/**
+ * Owner-bound read fixture for the continuous Strategy to Naming handoff. Without saved naming answers, the naming
+ * questions start at the first one; with them (and the checkpoint the page saves as each question is confirmed),
+ * the questions are done and Send belongs to the names.
+ */
+function namingOverview(state: FixtureState) {
+  const answered = state.namingAnswered;
+  const session: NamingSession = {
+    ownerId: owner,
+    projectId,
+    revision: 1,
+    currentPreferencesVersion: answered ? 1 : 0,
+    latestBatchSequence: 0,
+    currentSelectionId: null,
+    viewRevision: 1,
+    viewState: {
+      pane: "results",
+      conversationOpen: true,
+      filter: "all",
+      query: "",
+      visibleBatchId: null,
+      scrollCandidateId: null,
+      workshopCandidateId: null,
+      ...(answered
+        ? {
+            namingChat: {
+              version: 1,
+              preferencesVersion: 1,
+              confirmed: {
+                approaches: JSON.stringify(answeredNaming.approaches),
+                directness: JSON.stringify(answeredNaming.directness),
+                length: JSON.stringify([null, null]),
+                fragments: JSON.stringify([[], []]),
+              },
+            },
+          }
+        : {}),
+    },
+    createdAt: when,
+    updatedAt: when,
+  };
+  return projectNamingOverviewSchema.parse({
+    project: state.project,
+    readiness: getNamingReadiness(state.project.context, state.project.scope),
+    session,
+    preferences: answered
+      ? {
+          ownerId: owner,
+          projectId,
+          version: 1,
+          preferences: { ...answeredNaming, creativeLocale: state.project.context.creativeLocale },
+          createdAt: when,
+        }
+      : null,
+    currentSelection: null,
+    batches: { ownerId: owner, projectId, items: [], nextCursor: null },
+    candidates: { ownerId: owner, projectId, items: [], nextCursor: null },
+    availability: { status: "unavailable", operation: "naming.generate", reason: "naming_policy_unavailable" },
+    jobs: [],
+    screening: {
+      domains: { status: "not_checked", reason: "integration_unavailable" },
+      handles: { status: "not_checked", reason: "integration_unavailable" },
+      trademarks: { status: "not_checked", reason: "integration_unavailable" },
+    },
+  });
+}
 
 async function fixtures(
   page: Page,
@@ -405,26 +492,7 @@ async function fixtures(
     runtimeUnavailable: false,
     uncapped: false,
     unavailableReason: "worker_unavailable",
-  };
-  const namingSession: NamingSession = {
-    ownerId: owner,
-    projectId,
-    revision: 1,
-    currentPreferencesVersion: 0,
-    latestBatchSequence: 0,
-    currentSelectionId: null,
-    viewRevision: 1,
-    viewState: {
-      pane: "results",
-      conversationOpen: true,
-      filter: "all",
-      query: "",
-      visibleBatchId: null,
-      scrollCandidateId: null,
-      workshopCandidateId: null,
-    },
-    createdAt: when,
-    updatedAt: when,
+    namingAnswered: false,
   };
   await page.route("**/*", async (route) => {
     const request = route.request(),
@@ -467,26 +535,7 @@ async function fixtures(
       return json(route, emptyLogoWorkspace(state.project));
     // Owner-bound read fixtures for the continuous Strategy to Naming handoff.
     // No Naming admission or preference mutation is accepted by this fixture.
-    if (path === `/api/projects/${projectId}/naming` && method === "GET")
-      return json(
-        route,
-        projectNamingOverviewSchema.parse({
-          project: state.project,
-          readiness: getNamingReadiness(state.project.context, state.project.scope),
-          session: namingSession,
-          preferences: null,
-          currentSelection: null,
-          batches: { ownerId: owner, projectId, items: [], nextCursor: null },
-          candidates: { ownerId: owner, projectId, items: [], nextCursor: null },
-          availability: { status: "unavailable", operation: "naming.generate", reason: "naming_policy_unavailable" },
-          jobs: [],
-          screening: {
-            domains: { status: "not_checked", reason: "integration_unavailable" },
-            handles: { status: "not_checked", reason: "integration_unavailable" },
-            trademarks: { status: "not_checked", reason: "integration_unavailable" },
-          },
-        }),
-      );
+    if (path === `/api/projects/${projectId}/naming` && method === "GET") return json(route, namingOverview(state));
     if (path === `/api/projects/${projectId}/naming/feed` && method === "GET")
       return json(route, {
         feed: namingGenerationFeedSchema.parse({
@@ -660,7 +709,9 @@ function widget(page: Page, stage: GuidedStage) {
   return page.getByRole("group", { name: questions[stage], exact: true });
 }
 
-/** Send is the one way forward (decision 2): the reply box's Send confirms the chosen options. */
+/** The reply box's Send, named for the step it opens. It confirms a multi-choice answer (competitors, audience); a
+ * single-choice question (positioning, personality, slogan) answers with one click on its option, and Send stays
+ * off until then. */
 const continueTo: Record<GuidedStage, string> = {
   competitors: "Continue to Audience",
   audience: "Continue to Positioning",
@@ -684,19 +735,30 @@ async function expectSingleWidget(page: Page, stage: GuidedStage) {
   await expect(page.locator("fieldset.guided-choices")).toHaveCount(1);
 }
 
+/** The reply box's dock: the question attached on top of it (title, hint, options, secondary actions) and the
+ * reply form itself. The options are outside the form and outside the conversation log. */
+function questionDock(page: Page) {
+  return page.locator("[data-conversation-dock]");
+}
+
 async function expectReplyArrivalInViewport(page: Page, stage: GuidedStage, firstChoiceLabel: string) {
   // Assert before any interaction: Playwright clicks/focus would otherwise hide
   // a scroll regression by bringing an offscreen question or card into view.
   await expectSingleWidget(page, stage);
-  await expect(page.getByRole("banner")).toBeInViewport({ ratio: 1 });
+  // The window itself never scrolls (the conversation scrolls inside the layout): the sidebar, or below 1024 px
+  // the button that opens it, stays in view.
+  const openMenu = page.getByRole("button", { name: "Open the menu", exact: true });
+  await expect((await openMenu.isVisible()) ? openMenu : sidebar(page)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expectProjectCanvas(page);
-  // The question is the heading of its work-area region; the group of options below carries the same name.
-  const question = page
-    .getByRole("region", { name: questions[stage], exact: true })
-    .getByRole("heading", { name: questions[stage], exact: true });
+  // The question's title heads the options attached to the reply box; the group of options carries the same name.
+  const question = questionDock(page).getByRole("heading", { name: questions[stage], exact: true });
   await expect(question).toHaveText(questions[stage]);
   await expect(question).toBeInViewport({ ratio: 1 });
   await expect(widget(page, stage).getByText(firstChoiceLabel, { exact: true })).toBeInViewport({ ratio: 1 });
+  // The options sit on the reply box, never in the conversation log, where they would be announced as messages.
+  await expect(questionDock(page).getByRole("group", { name: questions[stage], exact: true })).toBeVisible();
+  await expect(page.getByRole("log", { name: "Conversation", exact: true }).locator("fieldset")).toHaveCount(0);
 }
 
 async function expectRequest(state: FixtureState, count: number, operation: StrategyOperation) {
@@ -718,6 +780,8 @@ async function expectNoLegacyClutter(page: Page) {
   await expect(page.getByRole("button", { name: "View latest AI activity", exact: true })).toHaveCount(0);
   await expect(page.locator(".conversation-result-navigation, .strategy-proposal-details")).toHaveCount(0);
   await expect(page.locator(".project-details-disclosure")).toHaveCount(0);
+  // The side chat's own controls were replaced by the results panel's (Hide the conversation, Close the panel).
+  await expect(page.getByRole("button", { name: /^(Hide chat|Show chat|Resize chat)$/u })).toHaveCount(0);
   await expect(
     page.getByText(/Sending uses OpenAI|Reserved limit|OpenAI is processing this saved version|Step [1-4] of 4/),
   ).toHaveCount(0);
@@ -734,9 +798,35 @@ async function expectComposerInViewport(page: Page, sendName = "Send prompt") {
   await expect(send).toBeVisible();
   const bounds = await send.boundingBox();
   expect(bounds).not.toBeNull();
-  const target = 44;
-  expect(bounds!.width).toBe(target);
-  expect(bounds!.height).toBe(target);
+  // Send is the small icon button (--button-height-sm, 36 px); an ::after overlay widens what it answers to the
+  // 44 px touch target (--target-min). Measure both, and hit-test the edges of the 44 px area.
+  const sizes = await send.evaluate((element) => {
+    const root = getComputedStyle(document.documentElement),
+      after = getComputedStyle(element, "::after");
+    return {
+      button: parseFloat(root.getPropertyValue("--button-height-sm")),
+      target: parseFloat(root.getPropertyValue("--target-min")),
+      after: after.content !== "none" && after.position === "absolute",
+    };
+  });
+  expect(sizes).toEqual({ button: 36, target: 44, after: true });
+  expect(bounds!.width).toBe(sizes.button);
+  expect(bounds!.height).toBe(sizes.button);
+  const reach = sizes.target / 2 - 1,
+    centre = { x: bounds!.x + bounds!.width / 2, y: bounds!.y + bounds!.height / 2 };
+  const hits = await send.evaluate(
+    (element, points) => points.map(([x, y]) => element.contains(document.elementFromPoint(x!, y!))),
+    [
+      [centre.x - reach, centre.y],
+      [centre.x + reach, centre.y],
+      [centre.x, centre.y - reach],
+      [centre.x, centre.y + reach],
+    ],
+  );
+  // Soft, so a short touch target is reported without hiding what the rest of the test checks.
+  expect
+    .soft(hits, "Send answers a 44 px touch target: left, right, top and bottom edges")
+    .toEqual([true, true, true, true]);
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
@@ -1007,19 +1097,28 @@ test("competitor cards keep their selection, descriptions and sources across sug
   const state = await fixtures(page, { seeded: true });
   await openProject(page);
   const group = widget(page, "competitors");
-  // Add and Suggest more sit under the options, in the question's region of the work area.
-  const area = page.getByRole("region", { name: questions.competitors, exact: true });
+  // Add and Suggest more sit under the options, in the question attached to the reply box.
+  const area = questionDock(page);
   const previous = group.getByRole("checkbox", { name: competitors[0]!.name, exact: true });
   await previous.check();
   await area.getByRole("button", { name: "Add a competitor" }).click();
   await area.getByRole("textbox", { name: "Competitor name" }).fill("Coursera");
   await area.getByRole("textbox", { name: /Website/ }).fill("https://coursera.org/");
   await area.getByRole("button", { name: "Add competitor" }).click();
-  await expect(group.getByRole("checkbox", { name: "Coursera", exact: true })).toBeChecked();
-  // Adding a competitor asks Embel to research it, in the same save; nothing else may be asked meanwhile.
+  // Adding a competitor asks Embel to research it, in the same save, which keeps it and the earlier choice.
   await expectRequest(state, 1, "strategy.competitors");
-  await expect(area.getByRole("button", { name: "Add a competitor" })).toBeDisabled();
-  await expect(previous).toBeChecked();
+  expect(
+    state.project.context.competitors
+      .filter((item) => item.selected)
+      .map((item) => item.name)
+      .sort(),
+  ).toEqual(["Coursera", competitors[0]!.name].sort());
+  // While Embel researches, the options are put away (they appear only when ready) and Stop takes Send's place,
+  // so nothing else can be asked meanwhile.
+  await expect(page.getByRole("button", { name: "Stop research", exact: true })).toBeVisible();
+  await expect(group).toHaveCount(0);
+  await expect(area.getByRole("button", { name: "Add a competitor" })).toHaveCount(0);
+  await expect(area.getByRole("button", { name: "Suggest more" })).toHaveCount(0);
   const reply = choiceReply(currentTurn(state));
   const fresh = structuredClone(reply.options[0]!);
   if (fresh.stage !== "competitors") throw Error("Expected a competitor choice");
@@ -1027,6 +1126,7 @@ test("competitor cards keep their selection, descriptions and sources across sug
   fresh.label = fresh.payload.name = "Fresh Table";
   completeLatest(state, { ...reply, options: [fresh] });
   await expect(group.getByRole("checkbox", { name: "Fresh Table" })).toBeVisible();
+  await expect(group.getByRole("checkbox", { name: "Coursera", exact: true })).toBeChecked();
   await expect(previous).toBeChecked();
   // A second round, asked for with Suggest more, adds to the same list.
   await area.getByRole("button", { name: "Suggest more" }).click();
@@ -1126,8 +1226,9 @@ test("guided interview: explicit selections save, reload, and finish Strategy wi
     widget(page, "positioning").getByText(positionings[0]!.payload.statement, { exact: true }),
   ).toBeVisible();
   await expect(widget(page, "positioning").getByText("Seasonal", { exact: true })).toBeVisible();
-  await widget(page, "positioning").getByRole("radio", { name: "Lunch made easy", exact: true }).check();
-  await sendChoice(page, "positioning");
+  // A single choice answers with one click: Send stays off until then, and is never needed.
+  await expect(sendButton(page, "positioning")).toBeDisabled();
+  await widget(page, "positioning").getByRole("radio", { name: "Lunch made easy", exact: true }).click();
   await expectRequest(state, 3, "strategy.personality");
   expect(state.project.context.positioning).toBe(positionings[0]!.payload.statement);
   expect(state.project.context.intake.positioningReviewedAt).not.toBeNull();
@@ -1140,7 +1241,7 @@ test("guided interview: explicit selections save, reload, and finish Strategy wi
   await expect(widget(page, "personality").getByRole("radio", { checked: true })).toHaveCount(0);
   await expect(widget(page, "personality").getByRole("radio")).toHaveCount(2);
   await expect(widget(page, "personality").getByText(personalities[0]!.toneExample, { exact: false })).toBeVisible();
-  await widget(page, "personality").getByRole("radio", { name: "The warm guide", exact: true }).check();
+  await expect(sendButton(page, "personality")).toBeDisabled();
   const transcript = await page.getByRole("log", { name: "Conversation", exact: true }).elementHandle();
   const firstMessage = await userMessage(page, initialPrompt).elementHandle();
   const floatingPanel = await page.getByRole("region", { name: "Strategy composer" }).elementHandle();
@@ -1157,7 +1258,8 @@ test("guided interview: explicit selections save, reload, and finish Strategy wi
     },
   );
   try {
-    await sendChoice(page, "personality");
+    // One click on the personality answers it and moves on to the name.
+    await widget(page, "personality").getByRole("radio", { name: "The warm guide", exact: true }).click();
     await expect.poll(() => state.project.context.intake.guidedInterview?.stage).toBe("slogan");
     await expect(page.getByText("Opening naming choices…", { exact: true })).toBeVisible();
     expect(await transcript!.evaluate((node) => node.isConnected)).toBe(true);
@@ -1255,8 +1357,10 @@ test("guided interview: explicit selections save, reload, and finish Strategy wi
   await expect(namingQuestion).toBeVisible();
   await expect(page.getByRole("button", { name: /View new response/ })).toHaveCount(0);
   // Accessible names come from <label>, not an aria-label attribute. Wait for
-  // the completed Strategy handoff before measuring the Naming control.
-  await expectComposerInViewport(page);
+  // the completed Strategy handoff before measuring the Naming control. The naming
+  // questions sit on the reply box, and its Send reads "Continue".
+  await expect(questionDock(page).getByRole("group", { name: "Naming approaches", exact: true })).toBeVisible();
+  await expectComposerInViewport(page, "Continue");
   await expectNoLegacyClutter(page);
   expect(state.enqueues.map((item) => item.operation)).toEqual([
     "strategy.audience",
@@ -1349,12 +1453,22 @@ test("guided interview: explicit selections save, reload, and finish Strategy wi
       }),
     });
   };
+  // Names exist only once the naming questions are answered: then Send belongs to the names, not a question.
+  state.namingAnswered = true;
   await page.route(namesUrl, feedWithNames);
   await page.reload();
   const namesMessage = page.getByRole("article", { name: "Names", exact: true });
   const namesWork = page.getByRole("region", { name: "Naming exploration", exact: true });
   await expect(namesWork.getByRole("heading", { name: "Which name feels right?", exact: true })).toBeVisible();
-  await expect(namesWork.locator(".e-name-card")).toHaveCount(3);
+  // On desktop the names open in the panel beside the conversation, which can be closed or take the full width;
+  // phones keep them in the one column, under the messages, with no panel controls.
+  const voiceWork = page.getByRole("region", { name: "Voice work", exact: true });
+  await expect(voiceWork.getByRole("region", { name: "Naming exploration", exact: true })).toBeVisible();
+  await expect(voiceWork.getByRole("button", { name: "Close the panel", exact: true })).toHaveCount(
+    page.viewportSize()!.width >= 1024 ? 1 : 0,
+  );
+  const nameTiles = namesWork.getByRole("radiogroup", { name: "Names", exact: true }).getByRole("radio");
+  await expect(nameTiles).toHaveCount(3);
   await expect(namesMessage.getByText("Here are your first names.", { exact: false })).toBeVisible();
   await expect(page.locator("[data-naming-layout]")).toHaveCount(0);
   await expect(page.getByRole("log", { name: "Conversation", exact: true })).toBeVisible();
@@ -1367,12 +1481,19 @@ test("guided interview: explicit selections save, reload, and finish Strategy wi
   await expect(namesWork.getByRole("button", { name: "Suggest more names", exact: true })).toBeDisabled();
   await expect(namesWork.getByRole("button", { name: "Add your own name", exact: true })).toBeVisible();
   await namesWork.getByRole("radio", { name: "Good Measure", exact: true }).check({ force: true });
-  await expect(page.getByText("Name: Good Measure", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("form", { name: "Reply", exact: true }).getByText("Name: Good Measure", { exact: true }),
+  ).toBeVisible();
   await expect(continueName).toBeEnabled();
-  expect((await namesWork.locator(".e-name-card").first().boundingBox())!.height).toBeLessThanOrEqual(66);
+  await expect(
+    page.getByRole("form", { name: "Reply", exact: true }).getByRole("button", { name: "Continue to Slogan" }),
+  ).toBeVisible();
+  // Name tiles show each name in its own typeface, a preview only: the note under them says so.
+  await expect(namesWork.getByText(/^These styles are previews/u)).toBeVisible();
   expect(state.unhandledWrites).toEqual([]);
   await page.screenshot({ path: info.outputPath("guided-interview-names-in-conversation.png"), scale: "css" });
   await page.unroute(namesUrl, feedWithNames);
+  state.namingAnswered = false;
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "Which approaches would you like to explore?", exact: true }),

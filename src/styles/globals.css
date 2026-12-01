@@ -26,7 +26,7 @@ h3 { font-size: 15px; line-height: 1.4; font-weight: 500; letter-spacing: -.2px;
 .page { max-width: 1360px; padding: var(--space-6) var(--space-12) var(--space-12); margin: 0 auto; }
 .home-page { max-width: 1260px; padding-top: var(--space-10); }
 .home-page .home-intake { margin-inline: var(--space-12) var(--space-8); }
-.button { border: 1px solid transparent; border-radius: var(--radius-pill); padding: var(--space-3) var(--space-5); min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-3); font-size: var(--font-size-2); font-weight: 450; line-height: 1.25; text-align: center; white-space: nowrap; }
+.button { border: 1px solid transparent; border-radius: var(--radius-control); padding: var(--space-3) var(--space-5); min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-3); font-size: var(--font-size-2); font-weight: 450; line-height: 1.25; text-align: center; white-space: nowrap; }
 .button.primary { background: var(--color-text); color: var(--color-bg-paper); }
 .button.primary:hover:not(:disabled) { background: var(--color-accent-hover); }
 .button.secondary { background: var(--color-bg-paper); border-color: var(--color-border); }
@@ -196,11 +196,11 @@ h3 { font-size: 15px; line-height: 1.4; font-weight: 500; letter-spacing: -.2px;
 @media (prefers-reduced-motion: reduce) { .home-voice-dot { animation: none; } }
 /* Files attached to the prompt, inside the box above its buttons. */
 .home-attachment-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: var(--space-1) var(--space-4) var(--space-3); list-style: none; }
-.home-attachment-chips > li { display: inline-flex; align-items: center; gap: var(--space-1-5); max-width: 100%; min-height: var(--chip-height); padding: 0 var(--space-1) 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-bg-paper); color: var(--color-text); font: var(--text-label); }
+.home-attachment-chips > li { display: inline-flex; align-items: center; gap: var(--space-1-5); max-width: 100%; min-height: var(--chip-height); padding: 0 var(--space-1) 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-bg-paper); color: var(--color-text); font: var(--text-label); }
 .home-attachment-chips > li[data-state="error"] { border-color: var(--color-border-danger); }
 .home-attachment-name { min-width: 0; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-attachment-status { color: var(--color-text-muted); white-space: nowrap; }
-.home-attachment-remove { position: relative; display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-icon); cursor: pointer; }
+.home-attachment-remove { position: relative; display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: calc(var(--radius-control) - 2px); background: transparent; color: var(--color-icon); cursor: pointer; }
 .home-attachment-remove::after { content: ""; position: absolute; inset: -8px; }
 .home-attachment-remove:focus-visible { outline: 2px solid var(--color-text); outline-offset: 1px; }
 .home-attachment-remove:disabled { color: var(--color-text-disabled); cursor: not-allowed; }

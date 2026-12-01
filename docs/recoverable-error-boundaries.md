@@ -5,8 +5,8 @@ Issue: [#42](https://github.com/mikaelcharbonneau/embel/issues/42).
 ## Boundaries
 
 - `src/app/error.tsx` handles unexpected child-route rendering failures beneath
-  the root layout. The existing AppShell, navigation and account providers stay
-  mounted. The fallback does not import or modify their state.
+  the root layout. The existing AppShell, its sidebar and the account providers
+  stay mounted. The fallback does not import or modify their state.
 - `src/app/brands/account/[projectId]/error.tsx` uses the same fallback beneath
   the project layout, retaining that layout for child-page failures. Failures in
   the project layout itself bubble to the root route boundary.
@@ -41,7 +41,7 @@ page's responsibility; these boundaries do not reclassify or retry them.
 `tests/client/recoverable-error-boundaries.test.tsx` uses jsdom, the actual Next
 ErrorBoundaryHandler, the actual AppShell/account provider and synthetic API
 responses. It covers a child render exception, explicit retry after persistent
-and resolved failures, stable shell/provider/draft identity, no additional API
+and resolved failures, stable sidebar/provider/draft identity, no additional API
 requests, safe rendered output, focus/alert semantics, ordinary handled API
 states, and the standalone global document and action.
 

@@ -1,8 +1,7 @@
-import type { SaveState } from "@/components/journey/project-capsule";
 import { accountDraftChanged, type AccountSaveActivity, type AccountWorkspace } from "./account-draft-memory";
 
-/** Every save situation a saved project can be in. The project bar and the project page both read
- * `accountSaveStatus`; neither works it out again (docs/state-machines.md, J3). */
+/** Every save situation a saved project can be in. The project page and its conversation read `accountSaveStatus`;
+ * neither works it out again (docs/state-machines.md, J3). */
 export type AccountSaveStatus =
   /** The project has not been read, or its latest save could not be checked. */
   | "unknown"
@@ -30,7 +29,7 @@ export function accountSaveStatus({
 }: {
   workspace: AccountWorkspace | null;
   activity: AccountSaveActivity | null;
-  /** The project bar could not check the latest saved version. */
+  /** The latest saved version could not be checked. */
   readFailed?: boolean;
 }): AccountSaveStatus {
   if (!workspace) return "unknown";
@@ -51,13 +50,4 @@ export function accountSaveLabel(status: AccountSaveStatus) {
   if (status === "saving" || status === "queued") return "Saving…";
   if (status === "loading_latest") return "Loading the latest version…";
   return "Changes not saved";
-}
-
-/** The project bar's indicator: nothing while unknown, and never "Saving…" unless a save is under way. */
-export function accountBarSaveState(status: AccountSaveStatus): SaveState | null {
-  if (status === "unknown") return null;
-  if (status === "saved") return "saved";
-  if (status === "saving" || status === "queued") return "saving";
-  if (status === "unsaved") return "unsaved";
-  return "error";
 }

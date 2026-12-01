@@ -85,6 +85,8 @@ async function install(page: Page, count = 20, longValues = false) {
           },
         },
       });
+    // The account menu asks once whether this account may open the admin area (November 30); this one may not.
+    if (url.pathname === "/api/admin/access") return route.fulfill({ json: { admin: false } });
     state.forbidden.push(`GET ${url.pathname}`);
     return route.fulfill({ status: 404, json: { error: "Unexpected synthetic fixture read" } });
   });

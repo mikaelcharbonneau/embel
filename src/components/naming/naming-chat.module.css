@@ -259,7 +259,7 @@
   }
 }
 
-/* The names: heading row, the compact name grid (e-name-grid, e-name-card) and its action row. */
+/* The names: heading row and action row (the tiles themselves are in name-style.module.css). */
 .names {
   display: grid;
   gap: var(--space-5);
@@ -275,14 +275,6 @@
 .namesHead h2 {
   font: var(--text-title-md);
   letter-spacing: var(--tracking-title-md);
-}
-.nameNote {
-  display: block;
-  font: var(--text-small);
-  color: var(--color-text-muted);
-}
-.skeletonLine {
-  flex: 1 1 auto;
 }
 .namesEmpty {
   display: grid;
@@ -307,4 +299,30 @@
   gap: var(--space-2);
   margin-top: var(--space-3);
   color: var(--color-text-muted);
+}
+
+/* A naming question's options attached to the Workspace's reply box (.reply-question__body, which pads and
+   scrolls). The options are cards, in as many columns as fit; two classes so these outrank the conversation's
+   option styles. */
+.replyOptions {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.replyOptions.replyOptions :global(.naming-approach-options),
+.replyOptions.replyOptions :global(.naming-directness) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: var(--space-2);
+}
+.replyOptions.replyOptions :global(.naming-approach-options .naming-approach-option),
+.replyOptions.replyOptions :global(.naming-directness button) {
+  border-radius: var(--radius-card);
+}
+.replyOptions.replyOptions :global(.naming-approach-option[aria-pressed="true"]),
+.replyOptions.replyOptions :global(.naming-directness [aria-checked="true"]) {
+  border-color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-text);
+}
+.replyOptions .lengthForm {
+  margin-top: 0;
 }

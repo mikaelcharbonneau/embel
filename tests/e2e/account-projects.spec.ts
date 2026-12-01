@@ -1,5 +1,5 @@
 import { expectProjectCanvas } from "./project-canvas-contract";
-import { closeAccountMenu, refocusWindow, signedOutInvite } from "./account-check";
+import { closeAccountMenu, openSidebar, refocusWindow, sidebar, signedOutInvite } from "./account-check";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { accountProjectSchema, accountProjectSummarySchema, type AccountProject } from "../../src/domain/project-api";
 import { accountProjectDraft } from "../../src/components/workspace/project-draft-adapter";
@@ -206,17 +206,16 @@ async function closeProjectDetails(page: Page) {
 }
 async function openProjects(page: Page) {
   await closeProjectDetails(page);
-  // Project pages show the project bar; elsewhere the main navigation.
-  const projectMenu = page.locator('header summary[aria-label^="Project:"]');
-  if (await projectMenu.isVisible()) {
-    await projectMenu.click();
-    await page.getByRole("link", { name: "All projects", exact: true }).click();
-  } else
-    await page
-      .getByRole("navigation", { name: "Main navigation", exact: true })
-      .getByRole("link", { name: "Projects", exact: true })
-      .click();
+  // Every page, a brand's included, reaches Projects through the sidebar; the project bar and its capsule menu are
+  // gone. Below 1024 px the sidebar is a drawer, which following the link closes again.
+  await expect(page.locator('summary[aria-label^="Project:"]')).toHaveCount(0);
+  await openSidebar(page);
+  await sidebar(page)
+    .getByRole("navigation", { name: "Main navigation", exact: true })
+    .getByRole("link", { name: "Projects", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/brands$/);
+  await expect(page.getByRole("button", { name: "Close the menu", exact: true })).toHaveCount(0);
 }
 /** A signed-in account's menu has no "Check account" row any more; the app checks when the window regains focus. */
 async function checkAccount(page: Page) {
@@ -231,10 +230,16 @@ async function expectLabel(page: Page, title: string) {
   await expect(editor.getByRole("textbox", { name: "Project label", exact: true })).toHaveValue(title);
   await closeProjectDetails(page);
 }
+/** The save status by the reply box (December 1): "Saving…" or "Changes not saved", and nothing once saved. */
+const replySaveStatus = (page: Page) =>
+  page.getByRole("form", { name: "Reply", exact: true }).locator(".workspace-reply__notice [role=status]");
 async function expectSavedVersion(page: Page, version: number) {
   const id = new URL(page.url()).pathname.split("/").at(-1)!;
   await expect.poll(() => accountStates.get(page)?.projects.get(id)?.current_revision).toBe(version);
+  // The brief editor confirms the save inside its own dialog; the page itself never says "Saved".
   await expect(page.locator(".guided-brief-editor [role=status]")).toHaveText("Saved");
+  await expect(page.getByRole("form", { name: "Reply", exact: true })).toBeVisible();
+  await expect(replySaveStatus(page)).toHaveCount(0);
   await expectProjectCanvas(page);
 }
 async function save(page: Page, version: number) {
@@ -263,6 +268,8 @@ async function editDescription(page: Page, text: string) {
 async function expectUnsaved(page: Page) {
   await expect(page.getByRole("button", { name: "Retry save", exact: true }).first()).toBeVisible();
   await expect(page.locator(".guided-brief-editor [role=status]")).toHaveText("Changes not saved");
+  // The failed save also shows by the reply box, where the project bar's status used to be.
+  await expect(replySaveStatus(page)).toHaveText("Changes not saved");
 }
 
 test("account fixture: a brand needs a reviewed strategy before Naming", async ({ page }) => {
