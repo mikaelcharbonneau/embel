@@ -1,0 +1,155 @@
+/* Names in their preview styles (name-style.tsx): tiles in the names, the banner of a name's details, the chip.
+   Each surface gets its colours and type from the --name-* custom properties that nameStyleVars sets. */
+.surface {
+  background: var(--name-bg);
+  color: var(--name-fg);
+  /* A hairline inside the edge, so a white tile still shows on a white panel. */
+  box-shadow: inset 0 0 0 1px rgb(25 25 25 / 0.08);
+}
+/* Two classes, so this outranks the design system's .e-name-card__name, which the tile's name also carries. */
+.surface .word,
+.chip {
+  font-family: var(--name-font);
+  font-size: var(--name-size);
+  font-weight: var(--name-weight);
+  font-style: var(--name-slant);
+  font-stretch: var(--name-stretch);
+  letter-spacing: var(--name-tracking);
+  text-transform: var(--name-case);
+  line-height: 1.04;
+}
+.surface .word {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  text-align: center;
+  text-wrap: balance;
+  /* The type is sized so the longest word fits: a name wraps between words, never inside one. */
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+
+/* The chosen name as a chip in the conversation. */
+.chip {
+  display: inline-block;
+  max-width: 100%;
+  padding: var(--space-1-5) var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-inset);
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* The banner across the top of a name's details. */
+.banner {
+  container-type: inline-size;
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--space-16) * 2);
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+}
+
+/* The names: 4:3 tiles in as many columns as fit. The padding keeps the chosen tile's ring inside the panel. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-1);
+}
+.tile {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 4 / 3;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+}
+/* The chosen name: an ink ring just outside the tile. */
+.tile[data-selected] {
+  outline: 2px solid var(--color-border-selected);
+  outline-offset: 2px;
+}
+.tile:has(.radio:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+/* The whole tile is the choice: a label over it holds the (visually hidden) radio and the name. */
+.hit {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6) var(--space-4);
+  border-radius: inherit;
+  cursor: pointer;
+}
+.tile:has(.radio:disabled) .hit {
+  cursor: default;
+}
+.radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.note {
+  position: absolute;
+  left: var(--space-3);
+  bottom: var(--space-2);
+  max-width: calc(100% - var(--space-6));
+  overflow: hidden;
+  font: var(--text-caption);
+  font-family: var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+/* Favorite and Details: shown on hover and keyboard focus, always on touch screens and once favorited. */
+.actions {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  gap: var(--space-1);
+  opacity: 0;
+  transition: opacity var(--duration-fast) ease;
+}
+.tile:hover .actions,
+.tile:focus-within .actions,
+.tile[data-favorite] .actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
+}
+/* A tile still being written. */
+.skeleton {
+  display: grid;
+  place-items: center;
+  padding: 0 var(--space-8);
+  background: var(--color-bg-sunken);
+}
+.skeleton > * {
+  width: 100%;
+}
+.previewNote {
+  max-width: var(--measure);
+  margin: 0 var(--space-1);
+  font: var(--text-small);
+  color: var(--color-text-muted);
+}
+@media (max-width: 639px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  }
+}
