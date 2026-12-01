@@ -146,7 +146,7 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .e-button--danger-filled[data-force~="hover"] { background: var(--color-bg-danger-hover); }
 .e-button[aria-pressed="true"] { background: var(--color-bg-selected); border-color: transparent; }
 .e-button--sm { min-height: var(--button-height-sm); padding: 0 var(--space-3); }
-.e-button--sm::after, .e-icon-button--sm::after, .e-chip::after { content: ""; position: absolute; inset: calc((var(--button-height-sm) - var(--target-min)) / 2) 0; }
+.e-button--sm::after, .e-icon-button--sm::after, .e-chip::after { content: ""; position: absolute; inset: calc((var(--button-height-sm) - var(--target-min)) / 2 - 1px) 0; }
 .e-button--block { display: flex; width: 100%; }
 .e-button:disabled, .e-button[aria-disabled="true"]:not([aria-busy="true"]) { background: var(--color-bg-disabled); border-color: transparent; color: var(--color-text-disabled); cursor: not-allowed; transform: none; }
 .e-button[aria-busy="true"] { cursor: progress; transform: none; }
@@ -162,7 +162,7 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .e-icon-button--primary { background: var(--color-accent); color: var(--color-on-accent); }@media (hover: hover) and (pointer: fine) { .e-icon-button--primary:hover { background: var(--color-accent-hover); } }
 .e-icon-button--primary[data-force~="hover"] { background: var(--color-accent-hover); }
 .e-icon-button--sm { width: var(--button-height-sm); height: var(--button-height-sm); }
-.e-icon-button--sm::after { inset: calc((var(--button-height-sm) - var(--target-min)) / 2); }
+.e-icon-button--sm::after { inset: calc((var(--button-height-sm) - var(--target-min)) / 2 - 1px); }
 .e-icon-button[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
 .e-icon-button:disabled, .e-icon-button[aria-disabled="true"]:not([aria-busy="true"]) { background: var(--color-bg-disabled); border-color: transparent; color: var(--color-text-disabled); cursor: not-allowed; transform: none; }
 .e-icon-button[aria-busy="true"] { cursor: progress; transform: none; }

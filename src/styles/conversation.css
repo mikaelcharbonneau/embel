@@ -1132,6 +1132,10 @@
   display: grid;
   gap: var(--space-3);
 }
+/* With no notice, the empty box takes no gap: the conversation starts where Home's prompt was. */
+.conversation-layout__notices:empty {
+  display: none;
+}
 .conversation-layout__notices .project-read-notice {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
