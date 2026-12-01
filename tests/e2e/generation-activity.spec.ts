@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { jobActivitySchema, type JobActivity, type JobActivityEntry } from "../../src/domain/job-activity";
-import { accountMenuButton, openAccountMenu } from "./account-check";
+import { accountMenuButton, openAccountMenu, openSidebar } from "./account-check";
 
 // Synthetic owned API fixtures only. Every API request is intercepted; these
 // tests never authenticate, dispatch work or mutate a live account.
@@ -137,15 +137,18 @@ async function fixtures(page: Page) {
   };
 }
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Activity", exact: true });
-// The account menu's row is a menu item; the stand-alone clock control is a button.
+// The account menu's row is a menu item. A stand-alone clock button named Activity (not mounted in the shell today)
+// counts too, so the signed-out checks below would also catch one appearing.
 const trigger = (page: Page) =>
   page
     .getByRole("menuitem", { name: "Activity", exact: true })
     .or(page.getByRole("button", { name: "Activity", exact: true }));
 const nothingYet = "Nothing has run yet";
 const loadFailure = /Your activity couldn’t be (?:loaded|refreshed)/;
-/** Signed out, the pill swaps the account menu for Sign in and Create account. */
-async function expectSignedOutPill(page: Page) {
+/** Signed out, the sidebar's foot swaps the account menu for Sign in and Create account. Below 1024 px the sidebar
+ * is a drawer, which is opened first (it may already be open from an earlier account menu). */
+async function expectSignedOutSidebar(page: Page) {
+  await openSidebar(page);
   await expect(page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
   await expect(accountMenuButton(page)).toHaveCount(0);
 }
@@ -199,7 +202,7 @@ test("activity fixture: signed-out sessions expose no activity trigger or reques
   state.sessionOwner = null;
   await page.clock.install();
   await page.goto("/assets");
-  await expectSignedOutPill(page);
+  await expectSignedOutSidebar(page);
   await page.clock.fastForward(30_000);
   await expect(trigger(page)).toHaveCount(0);
   expect(state.activityRequests).toBe(0);
@@ -323,7 +326,7 @@ for (const nextOwner of [otherOwnerId, null])
         await expect(dialog(page).getByText(nothingYet, { exact: true })).toBeVisible();
       } else {
         await expect(trigger(page)).toHaveCount(0);
-        await expectSignedOutPill(page);
+        await expectSignedOutSidebar(page);
       }
       held.release();
       await expect.poll(() => held.settled).toBe(true);
@@ -340,7 +343,7 @@ test("activity privacy fixture: a foreign-owner response invalidates the current
   await openPage(page);
   await trigger(page).click();
   await expect(trigger(page)).toHaveCount(0);
-  await expectSignedOutPill(page);
+  await expectSignedOutSidebar(page);
   for (const title of Object.values(titles)) await expect(page.getByText(title, { exact: true })).toHaveCount(0);
 });
 
@@ -367,7 +370,7 @@ test("activity privacy fixture: a 401 clears previously displayed private rows",
   state.sessionOwner = null;
   await page.clock.fastForward(3001);
   await expect(trigger(page)).toHaveCount(0);
-  await expectSignedOutPill(page);
+  await expectSignedOutSidebar(page);
   for (const title of Object.values(titles)) await expect(page.getByText(title, { exact: true })).toHaveCount(0);
   const reads = state.activityRequests;
   await page.clock.fastForward(30_000);

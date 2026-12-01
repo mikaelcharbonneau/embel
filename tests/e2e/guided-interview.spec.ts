@@ -1,4 +1,5 @@
 import { expectProjectCanvas } from "./project-canvas-contract";
+import { sidebar } from "./account-check";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { accountProjectSchema, updateProjectInputSchema, type AccountProject } from "../../src/domain/project-api";
 import type { ContextSnapshot, GuidedStage, GuidedTurn } from "../../src/domain/projects";
@@ -684,19 +685,30 @@ async function expectSingleWidget(page: Page, stage: GuidedStage) {
   await expect(page.locator("fieldset.guided-choices")).toHaveCount(1);
 }
 
+/** The reply box's dock: the question attached on top of it (title, hint, options, secondary actions) and the
+ * reply form itself. The options are outside the form and outside the conversation log. */
+function questionDock(page: Page) {
+  return page.locator("[data-conversation-dock]");
+}
+
 async function expectReplyArrivalInViewport(page: Page, stage: GuidedStage, firstChoiceLabel: string) {
   // Assert before any interaction: Playwright clicks/focus would otherwise hide
   // a scroll regression by bringing an offscreen question or card into view.
   await expectSingleWidget(page, stage);
-  await expect(page.getByRole("banner")).toBeInViewport({ ratio: 1 });
+  // The window itself never scrolls (the conversation scrolls inside the layout): the sidebar, or below 1024 px
+  // the button that opens it, stays in view.
+  const openMenu = page.getByRole("button", { name: "Open the menu", exact: true });
+  await expect((await openMenu.isVisible()) ? openMenu : sidebar(page)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expectProjectCanvas(page);
-  // The question is the heading of its work-area region; the group of options below carries the same name.
-  const question = page
-    .getByRole("region", { name: questions[stage], exact: true })
-    .getByRole("heading", { name: questions[stage], exact: true });
+  // The question's title heads the options attached to the reply box; the group of options carries the same name.
+  const question = questionDock(page).getByRole("heading", { name: questions[stage], exact: true });
   await expect(question).toHaveText(questions[stage]);
   await expect(question).toBeInViewport({ ratio: 1 });
   await expect(widget(page, stage).getByText(firstChoiceLabel, { exact: true })).toBeInViewport({ ratio: 1 });
+  // The options sit on the reply box, never in the conversation log, where they would be announced as messages.
+  await expect(questionDock(page).getByRole("group", { name: questions[stage], exact: true })).toBeVisible();
+  await expect(page.getByRole("log", { name: "Conversation", exact: true }).locator("fieldset")).toHaveCount(0);
 }
 
 async function expectRequest(state: FixtureState, count: number, operation: StrategyOperation) {
@@ -734,9 +746,32 @@ async function expectComposerInViewport(page: Page, sendName = "Send prompt") {
   await expect(send).toBeVisible();
   const bounds = await send.boundingBox();
   expect(bounds).not.toBeNull();
-  const target = 44;
-  expect(bounds!.width).toBe(target);
-  expect(bounds!.height).toBe(target);
+  // Send is the small icon button (--button-height-sm, 36 px); an ::after overlay widens what it answers to the
+  // 44 px touch target (--target-min). Measure both, and hit-test the edges of the 44 px area.
+  const sizes = await send.evaluate((element) => {
+    const root = getComputedStyle(document.documentElement),
+      after = getComputedStyle(element, "::after");
+    return {
+      button: parseFloat(root.getPropertyValue("--button-height-sm")),
+      target: parseFloat(root.getPropertyValue("--target-min")),
+      after: after.content !== "none" && after.position === "absolute",
+    };
+  });
+  expect(sizes).toEqual({ button: 36, target: 44, after: true });
+  expect(bounds!.width).toBe(sizes.button);
+  expect(bounds!.height).toBe(sizes.button);
+  const reach = sizes.target / 2 - 1,
+    centre = { x: bounds!.x + bounds!.width / 2, y: bounds!.y + bounds!.height / 2 };
+  const hits = await send.evaluate(
+    (element, points) => points.map(([x, y]) => element.contains(document.elementFromPoint(x!, y!))),
+    [
+      [centre.x - reach, centre.y],
+      [centre.x + reach, centre.y],
+      [centre.x, centre.y - reach],
+      [centre.x, centre.y + reach],
+    ],
+  );
+  expect(hits).toEqual([true, true, true, true]);
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
@@ -1007,8 +1042,8 @@ test("competitor cards keep their selection, descriptions and sources across sug
   const state = await fixtures(page, { seeded: true });
   await openProject(page);
   const group = widget(page, "competitors");
-  // Add and Suggest more sit under the options, in the question's region of the work area.
-  const area = page.getByRole("region", { name: questions.competitors, exact: true });
+  // Add and Suggest more sit under the options, in the question attached to the reply box.
+  const area = questionDock(page);
   const previous = group.getByRole("checkbox", { name: competitors[0]!.name, exact: true });
   await previous.check();
   await area.getByRole("button", { name: "Add a competitor" }).click();
