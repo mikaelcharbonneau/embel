@@ -3,13 +3,15 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
 /**
- * The Workspace's slots for steps rendered in its work area (names, logo concepts, creative directions). A step
- * component renders its work as children of the work area and uses these hooks for the rest:
+ * The conversation's slots for the steps it shows (names, logo concepts, creative directions). A step component
+ * renders its results as children of the panel beside the conversation and uses these hooks for the rest:
  *
  * - `useWorkspaceReply` (workspace-reply.tsx): its chips, Send and Stop in the reply box.
  * - `useWorkspaceChatSlot`: a place in the chat, under Embel's message for the step, for its own status (a progress
  *   bar, an error with its one button). Render into it with `createPortal`.
- * - `useWorkspaceResultRows`: results that must all be in view (2: six logo concepts, 1: three direction boards).
+ * - `useWorkspaceQuestionSlot`: the reply box's attached question panel, for a question the step asks before it has
+ *   results (the logo types). Render `reply-question__head`, `__body` and `__foot` into it with `createPortal`.
+ * - `useWorkspaceResults`: says the step has results on screen, so the conversation opens its panel for them.
  * - `useWorkspaceStepSummary`: the one-line answer its folded entry shows in the chat once the step is finished.
  * - `useWorkspaceStepMessage`: the words of Embel's message for the step, which change with the step's state.
  */
@@ -22,9 +24,11 @@ export type WorkspaceStepSummary = {
 export type WorkspaceSummaryStep = "logo" | "directions";
 type Slots = {
   chat: HTMLElement | null;
-  /** Where a dialog about the work renders its non-modal `e-workspace__overlay` (name details). */
-  overlay: HTMLElement | null;
-  setRows: (owner: symbol, rows: 1 | 2 | null) => void;
+  /** The `reply-question` host attached to the reply box. Optional: without one the step keeps its question where
+   * it renders it. */
+  question?: HTMLElement | null;
+  /** Optional: a conversation that always shows the results ignores it. */
+  setResults?: (owner: symbol, shown: boolean) => void;
   setSummary: (step: WorkspaceSummaryStep, summary: WorkspaceStepSummary | null) => void;
   /** Optional: a Workspace without per-step messages ignores them. */
   setMessage?: (step: WorkspaceSummaryStep, text: string | null) => void;
@@ -36,20 +40,21 @@ export function useWorkspaceChatSlot(): HTMLElement | null {
   return useContext(WorkspaceSlotContext)?.chat ?? null;
 }
 
-/** The element a dialog about the work renders its `e-workspace__overlay` into (with `createPortal`), so it covers
- * the work area only and the chat stays usable. Null outside the Workspace. */
-export function useWorkspaceOverlayHost(): HTMLElement | null {
-  return useContext(WorkspaceSlotContext)?.overlay ?? null;
+/** The reply box's attached question panel, or null outside the conversation (the step then renders its question
+ * in place). */
+export function useWorkspaceQuestionSlot(): HTMLElement | null {
+  return useContext(WorkspaceSlotContext)?.question ?? null;
 }
 
-/** Asks the work area to keep this many rows of results in view while the component is mounted. */
-export function useWorkspaceResultRows(rows: 1 | 2 | null) {
-  const setRows = useContext(WorkspaceSlotContext)?.setRows;
-  const [owner] = useState(() => Symbol("rows"));
+/** Tells the conversation that this step has results on screen, while the calling component is mounted and `shown`
+ * is true: the conversation becomes a side chat and the results open in the panel beside it. */
+export function useWorkspaceResults(shown = true) {
+  const setResults = useContext(WorkspaceSlotContext)?.setResults;
+  const [owner] = useState(() => Symbol("results"));
   useEffect(() => {
-    setRows?.(owner, rows);
-    return () => setRows?.(owner, null);
-  }, [setRows, owner, rows]);
+    setResults?.(owner, shown);
+    return () => setResults?.(owner, false);
+  }, [setResults, owner, shown]);
 }
 
 /** Publishes what the step's folded entry says once the step is finished. Null means nothing to say yet (the choice
@@ -65,7 +70,7 @@ export function useWorkspaceStepSummary(step: WorkspaceSummaryStep, summary: Wor
 /**
  * What Embel says about the step on screen, as its state changes ("I'm drawing six concepts…", "Concept 1 is your
  * logo…"). An empty text leaves only the message's label (an error in the chat slot says it all); null hands the
- * message back to the conversation's own words. Cleared when the step leaves the work area.
+ * message back to the conversation's own words. Cleared when the step leaves the conversation.
  */
 export function useWorkspaceStepMessage(step: WorkspaceSummaryStep, text: string | null) {
   const setMessage = useContext(WorkspaceSlotContext)?.setMessage;
@@ -79,9 +84,9 @@ export function useWorkspaceStepMessage(step: WorkspaceSummaryStep, text: string
 const THUMBNAIL_PIXELS = 88;
 
 /**
- * A small copy of a private preview (a blob URL that is released when its step leaves the work area) as a data URL,
- * so the folded entry keeps its picture after the step is gone. `settled` is false while it is being drawn; `data` is
- * null when it cannot be drawn.
+ * A small copy of a private preview (a blob URL that is released when its step leaves the conversation) as a data
+ * URL, so the folded entry keeps its picture after the step is gone. `settled` is false while it is being drawn;
+ * `data` is null when it cannot be drawn.
  */
 export function useThumbnail(url: string | null): { settled: boolean; data: string | null } {
   const [thumbnail, setThumbnail] = useState<{ url: string; data: string | null } | null>(null);

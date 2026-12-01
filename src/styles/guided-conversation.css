@@ -1,11 +1,15 @@
-/* The conversation scrolls with its page below 1024 px (one column, the reply box docked at the bottom); at wide
-   width the Workspace is the window and its chat and work scroll on their own. */
+/* The conversation fills the content column and scrolls inside itself at every width (workspace-layout.tsx). */
 .project-stage-strategy .project-workspace-content {
-  overflow: hidden auto;
+  overflow: hidden;
 }
 .guided-interview {
   position: relative;
   min-width: 0;
+}
+.project-workspace .guided-interview,
+.guided-interview-opening {
+  height: 100%;
+  min-height: 0;
 }
 .page.home-page:has(.guided-interview-opening) {
   width: 100%;

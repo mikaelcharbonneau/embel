@@ -265,10 +265,8 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
-/* Results fit the window (decisions 1 and 3): three across, two rows for the six concepts, sized from this
-   container so they work in the one-column conversation and in the Workspace, where widening the chat narrows the
-   container and the tiles shrink. A tile is never taller than half the window's height less the heading, so both
-   rows stay in view (the Workspace sets --result-size; this is the same rule for the one-column layout). */
+/* The concepts fill the panel's width, as many across as fit (at least about 220 px each), so six read as two rows
+   of three in a wide panel and fewer across in a narrow one. */
 .results {
   container-type: inline-size;
   min-width: 0;
@@ -277,22 +275,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  max-width: calc(var(--result-size, (100dvh - var(--space-24) * 3) / 2) * 3 + var(--grid-gap) * 2);
-  margin-inline: auto;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.75rem), 1fr));
 }
 .resultGrid > li {
   min-width: 0;
-}
-@container (max-width: 34rem) {
-  .resultGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container (max-width: 20rem) {
-  .resultGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 .tile {
   min-width: 0;

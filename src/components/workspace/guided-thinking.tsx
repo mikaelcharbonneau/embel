@@ -3,7 +3,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Spinner } from "@/components/ui/button";
-import { GuidedChoicesLoading } from "./guided-interview-widgets";
 import { Workspace } from "./workspace-layout";
 import { WorkspaceReplyBox } from "./workspace-reply";
 
@@ -19,7 +18,8 @@ export function GuidedThinking({ label = "Thinking…", action }: { label?: stri
 }
 
 /** Keeps the submitted prompt visible while its account project is being saved, in the shape of the conversation
- * it opens into: the brief in the chat, the competitors' places in the work area. */
+ * it opens into, so nothing jumps when it opens: the brief and Embel's status in the messages, an empty reply box
+ * that cannot be used yet, and no question attached to it (the competitors appear once they are found). */
 export function OpeningGuidedConversation({
   prompt,
   status = "Saving your project…",
@@ -55,8 +55,11 @@ export function OpeningGuidedConversation({
             </article>
           </>
         }
-        reply={<WorkspaceReplyBox value="" onChange={() => undefined} action={null} readOnly textDisabled />}
-        work={<GuidedChoicesLoading stage="competitors" title="Competitors" />}
+        reply={
+          <section className="conversation-reply" aria-label="Strategy composer">
+            <WorkspaceReplyBox value="" onChange={() => undefined} action={null} readOnly textDisabled />
+          </section>
+        }
       />
     </div>
   );

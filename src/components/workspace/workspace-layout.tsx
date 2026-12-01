@@ -13,67 +13,23 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type Ref,
 } from "react";
-import { Button, IconButton } from "@/components/ui/button";
+import { IconButton, Spinner } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import {
+  arrowStep,
+  fitReplyHeight,
+  fitReplyWidth,
+  placeReply,
+  unmeasured,
+  updateReplyPreferences,
+  useReplyPreferences,
+  type ReplyFloatBounds,
+} from "./floating-reply";
+import { setJourneyPanelOpen } from "./shell-signals";
 
-/** The chat's width range at every window width (design system, Workspace). */
-export const CHAT_WIDTH = { min: 320, max: 560, initial: 400, step: 16 } as const;
-const STORAGE_KEY = "embel.workspace.chat";
 const WIDE_QUERY = "(min-width: 1024px)";
-
-const clampWidth = (value: number) => Math.round(Math.min(CHAT_WIDTH.max, Math.max(CHAT_WIDTH.min, value)));
-
-type ChatPreferences = { width: number; hidden: boolean };
-const defaults: ChatPreferences = { width: CHAT_WIDTH.initial, hidden: false };
-
-/** The chat's width and hidden state, remembered per browser. Storage may be unavailable (private windows,
- * blocked site data); the layout then works with the defaults. */
-function readPreferences(): ChatPreferences {
-  try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
-    if (!parsed || typeof parsed !== "object") return defaults;
-    const { width, hidden } = parsed as Partial<ChatPreferences>;
-    return {
-      width: typeof width === "number" && Number.isFinite(width) ? clampWidth(width) : defaults.width,
-      hidden: hidden === true,
-    };
-  } catch {
-    return defaults;
-  }
-}
-function writePreferences(value: ChatPreferences) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
-  } catch {
-    // Not remembered in this browser; the layout keeps working.
-  }
-}
-
-// One copy per tab, so every Workspace (and a remount) agrees with what is stored.
-let stored: ChatPreferences | null = null;
-const preferenceListeners = new Set<() => void>();
-function currentPreferences() {
-  stored ??= readPreferences();
-  return stored;
-}
-function subscribePreferences(listener: () => void) {
-  preferenceListeners.add(listener);
-  return () => {
-    preferenceListeners.delete(listener);
-  };
-}
-function updatePreferences(next: (previous: ChatPreferences) => ChatPreferences) {
-  const value = next(currentPreferences());
-  if (value.width === stored?.width && value.hidden === stored.hidden) return;
-  stored = value;
-  writePreferences(value);
-  for (const listener of [...preferenceListeners]) listener();
-}
-
-/** Forgets the copy read from storage (tests start each case from what storage holds). */
-export function forgetChatPreferences() {
-  stored = null;
-}
 
 function subscribeWide(onChange: () => void) {
   const query = typeof window.matchMedia === "function" ? window.matchMedia(WIDE_QUERY) : null;
@@ -81,7 +37,7 @@ function subscribeWide(onChange: () => void) {
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
 }
-/** True at 1024 px and up, where the conversation is a side chat beside the work. */
+/** True at 1024 px and up, where results open in a panel beside the conversation. */
 export function useWideWorkspace() {
   return useSyncExternalStore(
     subscribeWide,
@@ -90,239 +46,365 @@ export function useWideWorkspace() {
   );
 }
 
-export type WorkspaceState = {
-  /** The side-chat layout is in use (1024 px and up). Below it the conversation is one column. */
-  wide: boolean;
-  chatWidth: number;
-  chatHidden: boolean;
-  /** The work area's measured content width in CSS px, or null before it is measured. The work area is also a
-   * CSS size container named `work`, so result grids can use `@container work (...)`. */
-  workWidth: number | null;
-};
-const WorkspaceContext = createContext<WorkspaceState | null>(null);
-/** The Workspace around this component, or null outside one. */
-export function useWorkspace() {
-  return useContext(WorkspaceContext);
-}
-
-/** Lets the project shell hand its notices (conflicts, reviews) to the Workspace, which shows them at the top of the
- * work area. The shell shows them in place while no Workspace is mounted. */
+/** Lets the project shell hand its notices (a newer saved version, a review to do) to the conversation, which shows
+ * them above its messages (over the panel while the conversation is hidden). The shell shows them in place while no
+ * conversation is mounted. */
 export const WorkspaceNoticeContext = createContext<{ notices: ReactNode; host: (hosted: boolean) => void } | null>(
   null,
 );
 
+export type WorkspaceMode = "question" | "panel";
+
 /**
- * The project conversation at wide width: the chat in a floating panel on the left, the step's work on the right.
- * The chat can be resized (320 to 560 px, by pointer or arrow keys) and hidden; both are remembered per browser.
- * Below 1024 px it is one column: the conversation, then the work, then the reply box docked at the bottom.
+ * The brand conversation. It fills the space it is given (the app shell's content column) and scrolls inside it;
+ * nothing in it is fixed to the window.
+ *
+ * - `mode="question"`: one centred column. The messages scroll; the reply dock is pinned at the bottom. The current
+ *   question's options are attached to the reply box (`question`, or whatever a step renders into the element
+ *   `questionHost` receives), outside the live log.
+ * - `mode="panel"`: at 1024 px and up the conversation is a side chat on the left and `work` (names, inspiration,
+ *   logo concepts, creative directions) opens in a panel on the right. The panel can be closed (a card in the
+ *   conversation reopens it; a new `panelKey` reopens it too), and the conversation can be hidden, which leaves the
+ *   same reply box floating over the panel: it can be moved and resized, by pointer or arrow keys, stays inside this
+ *   layout, and its place and size are remembered per browser.
+ * - Below 1024 px there is one column whatever the mode: the messages, then the results, then the reply dock.
  */
 export function Workspace({
   log,
   reply,
+  question,
+  questionHost,
   work,
   workLabel = "Work",
-  rows,
-  fill = false,
-  logKey,
-  overlayHost,
+  workTitle,
+  workFooter,
+  mode = "question",
+  inlineWork = true,
+  panelKey,
+  status,
   label = "Brand conversation",
 }: {
   /** The conversation's messages, oldest first. */
   log: ReactNode;
   /** The reply box. */
   reply: ReactNode;
-  /** What the person judges or chooses for the step on screen. */
-  work: ReactNode;
+  /** The current question's options, attached above the reply box as one surface (`reply-question__*` blocks). */
+  question?: ReactNode;
+  /** Receives an element attached above the reply box, for a step that renders its question with a portal (the
+   * naming questions, the logo types). It is out of sight while empty. */
+  questionHost?: Ref<HTMLDivElement>;
+  /** What the step shows beside the conversation: its results. */
+  work?: ReactNode;
+  /** The panel's accessible name. */
   workLabel?: string;
-  /** Steps whose results must all be in view: one row (direction boards) or two (logo concepts). */
-  rows?: 1 | 2;
-  /** A gallery that uses the work area's full width (Inspiration) instead of the page-width column. */
-  fill?: boolean;
-  /** Changes when a message arrives; while the chat is hidden, Show chat then carries a counter. */
-  logKey?: string;
-  /** Receives the element that work-area dialogs (name details) render their `e-workspace__overlay` into. */
-  overlayHost?: (element: HTMLDivElement | null) => void;
+  /** The panel header's title ("Names", "Logo concepts"); `workLabel` when absent. */
+  workTitle?: string;
+  /** Actions pinned under the panel's results. */
+  workFooter?: ReactNode;
+  mode?: WorkspaceMode;
+  /** In question mode, whether `work` shows under the messages (a step's notices, the slogan preview) or stays
+   * mounted out of sight (a results host that is still empty). */
+  inlineWork?: boolean;
+  /** Names the step whose results the panel shows. A panel the person closed stays closed until this changes. */
+  panelKey?: string;
+  /** What Embel is working on, shown in the floating reply box while the conversation is hidden. */
+  status?: string | null;
   label?: string;
 }) {
   const wide = useWideWorkspace();
-  // Stored preferences apply after hydration, so the server and the browser first render the same markup.
-  const preferences = useSyncExternalStore(subscribePreferences, currentPreferences, () => defaults);
-  const update = updatePreferences;
-  const [dragging, setDragging] = useState(false);
-  const [workWidth, setWorkWidth] = useState<number | null>(null);
-  const chatId = useId();
-  const main = useRef<HTMLDivElement>(null);
-  const showButton = useRef<HTMLButtonElement>(null);
-  const hideButton = useRef<HTMLButtonElement>(null);
-  const focusAfterToggle = useRef<"show" | "hide" | null>(null);
+  const preferences = useReplyPreferences();
+  const panelId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
+  const footer = useRef<HTMLDivElement>(null);
+  const collapseButton = useRef<HTMLButtonElement>(null);
+  const reopenCard = useRef<HTMLButtonElement>(null);
+  const focusAfter = useRef<"collapse-button" | "reopen-card" | "panel" | null>(null);
+  const [bounds, setBounds] = useState<ReplyFloatBounds>(unmeasured);
+  const [dragging, setDragging] = useState<"move" | "size" | null>(null);
   const notices = useContext(WorkspaceNoticeContext);
   const hostNotices = notices?.host;
 
-  const hidden = wide && preferences.hidden;
-  const width = preferences.width;
-  // A message that arrives while the chat is hidden is marked on Show chat until the chat is shown again.
-  const [seen, setSeen] = useState({ key: logKey, hidden });
-  if (seen.hidden !== hidden || (!hidden && seen.key !== logKey)) setSeen({ key: logKey, hidden });
-  const unread = hidden && seen.key !== logKey;
-  // The project bar and the work-area overlay live outside this element; they read the chat's width and whether
-  // it is shown from the document.
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.style.setProperty("--workspace-chat-width", `${width}px`);
-    root.dataset.workspace = hidden ? "hidden" : "chat";
-    return () => {
-      root.style.removeProperty("--workspace-chat-width");
-      delete root.dataset.workspace;
-    };
-  }, [width, hidden]);
+  const hasWork = work !== undefined && work !== null && work !== false;
+  const hasReply = reply !== undefined && reply !== null && reply !== false;
+  // The person closed the panel for this step. Only the wide layout has a panel to close.
+  const [closedFor, setClosedFor] = useState<string | null>(null);
+  const key = panelKey ?? "";
+  const closed = closedFor === key;
+  const panelMode = hasWork && mode === "panel" && wide;
+  const panelShown = panelMode && !closed;
+  const floating = panelShown && hasReply && preferences.collapsed;
+  const layout = floating ? "float" : panelShown ? "split" : "column";
+  const workHidden = hasWork && ((panelMode && closed) || (mode === "question" && !inlineWork));
+
+  // The sidebar narrows while the panel is open beside the conversation.
+  useEffect(() => {
+    setJourneyPanelOpen(panelShown);
+  }, [panelShown]);
+  useEffect(() => () => setJourneyPanelOpen(false), []);
   useEffect(() => {
     hostNotices?.(true);
     return () => hostNotices?.(false);
   }, [hostNotices]);
-  useEffect(() => {
-    const node = main.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWorkWidth(Math.round(entry.contentRect.width));
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  useEffect(() => {
-    if (focusAfterToggle.current === "hide") showButton.current?.focus();
-    if (focusAfterToggle.current === "show") hideButton.current?.focus();
-    focusAfterToggle.current = null;
-  }, [hidden]);
 
-  function startResize(event: PointerEvent<HTMLDivElement>) {
+  // The layout's own size (the attached question is capped from its height) and, while it floats, the reply box's
+  // and the panel footer's, so the box is kept inside. Measured again whenever any of them resizes.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const area = root.current?.getBoundingClientRect();
+      const box = floating ? dock.current?.getBoundingClientRect() : undefined;
+      const next = {
+        width: Math.round(area?.width ?? 0),
+        height: Math.round(area?.height ?? 0),
+        boxHeight: Math.round(box?.height ?? 0),
+        footer: floating ? Math.round(footer.current?.getBoundingClientRect().height ?? 0) : 0,
+      };
+      setBounds((previous) =>
+        previous.width === next.width &&
+        previous.height === next.height &&
+        previous.boxHeight === next.boxHeight &&
+        previous.footer === next.footer
+          ? previous
+          : next,
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    for (const node of [root.current, floating && dock.current, floating && footer.current])
+      if (node) observer.observe(node);
+    return () => observer.disconnect();
+  }, [floating]);
+
+  useEffect(() => {
+    const target = focusAfter.current;
+    focusAfter.current = null;
+    if (target === "collapse-button") collapseButton.current?.focus();
+    if (target === "reopen-card") reopenCard.current?.focus();
+    if (target === "panel") root.current?.querySelector<HTMLElement>("[data-conversation-panel]")?.focus();
+  }, [floating, closed]);
+
+  const placed = placeReply(preferences, bounds);
+  const setCollapsed = (collapsed: boolean) => {
+    // The floating box's own button disappears with it; focus returns to the button in the panel's header.
+    if (!collapsed) focusAfter.current = "collapse-button";
+    updateReplyPreferences((previous) => ({ ...previous, collapsed }));
+  };
+  const closePanel = () => {
+    focusAfter.current = "reopen-card";
+    setClosedFor(key);
+  };
+  const reopenPanel = () => {
+    focusAfter.current = "panel";
+    setClosedFor(null);
+  };
+
+  /** Moves or resizes from where the box is drawn now, so a remembered place outside the layout is forgotten. */
+  function change(
+    kind: "move" | "size",
+    from: { x: number; y: number; width: number; height: number },
+    remember: boolean,
+  ) {
+    updateReplyPreferences(
+      (previous) => {
+        if (kind === "size")
+          return { ...previous, width: fitReplyWidth(from.width, bounds), height: fitReplyHeight(from.height) };
+        const next = placeReply({ ...previous, x: from.x, y: from.y }, bounds);
+        return { ...previous, x: next.x, y: next.y };
+      },
+      { remember },
+    );
+  }
+  function startDrag(kind: "move" | "size", event: PointerEvent<HTMLButtonElement>) {
     if (event.button !== 0) return;
     event.preventDefault();
     const handle = event.currentTarget;
     handle.setPointerCapture?.(event.pointerId);
     handle.focus({ preventScroll: true });
-    setDragging(true);
-    const chat = document.getElementById(chatId);
-    const left = chat?.getBoundingClientRect().left ?? 0;
-    const move = (moveEvent: globalThis.PointerEvent) =>
-      update((previous) => ({ ...previous, width: clampWidth(moveEvent.clientX - left) }));
+    setDragging(kind);
+    const origin = { ...placed, height: preferences.height, clientX: event.clientX, clientY: event.clientY };
+    const at = (moveEvent: globalThis.PointerEvent) => {
+      const dx = moveEvent.clientX - origin.clientX,
+        dy = moveEvent.clientY - origin.clientY;
+      return kind === "move"
+        ? { ...origin, x: origin.x + dx, y: origin.y + dy }
+        : { ...origin, width: origin.width + dx, height: origin.height + dy };
+    };
+    const move = (moveEvent: globalThis.PointerEvent) => change(kind, at(moveEvent), false);
     const stop = () => {
-      setDragging(false);
+      setDragging(null);
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", stop);
       handle.removeEventListener("pointercancel", stop);
+      // Remembered once, where the drag ended.
+      updateReplyPreferences((previous) => previous);
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", stop);
     handle.addEventListener("pointercancel", stop);
   }
-  function resizeByKey(event: KeyboardEvent<HTMLDivElement>) {
-    const change: Record<string, (value: number) => number> = {
-      ArrowLeft: (value) => value - CHAT_WIDTH.step,
-      ArrowRight: (value) => value + CHAT_WIDTH.step,
-      ArrowDown: (value) => value - CHAT_WIDTH.step,
-      ArrowUp: (value) => value + CHAT_WIDTH.step,
-      PageDown: (value) => value - CHAT_WIDTH.step * 4,
-      PageUp: (value) => value + CHAT_WIDTH.step * 4,
-      Home: () => CHAT_WIDTH.min,
-      End: () => CHAT_WIDTH.max,
-    };
-    const next = change[event.key];
-    if (!next) return;
+  function nudge(kind: "move" | "size", event: KeyboardEvent<HTMLButtonElement>) {
+    const step = arrowStep(event.key, event.shiftKey);
+    if (!step) return;
     event.preventDefault();
-    update((previous) => ({ ...previous, width: clampWidth(next(previous.width)) }));
+    change(
+      kind,
+      kind === "move"
+        ? { ...placed, x: placed.x + step.dx, y: placed.y + step.dy, height: preferences.height }
+        : { ...placed, width: placed.width + step.dx, height: preferences.height + step.dy },
+      true,
+    );
   }
-  const setHidden = (value: boolean) => {
-    focusAfterToggle.current = value ? "hide" : "show";
-    update((previous) => ({ ...previous, hidden: value }));
-  };
 
-  const state: WorkspaceState = { wide, chatWidth: width, chatHidden: hidden, workWidth };
-  const rowsClass = (rows ? ` e-workspace__main--rows-${rows}` : "") + (fill ? " e-workspace__main--fill" : "");
+  const title = workTitle ?? workLabel;
+  const style = (bounds.height ? { "--conversation-height": `${bounds.height}px` } : undefined) as
+    CSSProperties | undefined;
+  const dockStyle = floating
+    ? ({
+        left: placed.x,
+        top: placed.y,
+        width: placed.width,
+        "--reply-text-height": `${preferences.height}px`,
+      } as CSSProperties)
+    : undefined;
   return (
-    <WorkspaceContext.Provider value={state}>
-      <div
-        className={`e-workspace conversation-workspace${hidden ? " e-workspace--chat-hidden" : ""}`}
-        style={{ "--workspace-chat-width": `${width}px` } as CSSProperties}
-        aria-label={label}
-        role="region"
-      >
-        <section id={chatId} className="e-workspace__chat" aria-label="Chat" hidden={hidden}>
-          <div className="e-workspace__head">
-            <h2 className="e-workspace__title">Chat</h2>
-            <IconButton
-              ref={hideButton}
-              icon="panel-left-close"
-              label="Hide chat"
-              size="sm"
-              aria-controls={chatId}
-              aria-expanded
-              onClick={() => setHidden(true)}
-            />
+    <div
+      ref={root}
+      className="conversation-layout conversation-workspace"
+      style={style}
+      data-layout={layout}
+      data-mode={mode}
+      aria-label={label}
+      role="region"
+    >
+      <div className="conversation-layout__scroll">
+        <div className="conversation-layout__column">
+          <div className="conversation-layout__chat">
+            <div className="conversation-layout__stack">
+              {!floating && notices?.notices ? (
+                <div className="conversation-layout__notices">{notices.notices}</div>
+              ) : null}
+              {/* The log announces new messages only. A status inside it (thinking, progress) is its own live
+                  region, so its changes are announced once, by that region, and never a second time by the log.
+                  Question options sit in the reply dock, outside it, so they are never announced as messages. */}
+              <div
+                className="conversation-layout__log"
+                role="log"
+                aria-label="Conversation"
+                aria-live="polite"
+                aria-relevant="additions"
+                tabIndex={0}
+              >
+                <div className="conversation-layout__thread">{log}</div>
+              </div>
+              {panelMode && closed && (
+                <button
+                  ref={reopenCard}
+                  type="button"
+                  className="conversation-panel-card"
+                  aria-expanded={false}
+                  aria-controls={panelId}
+                  onClick={reopenPanel}
+                >
+                  <span className="conversation-panel-card__text">
+                    <span className="conversation-panel-card__title">{title}</span>
+                    <span className="conversation-panel-card__hint">Show the panel</span>
+                  </span>
+                  <Icon name="columns-2" />
+                </button>
+              )}
+            </div>
           </div>
-          {/* The log announces new messages only. A status inside it (thinking, progress) is its own live region, so
-              its changes are announced once, by that region, and never a second time by the log. */}
-          <div
-            className="e-workspace__log"
-            role="log"
-            aria-label="Conversation"
-            aria-live="polite"
-            aria-relevant="additions"
-            tabIndex={0}
-          >
-            <div className="e-workspace__thread">{log}</div>
-          </div>
-          <div className="e-workspace__reply">{reply}</div>
-        </section>
-        {!hidden && (
-          <div
-            className="e-workspace__resize"
-            role="separator"
-            aria-label="Resize chat"
-            aria-orientation="vertical"
-            aria-controls={chatId}
-            aria-valuemin={CHAT_WIDTH.min}
-            aria-valuemax={CHAT_WIDTH.max}
-            aria-valuenow={width}
-            aria-valuetext={`Chat ${width} pixels wide`}
-            tabIndex={wide ? 0 : -1}
-            data-state={dragging ? "dragging" : undefined}
-            onPointerDown={startResize}
-            onKeyDown={resizeByKey}
-          />
-        )}
+          {hasWork && (
+            <section
+              id={panelId}
+              className="conversation-panel e-focus-inset"
+              aria-label={workLabel}
+              // Focusable from code only: reopening a finished step moves focus here once its button is gone.
+              tabIndex={-1}
+              hidden={workHidden}
+              data-conversation-panel=""
+            >
+              {panelShown && (
+                <header className="conversation-panel__head">
+                  <IconButton
+                    ref={collapseButton}
+                    icon={floating ? "panel-left-open" : "panel-left-close"}
+                    label={floating ? "Show the conversation" : "Hide the conversation"}
+                    aria-expanded={!floating}
+                    disabled={!hasReply}
+                    onClick={() => setCollapsed(!preferences.collapsed)}
+                  />
+                  <p className="conversation-panel__title">{title}</p>
+                  <IconButton icon="x" label="Close the panel" onClick={closePanel} />
+                </header>
+              )}
+              <div className="conversation-panel__body conversation-work">
+                {floating && notices?.notices ? (
+                  <div className="conversation-layout__notices">{notices.notices}</div>
+                ) : null}
+                {work}
+              </div>
+              {workFooter ? (
+                <div ref={footer} className="conversation-panel__foot">
+                  {workFooter}
+                </div>
+              ) : null}
+            </section>
+          )}
+        </div>
+      </div>
+      {hasReply && (
         <div
-          ref={main}
-          className={`e-workspace__main conversation-work e-focus-inset${rowsClass}`}
-          aria-label={workLabel}
-          role="region"
-          // Focusable from code only: reopening a finished step moves focus here once its button is gone.
+          ref={dock}
+          className="conversation-dock"
+          style={dockStyle}
+          data-state={dragging ?? undefined}
+          data-conversation-dock=""
+          // Focusable from code only: a reopened step with no panel moves focus to its question here.
           tabIndex={-1}
         >
-          {notices?.notices}
-          {work}
-        </div>
-        <div ref={overlayHost} className="conversation-overlay-host" />
-        {hidden && (
-          <div className="e-workspace__show">
-            <Button
-              ref={showButton}
-              icon="panel-left-open"
-              className="workspace-show-chat"
-              aria-controls={chatId}
-              aria-expanded={false}
-              title="Show chat"
-              onClick={() => setHidden(false)}
-            >
-              Show chat
-              {unread && (
-                <span className="e-counter" aria-label="New message">
-                  1
-                </span>
-              )}
-            </Button>
+          <div className="reply-dock">
+            {floating && (
+              <div className="reply-dock__bar">
+                <button
+                  type="button"
+                  className="reply-dock__grip"
+                  aria-label="Move the reply box. Drag it, or use the arrow keys."
+                  onPointerDown={(event) => startDrag("move", event)}
+                  onKeyDown={(event) => nudge("move", event)}
+                >
+                  <span aria-hidden="true" />
+                </button>
+                <IconButton
+                  icon="panel-left-open"
+                  size="sm"
+                  label="Show the conversation"
+                  onClick={() => setCollapsed(false)}
+                />
+              </div>
+            )}
+            {floating && status ? (
+              <div className="e-thinking reply-dock__status" role="status">
+                <Spinner />
+                <span>{status}</span>
+              </div>
+            ) : null}
+            {question ? <div className="reply-question">{question}</div> : null}
+            <div ref={questionHost} className="reply-question" data-question-host="" />
+            {reply}
+            {floating && (
+              <button
+                type="button"
+                className="reply-dock__resize"
+                aria-label="Resize the reply box. Drag it, or use the arrow keys."
+                onPointerDown={(event) => startDrag("size", event)}
+                onKeyDown={(event) => nudge("size", event)}
+              />
+            )}
           </div>
-        )}
-      </div>
-    </WorkspaceContext.Provider>
+        </div>
+      )}
+    </div>
   );
 }

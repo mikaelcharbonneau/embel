@@ -433,6 +433,7 @@ function OwnedVisualDirections({
         outOfCredits: false,
         working: unresolved,
         stopLabel: "Stop drawing",
+        workingLabel: unresolved ? "Drawing three directions…" : undefined,
         stopping: unresolved && step.stopping,
         send: () => {
           if (showAssets) router.push(assetsHref);

@@ -51,23 +51,16 @@ import { accountDraftChanged, type AccountWorkspace, type GuidedInterviewInput }
 import { strategyAvailabilityMessage, strategyJobActive } from "./account-strategy-client";
 import type { VerifiedAccount } from "./account-session";
 import {
+  COMPETITOR_LIMIT,
   FoldedAnswer,
   FoldedPart,
   GuidedChoices,
-  GuidedChoicesEmpty,
-  GuidedChoicesLoading,
   GuidedStrategyReview,
   type StrategyReviewStep,
   selectedOptions,
   stageQuestions,
 } from "./guided-interview-widgets";
-import {
-  GuidedSlogan,
-  sloganDecision,
-  sloganText,
-  type SloganChoice,
-  type SloganDecision,
-} from "./guided-slogan-widget";
+import { GuidedSlogan, SloganPreview, sloganLine, sloganTyped, type SloganDecision } from "./guided-slogan-widget";
 import {
   guidedAllowance,
   guidedMessageContext,
@@ -83,7 +76,7 @@ import type { ProjectEditorForm } from "./project-editor";
 import { guidedActivity, guidedAttempts, guidedTurnAction, guidedTurnStale } from "./guided-turn-coordinator";
 import { initialWorkAreaState, projectReach, workAreaReducer, workAreaView, type WorkView } from "./guided-work-view";
 import { useStrategyJobs } from "./use-strategy-jobs";
-import { Workspace } from "./workspace-layout";
+import { Workspace, type WorkspaceMode } from "./workspace-layout";
 import {
   useReplyRegistry,
   useWorkspaceReply,
@@ -106,10 +99,11 @@ const noHash = () => "";
 const stepNotSaved = "This step could not be saved. Your conversation is kept. Reload the page to try again.";
 
 /**
- * The project conversation. At 1024 px and up it is the Workspace (decision 1): Embel's messages, the folded
- * finished steps and the reply box in the side chat, the step's work on the right. Send in the reply box is the one
- * way forward (decision 2): it confirms the chosen options, starts research or moves to the next step, with exactly
- * the same saved changes and requests the step's own button used to make.
+ * The project conversation (workspace-layout.tsx): Embel's messages and the folded finished steps, the current
+ * question attached to the reply box, and a step's results in a panel beside the conversation. Send in the reply box
+ * is the one way forward (decision 2): it confirms the chosen options, starts research or moves to the next step,
+ * with exactly the same saved changes and requests the step's own button used to make. A single-choice question
+ * answers with its click, through the same confirmation.
  */
 export function AccountGuidedInterview({
   account,
@@ -398,11 +392,12 @@ export function AccountGuidedInterview({
     }
   }
 
-  async function confirm(answer: Extract<GuidedReply, { kind: "choices" }>) {
+  /** Confirms the chosen options (Send), or the one option a single-choice question was answered with (`chosen`). */
+  async function confirm(answer: Extract<GuidedReply, { kind: "choices" }>, chosen?: string[]) {
     if (lock.current || blocked || choiceTurn?.id !== answer.turnId || state?.stage !== answer.stage) return;
-    const ids = selectedCompetitors(answer);
-    if (answer.stage === "competitors" && ids.length > 20) {
-      setError("Choose up to 20 competitors before continuing.");
+    const ids = chosen ?? selectedCompetitors(answer);
+    if (answer.stage === "competitors" && ids.length > COMPETITOR_LIMIT) {
+      setError(`Choose up to ${COMPETITOR_LIMIT} competitors before continuing.`);
       return;
     }
     const optionIds = ids.filter((id) => answer.options.some((option) => option.id === id));
@@ -431,8 +426,10 @@ export function AccountGuidedInterview({
     }
   }
 
+  /** Saves the slogan: a suggested line chosen with one click, or the person's own line typed in the reply box.
+   * True once the save is confirmed. */
   async function confirmSlogan(answer: Extract<GuidedReply, { kind: "choices" }>, decision: SloganDecision) {
-    if (lock.current || blocked || choiceTurn?.id !== answer.turnId || state?.stage !== "slogan") return;
+    if (lock.current || blocked || choiceTurn?.id !== answer.turnId || state?.stage !== "slogan") return false;
     lock.current = true;
     setWorking(true);
     setError(null);
@@ -445,9 +442,10 @@ export function AccountGuidedInterview({
         ownSlogan: "own" in decision ? decision.own : undefined,
         now,
       });
-      await persist(next);
+      return Boolean(await persist(next));
     } catch (cause) {
       if (mounted.current) setError(cause instanceof Error ? cause.message : "Your slogan could not be saved.");
+      return false;
     } finally {
       lock.current = false;
       if (mounted.current) setWorking(false);
@@ -826,17 +824,18 @@ export function AccountGuidedInterview({
   }
   useConversationSteps(reached, barStep, sections);
 
-  // Steps in the work area report their reply box action, result rows and folded summaries here.
+  // The steps the conversation shows report their reply box action, their results and folded summaries here.
   const replyRegistry = useReplyRegistry();
   const [chatSlot, setChatSlot] = useState<HTMLDivElement | null>(null);
-  const [overlayHost, setOverlayHost] = useState<HTMLDivElement | null>(null);
-  const [rowOwners, setRowOwners] = useState<ReadonlyMap<symbol, 1 | 2>>(new Map());
+  // The question attached to the reply box, for the steps that render theirs with a portal (names, logo types).
+  const [questionSlot, setQuestionSlot] = useState<HTMLDivElement | null>(null);
+  const [resultOwners, setResultOwners] = useState<ReadonlySet<symbol>>(new Set());
   const [summaries, setSummaries] = useState<Partial<Record<WorkspaceSummaryStep, WorkspaceStepSummary>>>({});
-  const setRows = useCallback((owner: symbol, rows: 1 | 2 | null) => {
-    setRowOwners((previous) => {
-      if ((previous.get(owner) ?? null) === rows) return previous;
-      const next = new Map(previous);
-      if (rows) next.set(owner, rows);
+  const setResults = useCallback((owner: symbol, shown: boolean) => {
+    setResultOwners((previous) => {
+      if (previous.has(owner) === shown) return previous;
+      const next = new Set(previous);
+      if (shown) next.add(owner);
       else next.delete(owner);
       return next;
     });
@@ -862,12 +861,15 @@ export function AccountGuidedInterview({
     });
   }, []);
   const slots = useMemo(
-    () => ({ chat: chatSlot, overlay: overlayHost, setRows, setSummary, setMessage }),
-    [chatSlot, overlayHost, setRows, setSummary, setMessage],
+    () => ({ chat: chatSlot, question: questionSlot, setResults, setSummary, setMessage }),
+    [chatSlot, questionSlot, setResults, setSummary, setMessage],
   );
-  const rows = [...rowOwners.values()].at(-1);
+  const stepResultsShown = resultOwners.size > 0;
+  // The names render into their host with a portal; once they are there, the conversation opens its panel for them.
+  const namesShown = useHasChildren(namingResults);
   const [likes, setLikes] = useState<number | null>(null);
-  const [sloganChoice, setSloganChoice] = useState<SloganChoice | null>(null);
+  // The slogan option whose one-click answer is being saved.
+  const [sloganChosen, setSloganChosen] = useState<{ turnId: string; optionId: string } | null>(null);
   // The Logo and Creative direction steps hand their reply box (chips, Send, Stop) to the conversation.
   const [stepReply, setStepReply] = useState<StepReply | null>(null);
 
@@ -876,7 +878,9 @@ export function AccountGuidedInterview({
   useEffect(() => {
     if (!focusWorkAfterReopen.current) return;
     focusWorkAfterReopen.current = false;
-    root.current?.querySelector<HTMLElement>(".e-workspace__main")?.focus();
+    // The step's results in the panel, or, for a step that asks a question first, the reply box it is attached to.
+    const panel = root.current?.querySelector<HTMLElement>("[data-conversation-panel]:not([hidden])");
+    (panel ?? root.current?.querySelector<HTMLElement>("[data-conversation-dock]"))?.focus();
   }, [view, reopened, namingReopened]);
   const showSection = useEffectEvent((step: JourneyStepId) => {
     const section = document.getElementById(journeySectionId(step));
@@ -1430,71 +1434,71 @@ export function AccountGuidedInterview({
     </>
   );
 
-  // ----- The work area -----
-  const workStage: GuidedStage =
-    currentTurn?.stage ?? (state?.stage && state.stage !== "complete" ? state.stage : "competitors");
-  const choicesWork = (() => {
-    if (choiceReply?.kind === "choices")
-      return (
-        <GuidedChoices
-          projectId={saved.id}
-          reply={choiceReply}
-          selectedIds={selectedCompetitors(choiceReply)}
-          additionalControls={
-            choiceReply.stage === "competitors" ? (
-              <CompetitorWidgetControls
-                draft={competitorDraft}
-                onDraft={(value) => changeInput((previous) => ({ ...previous, competitorDraft: value }))}
-                onAdd={() => addCompetitor(choiceReply)}
-                onMore={() => void moreCompetitors(choiceReply)}
-                disabled={Boolean(blocked)}
-                canGenerate={!requestBlocked && Boolean(guidedAllowance(availability, "strategy.competitors"))}
-                generating={active}
-              />
-            ) : undefined
-          }
-          retainedOptions={choiceReply.stage === "competitors" ? retainedOptions(choiceReply) : undefined}
-          onSelectionChange={(ids) => setSelection({ turnId: choiceReply.turnId, ids })}
-          disabled={Boolean(blocked)}
-        />
-      );
-    const stage = workStage;
-    const title = stage === "competitors" ? "Competitors" : undefined;
-    if (embelWorking || (state && !problem && pendingStage))
-      return <GuidedChoicesLoading stage={stage} title={title} />;
-    if (!state && saved.scope !== "complete_brand") return null;
-    return <GuidedChoicesEmpty stage={stage} title={title} research={stage === "competitors"} />;
-  })();
-  const sloganWork =
-    sloganReply?.kind === "choices" && sloganTurn ? (
+  // ----- The question attached to the reply box -----
+  // Options appear only once they are ready: while Embel researches or writes, the conversation says so and Stop
+  // takes Send's place.
+  const choiceQuestion =
+    view === "choices" && choiceReply?.kind === "choices" && !embelWorking ? (
+      <GuidedChoices
+        projectId={saved.id}
+        reply={choiceReply}
+        selectedIds={selectedCompetitors(choiceReply)}
+        additionalControls={
+          choiceReply.stage === "competitors" ? (
+            <CompetitorWidgetControls
+              draft={competitorDraft}
+              onDraft={(value) => changeInput((previous) => ({ ...previous, competitorDraft: value }))}
+              onAdd={() => addCompetitor(choiceReply)}
+              onMore={() => void moreCompetitors(choiceReply)}
+              disabled={Boolean(blocked)}
+              canGenerate={!requestBlocked && Boolean(guidedAllowance(availability, "strategy.competitors"))}
+              generating={active}
+            />
+          ) : undefined
+        }
+        retainedOptions={choiceReply.stage === "competitors" ? retainedOptions(choiceReply) : undefined}
+        onSelectionChange={(ids) => {
+          setSelection({ turnId: choiceReply.turnId, ids });
+          // A single-choice question answers with its click, exactly as Send would confirm it.
+          if (choiceReply.selectionMode === "single" && ids.length) void confirm(choiceReply, ids);
+        }}
+        disabled={Boolean(blocked)}
+      />
+    ) : null;
+  const sloganReady = view === "slogan" && sloganReply?.kind === "choices" && sloganTurn && !embelWorking;
+  const sloganQuestion =
+    sloganReady && sloganReply?.kind === "choices" && sloganTurn ? (
       <GuidedSlogan
         reply={sloganReply}
-        brandName={brandName}
-        choice={
-          sloganChoice?.turnId === sloganTurn.id ? sloganChoice : { turnId: sloganTurn.id, chosen: null, own: "" }
-        }
-        onChoice={setSloganChoice}
+        chosen={sloganChosen?.turnId === sloganTurn.id ? sloganChosen.optionId : null}
+        onChoose={(optionId) => {
+          if (lock.current || blocked) return;
+          setSloganChosen({ turnId: sloganTurn.id, optionId });
+          void confirmSlogan(sloganReply, { optionId }).then((savedSlogan) => {
+            if (!savedSlogan && mounted.current) setSloganChosen(null);
+          });
+        }}
         disabled={Boolean(blocked)}
-        onSkip={() => void skipSlogan(sloganTurn.id)}
         onMore={() => void moreSlogans()}
         canMore={!requestBlocked && Boolean(guidedAllowance(availability, "strategy.reformulate"))}
       />
-    ) : embelWorking ? (
-      <GuidedChoicesLoading stage="slogan" />
-    ) : strategyReview ? (
-      <GuidedStrategyReview
-        step={strategyReview}
-        disabled={Boolean(blocked)}
-        onReview={() => {
-          if (strategyReview === "brief") dispatchWorkArea({ type: "opened_brief", fromNaming: false });
-          else void revisit(strategyReview, turnOf(strategyReview)?.userMessageId ?? null);
-        }}
-      />
-    ) : !problem ? (
-      <GuidedChoicesLoading stage="slogan" />
-    ) : (
-      <GuidedChoicesEmpty stage="slogan" />
-    );
+    ) : null;
+  const question = choiceQuestion ?? sloganQuestion;
+
+  // ----- What the step shows beside the conversation (under it in question mode and below 1024 px) -----
+  const typedSlogan = view === "slogan" ? sloganTyped(prompt) : null;
+  const sloganWork = sloganReady ? (
+    <SloganPreview brandName={brandName} line={typedSlogan && "own" in typedSlogan ? typedSlogan.own : null} />
+  ) : strategyReview && !embelWorking ? (
+    <GuidedStrategyReview
+      step={strategyReview}
+      disabled={Boolean(blocked)}
+      onReview={() => {
+        if (strategyReview === "brief") dispatchWorkArea({ type: "opened_brief", fromNaming: false });
+        else void revisit(strategyReview, turnOf(strategyReview)?.userMessageId ?? null);
+      }}
+    />
+  ) : null;
   const work =
     view === "naming" ? (
       <div ref={setNamingResults} className="guided-naming-results" />
@@ -1522,9 +1526,28 @@ export function AccountGuidedInterview({
           onReplyChange={setStepReply}
         />
       </div>
-    ) : (
-      choicesWork
-    );
+    ) : null;
+  // Questions sit in one centred column; a step with results opens them in the panel beside the conversation. The
+  // names and the logo concepts ask their questions first and open the panel once their results are on screen.
+  const mode: WorkspaceMode =
+    view === "inspiration" ||
+    view === "directions" ||
+    (view === "naming" && namesShown) ||
+    (view === "logo" && stepResultsShown)
+      ? "panel"
+      : "question";
+  const workTitle =
+    view === "naming"
+      ? "Names"
+      : view === "inspiration"
+        ? "Inspiration"
+        : view === "logo"
+          ? "Logo concepts"
+          : view === "directions"
+            ? brandShown
+              ? "Your brand"
+              : "Creative directions"
+            : undefined;
 
   // ----- The reply box: Send is the one way forward -----
   const nextStepName: Record<GuidedStage, string> = {
@@ -1542,7 +1565,7 @@ export function AccountGuidedInterview({
     slogan: "Slogan",
   };
   const stopControl: WorkspaceReplyAction["working"] = embelWorking
-    ? { label: researching ? "Stop research" : "Stop response", onStop: stop, stopping }
+    ? { label: researching ? "Stop research" : "Stop response", onStop: stop, stopping, status: thinkingLabel }
     : undefined;
   const ownAction: WorkspaceReplyAction | null = (() => {
     if (stopControl) return { working: stopControl };
@@ -1568,13 +1591,27 @@ export function AccountGuidedInterview({
       };
     }
     if (view === "slogan" && sloganReply?.kind === "choices" && sloganTurn) {
-      const choice = sloganChoice?.turnId === sloganTurn.id ? sloganChoice : null;
-      const decision = sloganDecision(choice);
-      const line = sloganText(sloganReply, choice);
+      const chosenLine = sloganChosen?.turnId === sloganTurn.id ? sloganLine(sloganReply, sloganChosen.optionId) : null;
+      // Typed text is the person's own slogan, unless it is a question for Embel; nothing typed skips the slogan.
       return {
-        chips: line ? [`Slogan: ${line}`] : [],
-        label: "Continue to Identity",
-        onSend: decision && !blocked ? () => void confirmSlogan(sloganReply, decision) : undefined,
+        chips: chosenLine ? [`Slogan: ${chosenLine}`] : [],
+        placeholder: "Write your own slogan, or ask a question…",
+        label: "Skip the slogan",
+        textLabel: typedSlogan && "question" in typedSlogan ? undefined : "Use this slogan",
+        onSend: !blocked ? () => void skipSlogan(sloganTurn.id) : undefined,
+        onSendText: async (text: string) => {
+          const typed = sloganTyped(text);
+          if (!typed) return false;
+          if ("question" in typed) {
+            await send();
+            return false;
+          }
+          if ("tooLong" in typed) {
+            setError(typed.tooLong);
+            return false;
+          }
+          return confirmSlogan(sloganReply, { own: typed.own });
+        },
       };
     }
     if (view === "choices" && !state && saved.scope === "complete_brand")
@@ -1606,6 +1643,9 @@ export function AccountGuidedInterview({
   const action = replyRegistry.action ?? stepAction ?? ownAction ?? replyRegistry.fallback;
   // While the names are open, typed text is naming guidance, sent only through the naming step's own handler.
   const namingText = namingOpen && !action?.onSendText;
+  // The project page has no Saved indicator any more: a save that is under way or did not go through shows here.
+  // "Saved" is never said (docs/state-machines.md, J3).
+  const saveNotice = storage.saveLabel && storage.saveLabel !== "Saved" ? storage.saveLabel : undefined;
   const replyBox = (
     <section className="conversation-reply" aria-label={namingOpen ? "Naming composer" : "Strategy composer"}>
       <WorkspaceReplyBox
@@ -1624,7 +1664,7 @@ export function AccountGuidedInterview({
         }
         readOnly={namingText || pending}
         textDisabled={namingOpen ? namingText : Boolean(blocked)}
-        notice={busy ? <span role="status">{storage.saveLabel}</span> : undefined}
+        notice={saveNotice}
         attach={chatFiles}
       />
     </section>
@@ -1640,12 +1680,16 @@ export function AccountGuidedInterview({
           <Workspace
             log={chatLog}
             reply={hasComposer ? replyBox : null}
+            question={question}
+            questionHost={setQuestionSlot}
             work={work}
             workLabel={`${viewStep === "identity" ? "Identity" : viewStep === "voice" ? "Voice" : "Strategy"} work`}
-            rows={view === "logo" || view === "directions" ? rows : undefined}
-            fill={view === "inspiration"}
-            logKey={JSON.stringify([liveItems.length, Boolean(statusMessage), Boolean(problem), view])}
-            overlayHost={setOverlayHost}
+            workTitle={workTitle}
+            mode={mode}
+            // The names' host stays out of sight until the names are in it.
+            inlineWork={view !== "naming"}
+            panelKey={`${view}:${reopened ?? ""}`}
+            status={action?.working ? (action.working.status ?? "Embel is working…") : null}
           />
           {finished && view === "directions" && <FinishedBrandReply href={`${projectBase}/logo/deliverables`} />}
           {identityShown && likes === null && view !== "inspiration" && (
@@ -1657,12 +1701,13 @@ export function AccountGuidedInterview({
               inline={{
                 messages: namingMessages,
                 results: namingResults,
+                question: questionSlot,
                 composer: null,
                 reply: "workspace",
                 onQuestion: ignoreNamingQuestion,
                 onCanvas: ignoreNamingCanvas,
-                // Name details open over the work area, not modal, so the chat stays usable.
-                overlay: overlayHost,
+                // No overlay host: name details open as a modal dialog over the whole window.
+                overlay: undefined,
                 onNameConfirmed: closeNaming,
               }}
             />
@@ -1673,8 +1718,27 @@ export function AccountGuidedInterview({
   );
 }
 
-// The Workspace's reply box serves every naming question, and the names always sit in the work area.
+// The conversation's reply box serves every naming question; the names open in the panel beside the conversation.
 const ignoreNamingQuestion = () => undefined;
+
+const noSubscription = () => () => undefined;
+/** Whether an element holds any element, followed as children come and go (a portal filling a host). */
+function useHasChildren(host: HTMLElement | null) {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (!host || typeof MutationObserver === "undefined") return noSubscription();
+      const observer = new MutationObserver(onChange);
+      observer.observe(host, { childList: true });
+      return () => observer.disconnect();
+    },
+    [host],
+  );
+  return useSyncExternalStore(
+    host ? subscribe : noSubscription,
+    () => Boolean(host && host.childElementCount > 0),
+    () => false,
+  );
+}
 const ignoreNamingCanvas = () => undefined;
 
 /** A finished brand's Send goes to Assets, unless the step on screen offers its own. */

@@ -24,39 +24,67 @@ export function toggleLogoType(value: readonly LogoType[], type: LogoType): Logo
 
 /** Identity · Logo: the kinds of logo the six concepts are spread across, as choice cards (choose any that apply).
  * The choice edits the saved brief, which saves on its own as on the brief form. `note` is the no-credits note;
- * `action` is the start button when the step has its own (no Send-driven reply box). */
+ * `action` is the start button when the step has its own (no Send-driven reply box). With `attached` it is laid out
+ * as the question attached to the conversation's reply box (`reply-question` blocks), and Send starts the drawing. */
 export function LogoTypesQuestion({
   value,
   onChange,
   disabled = false,
   action,
   note,
+  attached = false,
 }: {
   value: readonly LogoType[];
   onChange?: (types: LogoType[]) => void;
   disabled?: boolean;
   action?: ReactNode;
   note?: ReactNode;
+  attached?: boolean;
 }) {
   const id = useId();
+  const title = "Which logo types should I explore?";
+  const cards = logoTypeSchema.options.map((type) => (
+    <ChoiceCard
+      key={type}
+      multiple
+      name={`${id}-logo-types`}
+      value={type}
+      title={LOGO_TYPE_LABELS[type]}
+      description={descriptions[type]}
+      checked={value.includes(type)}
+      disabled={disabled || !onChange}
+      onChange={() => onChange?.(toggleLogoType(value, type))}
+    />
+  ));
+  if (attached)
+    return (
+      <>
+        <div className="reply-question__head">
+          <div className="reply-question__heading">
+            <p className="reply-question__title" id={`${id}-title`}>
+              {title}
+            </p>
+            <p className="reply-question__hint">Choose any that apply, then press Send.</p>
+          </div>
+          <span className="reply-question__meta">{value.length} chosen</span>
+        </div>
+        <div className="reply-question__body">
+          <fieldset className={styles.typesQuestion} aria-labelledby={`${id}-title`}>
+            <div className={styles.typesGrid}>{cards}</div>
+          </fieldset>
+        </div>
+        {note || action ? (
+          <div className="reply-question__foot">
+            {note}
+            {action}
+          </div>
+        ) : null}
+      </>
+    );
   return (
     <fieldset className={styles.typesQuestion}>
-      <legend className={styles.stepTitle}>Which logo types should I explore?</legend>
-      <div className={styles.typesGrid}>
-        {logoTypeSchema.options.map((type) => (
-          <ChoiceCard
-            key={type}
-            multiple
-            name={`${id}-logo-types`}
-            value={type}
-            title={LOGO_TYPE_LABELS[type]}
-            description={descriptions[type]}
-            checked={value.includes(type)}
-            disabled={disabled || !onChange}
-            onChange={() => onChange?.(toggleLogoType(value, type))}
-          />
-        ))}
-      </div>
+      <legend className={styles.stepTitle}>{title}</legend>
+      <div className={styles.typesGrid}>{cards}</div>
       {note}
       {action && <div className={styles.typesFooter}>{action}</div>}
     </fieldset>

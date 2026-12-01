@@ -808,11 +808,8 @@
   border-top: 1px solid var(--color-border);
 }
 
-/* ---------- Project conversation: the Workspace (decision 1) ----------
-   Built on the design system's e-workspace classes. Wide (1024 px and up, at least 600 px tall): the Workspace is
-   the window, fixed under the project bar, so the chat and the work scroll on their own whatever the page around it
-   does. Shorter windows scroll as one page. Below 1024 px: one column, the conversation, then the work, then the
-   reply box docked at the bottom. */
+/* ---------- The brand conversation: its messages, folded steps, questions and reply box ----------
+   The layout itself (the centred column, the side chat and panel, the floating reply box) is further down. */
 .conversation-workspace .e-turn {
   grid-template-columns: minmax(0, 1fr);
   animation: none;
@@ -831,13 +828,6 @@
 .conversation-workspace .guided-brief-editor {
   flex: none;
   margin: calc(var(--space-1) * -1) calc(var(--space-1) * -1) 0 0;
-}
-.conversation-workspace .e-workspace__chat[hidden] {
-  display: none;
-}
-.workspace-show-chat {
-  box-shadow: var(--shadow-raised);
-  border-radius: var(--radius-pill);
 }
 .conversation-section:empty {
   display: none;
@@ -960,7 +950,7 @@
   left: var(--space-1);
   width: var(--space-1);
   height: var(--space-1);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-round);
   background: var(--color-text-muted);
   translate: 0 -50%;
 }
@@ -989,12 +979,6 @@
 .e-choice--leading > .e-choice__leading {
   grid-row: 1 / span 3;
   align-self: start;
-}
-/* A list step (competitors) reads as one centred column under the project bar, not edge to edge. */
-.conversation-step--list {
-  width: 100%;
-  max-width: var(--container-reading);
-  margin-inline: auto;
 }
 /* A competitor is one card: the choice, then its links. The links sit outside the label (a link inside a label
    would be a control inside a control), so the wrapper draws the card and the label inside it has no frame. */
@@ -1090,103 +1074,435 @@
   display: none;
 }
 
-/* the steps of other parts (names, logo, directions, inspiration) fill the work area's width */
+/* the steps of other parts (names, logo, directions, inspiration) fill the panel's width */
 .conversation-work > .guided-naming-results:empty {
   display: none;
 }
 .inspiration-in-workspace {
   min-width: 0;
 }
-
-@media (min-width: 1024px) {
-  /* text options three across while the chat is at its default width; the work area is the container */
-  .guided-choices .e-grid-choices {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@container work (max-width: 639px) {
-  .guided-choices .e-grid-choices {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (min-width: 1024px) and (min-height: 600px) {
-  .conversation-workspace.e-workspace {
-    position: fixed;
-    inset: 0;
-    z-index: var(--z-base);
-    height: auto;
-    margin: 0;
-    padding-top: var(--nav-offset);
-  }
-}
-@media (min-width: 1024px) and (max-height: 599px) {
-  .conversation-workspace.e-workspace {
-    margin-top: 0;
-  }
-  .conversation-workspace .e-workspace__main {
-    padding-top: var(--space-8);
-  }
-}
-/* the project bar centres over the work area while the chat is shown; its empty sides let presses through */
-@media (min-width: 1024px) {
-  html[data-workspace="chat"] .e-nav-wrap {
-    padding-left: calc(var(--nav-offset) + var(--workspace-chat-width) + var(--space-gutter));
-    padding-right: var(--space-gutter);
-  }
-}
-@media (min-width: 1024px) and (max-width: 1279px) {
-  html[data-workspace="chat"] .e-steps {
-    display: none;
-  }
-  html[data-workspace="chat"] .e-steps-compact {
-    display: inline-flex;
-  }
-}
-@media (max-width: 1023px) {
-  .conversation-workspace.e-workspace {
-    gap: var(--space-6);
-    padding-bottom: var(--space-4);
-  }
-  .conversation-workspace .e-workspace__chat {
-    display: contents;
-  }
-  .conversation-workspace .e-workspace__head,
-  .conversation-workspace .e-workspace__resize {
-    display: none;
-  }
-  .conversation-workspace .e-workspace__log {
-    order: 1;
-    display: block;
-    padding: 0;
-    overflow: visible;
-  }
-  .conversation-workspace .e-workspace__main {
-    order: 2;
-    padding: 0;
-  }
-  .conversation-workspace .e-workspace__reply {
-    order: 3;
-    position: sticky;
-    bottom: var(--space-4);
-    z-index: var(--z-sticky);
-    padding: 0;
-    border: 0;
-  }
-  .conversation-workspace .e-workspace__reply .e-composer {
-    border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-raised);
-  }
-}
-@media (max-width: 1023px) and (max-height: 599px) {
-  .conversation-workspace .e-workspace__reply {
-    position: static;
-  }
-}
-.conversation-overlay-host {
-  display: contents;
+/* text options two or three across, as the dock's width allows */
+.reply-question .guided-choices .e-grid-choices {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
 }
 .workspace-reply__remove {
   margin-right: calc(var(--space-2) * -1);
+}
+
+/* ---------- The conversation layout ----------
+   It fills the content column beside the sidebar and scrolls inside itself; nothing is fixed to the window.
+   - column: one centred column, the messages above and the reply dock pinned at the bottom. At 1024 px and up the
+     messages keep to their end as new ones arrive; below it the step's results follow the messages.
+   - split (1024 px and up, a step with results): the side chat on the left, the results in a panel on the right.
+   - float (1024 px and up): the conversation is hidden, the panel takes the width and the reply box floats over it. */
+.conversation-layout {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-bg-canvas);
+}
+.conversation-layout__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.conversation-layout__column {
+  display: grid;
+  align-content: start;
+  gap: var(--space-8);
+  width: 100%;
+  max-width: calc(var(--container-reading) + var(--space-gutter) * 2);
+  margin-inline: auto;
+  padding: var(--space-12) var(--space-gutter) var(--space-8);
+  box-sizing: border-box;
+}
+.conversation-layout__stack {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.conversation-layout__notices {
+  display: grid;
+  gap: var(--space-3);
+}
+.conversation-layout__notices .project-read-notice {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-paper);
+}
+.conversation-layout__log {
+  min-width: 0;
+}
+.conversation-layout__log:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--space-2);
+  border-radius: var(--radius-inset);
+}
+.conversation-layout__thread {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.conversation-layout .e-turn--user .e-turn__bubble {
+  border: 0;
+  border-radius: var(--radius-control);
+}
+.conversation-panel[hidden] {
+  display: none;
+}
+.conversation-panel:focus {
+  outline: none;
+}
+.conversation-panel__body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* The reply dock: the attached question and the reply box, one bordered surface. */
+.conversation-dock {
+  position: relative;
+  z-index: var(--z-sticky);
+  flex: none;
+  width: 100%;
+  max-width: calc(var(--container-reading) + var(--space-gutter) * 2);
+  margin-inline: auto;
+  padding: 0 var(--space-gutter) var(--space-4);
+  box-sizing: border-box;
+  padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+}
+.conversation-dock:focus {
+  outline: none;
+}
+/* the messages fade out above the dock instead of ending at an edge */
+.conversation-dock::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--space-6) * -1) var(--space-gutter) 100%;
+  background: linear-gradient(to bottom, transparent, var(--color-bg-canvas));
+  pointer-events: none;
+}
+.reply-dock {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-paper);
+  transition: border-color var(--duration-fast) ease;
+}
+.reply-dock:has(textarea:focus-visible) {
+  border-color: var(--color-border-selected);
+}
+/* the reply box inside the dock draws no frame of its own */
+.reply-dock > .conversation-reply > .workspace-reply,
+.reply-dock > .workspace-reply {
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.reply-dock .workspace-reply:has(textarea:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+/* The question attached to the reply box: a head (title, hint, count), the options scrolling inside, a row of
+   secondary actions, then a hairline above the reply box. It is out of sight while it holds nothing. */
+.reply-question {
+  display: grid;
+  min-width: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.reply-question:empty {
+  display: none;
+}
+.reply-question__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+}
+.reply-question__heading {
+  display: grid;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.reply-question__title {
+  margin: 0;
+  font: var(--text-label);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-text);
+}
+.reply-question__hint {
+  margin: 0;
+  font: var(--text-small);
+  color: var(--color-text-muted);
+}
+.reply-question__meta {
+  font: var(--text-small);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.reply-question__body {
+  min-width: 0;
+  max-height: clamp(8rem, calc(var(--conversation-height, 100dvh) * 0.44), 30rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+.reply-question__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+}
+.reply-question__foot:empty {
+  display: none;
+}
+.reply-question__foot > .competitor-widget-controls {
+  flex: 1 1 100%;
+}
+@media (max-height: 700px) {
+  .reply-question__body {
+    max-height: clamp(6rem, calc(var(--conversation-height, 100dvh) * 0.32), 20rem);
+  }
+}
+
+/* A small card at the end of the messages reopens a closed panel. */
+.conversation-panel-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-paper);
+  color: var(--color-text);
+  font: var(--text-label);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) ease;
+}
+.conversation-panel-card:hover {
+  border-color: var(--color-border-strong);
+}
+.conversation-panel-card:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+.conversation-panel-card__text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.conversation-panel-card__hint {
+  font: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+/* The floating reply box's grip, status line and resize corner. */
+.reply-dock__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) 0 var(--space-3);
+}
+.reply-dock__grip {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  height: var(--space-8);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+.reply-dock__grip > span {
+  width: 36px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--color-border-control);
+  transition: background-color var(--duration-fast) ease;
+}
+.reply-dock__grip:hover > span,
+.reply-dock__grip:focus-visible > span,
+.conversation-dock[data-state="move"] .reply-dock__grip > span {
+  background: var(--color-accent);
+}
+.reply-dock__grip:focus-visible,
+.reply-dock__resize:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+.conversation-dock[data-state="move"] .reply-dock__grip {
+  cursor: grabbing;
+}
+.reply-dock__status {
+  padding: 0 var(--space-4);
+  font: var(--text-small);
+  color: var(--color-text-muted);
+}
+.reply-dock__resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--space-5);
+  height: var(--space-5);
+  padding: 0;
+  border: 0;
+  border-radius: 0 0 calc(var(--radius-control) - 1px) 0;
+  background: linear-gradient(
+    135deg,
+    transparent 0 56%,
+    var(--color-border-control) 56% 63%,
+    transparent 63% 73%,
+    var(--color-border-control) 73% 80%,
+    transparent 80%
+  );
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+/* Wide: the messages keep to their end as new ones arrive (the column sits at the start of a reversed scroller and
+   takes the free space below it, so a short conversation still starts at the top). */
+@media (min-width: 1024px) {
+  .conversation-layout[data-layout="column"] .conversation-layout__scroll {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .conversation-layout[data-layout="column"] .conversation-layout__column {
+    flex: none;
+    margin-bottom: auto;
+  }
+
+  /* split: the side chat on the left, the panel on the right */
+  .conversation-layout[data-layout="split"],
+  .conversation-layout[data-layout="float"] {
+    display: grid;
+    grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .conversation-layout[data-layout="split"] :is(.conversation-layout__scroll, .conversation-layout__column),
+  .conversation-layout[data-layout="float"] :is(.conversation-layout__scroll, .conversation-layout__column) {
+    display: contents;
+  }
+  .conversation-layout[data-layout="split"] .conversation-layout__chat {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column-reverse;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-8) var(--space-6) var(--space-6);
+  }
+  .conversation-layout[data-layout="split"] .conversation-layout__stack {
+    flex: none;
+    margin-bottom: auto;
+  }
+  .conversation-layout[data-layout="split"] .conversation-dock {
+    grid-column: 1;
+    grid-row: 2;
+    max-width: none;
+    padding: 0 var(--space-6) var(--space-4);
+  }
+  .conversation-layout[data-layout="split"] .conversation-dock::before {
+    inset-inline: var(--space-6);
+  }
+  .conversation-layout[data-layout="split"] .conversation-panel,
+  .conversation-layout[data-layout="float"] .conversation-panel {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    margin: var(--space-4) var(--space-4) var(--space-4) 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    background: var(--color-bg-paper);
+    overflow: hidden;
+  }
+  .conversation-panel__head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .conversation-panel__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font: var(--text-label);
+    font-weight: var(--font-weight-semibold, 600);
+  }
+  .conversation-layout:is([data-layout="split"], [data-layout="float"]) .conversation-panel__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-5);
+  }
+  .conversation-panel__foot {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-3) var(--space-5);
+    border-top: 1px solid var(--color-border);
+  }
+
+  /* float: the conversation is hidden; the panel takes the width and the reply box floats over it */
+  .conversation-layout[data-layout="float"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .conversation-layout[data-layout="float"] .conversation-layout__chat {
+    display: none;
+  }
+  .conversation-layout[data-layout="float"] .conversation-panel {
+    grid-column: 1;
+    margin-left: var(--space-4);
+  }
+  .conversation-layout[data-layout="float"] .conversation-panel__body {
+    padding-bottom: calc(var(--space-24) * 2);
+  }
+  .conversation-layout[data-layout="float"] .conversation-dock {
+    position: absolute;
+    z-index: calc(var(--z-sticky) + 2);
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .conversation-layout[data-layout="float"] .conversation-dock::before {
+    content: none;
+  }
+  .conversation-layout[data-layout="float"] .reply-dock {
+    box-shadow: var(--shadow-overlay);
+  }
+  .conversation-layout[data-layout="float"] .workspace-reply textarea {
+    min-height: var(--reply-text-height, var(--space-6));
+  }
 }
 
 /* Files attached to the first prompt, under it in the conversation, with what Embel read in each. */
@@ -1248,8 +1564,4 @@
 }
 .workspace-reply .home-attachment-chips {
   padding: 0;
-}
-/* a gallery (Inspiration) fills the work area's full width instead of the page-width column */
-.e-workspace__main--fill {
-  grid-template-columns: minmax(0, 1fr);
 }
