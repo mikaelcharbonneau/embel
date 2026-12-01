@@ -11,7 +11,8 @@ import {
 } from "./local-supabase";
 
 // Workspaces, part 1 (supabase/migrations/20261201200000_workspaces_foundation.sql,
-// docs/workspaces.md): every account has a first workspace whose id is the account's id, the
+// docs/workspaces.md): every existing account has a first workspace whose id is the account's id
+// (new accounts get a random one since part 3), the
 // workspace's data points at it, and nothing about it is readable or writable directly yet.
 // Synthetic local accounts on the migrated PGlite schema; no live service.
 
@@ -104,18 +105,25 @@ describe("workspaces foundation", () => {
   const call = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
     asService(async () => (await db.query<{ r: T }>(sql, params)).rows[0]!.r);
 
-  it("gives a new account its first workspace as it is created", async () => {
+  it("gives a new account its first workspace as it is created, with a random id since part 3", async () => {
     const created = randomUUID();
     await db.query("insert into auth.users(id, email_confirmed_at) values ($1, clock_timestamp())", [created]);
-    const workspace = await db.query(
-      "select id, name, created_by, free_allowance from public.workspaces where id = $1",
+    const workspace = await db.query<{ id: string; name: string; created_by: string; free_allowance: boolean }>(
+      "select id, name, created_by, free_allowance from public.workspaces where created_by = $1",
       [created],
     );
-    expect(workspace.rows).toEqual([{ id: created, name: "My workspace", created_by: created, free_allowance: true }]);
+    expect(workspace.rows).toEqual([
+      { id: expect.any(String), name: "My workspace", created_by: created, free_allowance: true },
+    ]);
+    const first = workspace.rows[0]!.id;
+    expect(first).not.toBe(created);
     expect(
-      (await db.query("select role from public.workspace_members where workspace_id = $1 and user_id = $1", [created]))
+      (await db.query("select role from public.workspace_members where workspace_id = $1 and user_id = $2", [first, created]))
         .rows,
     ).toEqual([{ role: "owner" }]);
+    expect(
+      (await db.query("select workspace_id from fluid_private.free_allowance_claims where user_id = $1", [created])).rows,
+    ).toEqual([{ workspace_id: first }]);
   });
 
   it("points the workspace's data at public.workspaces and a person's records at auth.users", async () => {

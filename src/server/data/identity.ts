@@ -66,7 +66,7 @@ export async function setIdentityPreferences(auth: AuthenticatedContext, id: str
   const result = await auth.client.rpc("set_identity_preferences", { p_project_id: id, p_input: request });
   databaseError(result.error);
   const response = stored(updateIdentityPreferencesResponseSchema, result.data);
-  if (response.session.ownerId !== auth.userId || response.session.projectId !== id) throw new ApiError("not_found");
+  if (response.session.ownerId !== auth.workspaceId || response.session.projectId !== id) throw new ApiError("not_found");
   invariant(
     response.preferences.revision === request.expectedPreferencesRevision + 1 &&
       JSON.stringify(response.preferences.preferences) === JSON.stringify(request.preferences),
@@ -165,8 +165,8 @@ const detailTransportSchema = z.strictObject({
 });
 type CurrentState = z.infer<z.ZodObject<typeof stateFields>>;
 function checkState(auth: AuthenticatedContext, id: string, state: CurrentState) {
-  if (state.project.id !== id || state.project.owner_id !== auth.userId) throw new ApiError("not_found");
-  const owned = (row: { ownerId: string; projectId: string }) => row.ownerId === auth.userId && row.projectId === id;
+  if (state.project.id !== id || state.project.owner_id !== auth.workspaceId) throw new ApiError("not_found");
+  const owned = (row: { ownerId: string; projectId: string }) => row.ownerId === auth.workspaceId && row.projectId === id;
   invariant(
     owned(state.referenceSnapshot) &&
       (!state.session || owned(state.session)) &&
@@ -177,7 +177,7 @@ function checkState(auth: AuthenticatedContext, id: string, state: CurrentState)
   );
   const preferences = state.preferences?.preferences ?? initialIdentityPreferences(state.project.context);
   return getIdentityCurrentBasis({
-    ownerId: auth.userId,
+    ownerId: auth.workspaceId,
     projectId: id,
     context: state.project.context,
     references: state.referenceSnapshot,
@@ -220,12 +220,12 @@ async function readHistory(
   verifyProofs(
     response.proofs,
     [...response.history.records, ...(response.selection ? [response.selection.system] : [])],
-    auth.userId,
+    auth.workspaceId,
     id,
   );
   invariant(JSON.stringify(response.history.query) === JSON.stringify(query));
   const systems = stored(identitySystemPageSchema, {
-    ownerId: auth.userId,
+    ownerId: auth.workspaceId,
     projectId: id,
     query,
     items: response.history.records.map((system) => summarizeIdentitySystem(system, currentBasis)),
@@ -241,7 +241,7 @@ async function logoSourceState(auth: AuthenticatedContext, id: string, systemId:
   const result = await auth.client.rpc("get_identity_logo_source", { p_project_id: id, p_system_version_id: systemId });
   databaseError(result.error);
   const source = stored(sourceStateSchema.nullable(), result.data);
-  if (source) invariant(source.sourceLogo.brief.ownerId === auth.userId && source.sourceLogo.brief.projectId === id);
+  if (source) invariant(source.sourceLogo.brief.ownerId === auth.workspaceId && source.sourceLogo.brief.projectId === id);
   return source ?? {};
 }
 export async function getProjectIdentity(auth: AuthenticatedContext, id: string, value: unknown = {}) {
@@ -251,7 +251,7 @@ export async function getProjectIdentity(auth: AuthenticatedContext, id: string,
   try {
     const runtime = lease.value;
     return stored(projectIdentityOverviewSchema, {
-      ownerId: auth.userId,
+      ownerId: auth.workspaceId,
       projectId: id,
       project: response.project,
       session: response.session,
@@ -286,10 +286,10 @@ export async function getIdentitySystem(auth: AuthenticatedContext, id: string, 
   databaseError(result.error);
   const response = stored(detailTransportSchema, result.data);
   const currentBasis = checkState(auth, id, response);
-  verifyProofs(response.proofs, [response.system], auth.userId, id);
+  verifyProofs(response.proofs, [response.system], auth.workspaceId, id);
   if (response.system.id !== systemId) throw new ApiError("not_found");
   return stored(identitySystemDetailSchema, {
-    ownerId: auth.userId,
+    ownerId: auth.workspaceId,
     projectId: id,
     system: response.system,
     currentBasis,
@@ -336,10 +336,10 @@ async function checkMutationProject(auth: AuthenticatedContext, id: string) {
     .from("projects")
     .select("id,owner_id")
     .eq("id", id)
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .maybeSingle();
   databaseError(result.error);
-  if (!result.data || result.data.id !== id || result.data.owner_id !== auth.userId) throw new ApiError("not_found");
+  if (!result.data || result.data.id !== id || result.data.owner_id !== auth.workspaceId) throw new ApiError("not_found");
 }
 export async function selectIdentitySystem(
   auth: AuthenticatedContext,

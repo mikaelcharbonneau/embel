@@ -7,7 +7,7 @@ import { selectLogoRaster } from "@/server/data/logo-workspace";
 export const dynamic = "force-dynamic";
 export async function POST(request: Request, context: { params: Promise<{ projectId: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     assertMutationOrigin(request);
     const { projectId } = await context.params;
     const input = await readJson(request, selectLogoRasterInputSchema, LOGO_MUTATION_MAX_BYTES);

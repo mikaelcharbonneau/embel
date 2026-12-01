@@ -61,7 +61,7 @@ function invariant(value: boolean): asserts value {
   if (!value) throw new ApiError("integration_unavailable");
 }
 function scope(auth: AuthenticatedContext, value: { id: string; ownerId: string }, expectedId?: string): void {
-  if (value.ownerId !== auth.userId || (expectedId !== undefined && value.id !== expectedId))
+  if (value.ownerId !== auth.workspaceId || (expectedId !== undefined && value.id !== expectedId))
     throw new ApiError("not_found");
 }
 async function rpc<T>(
@@ -114,8 +114,13 @@ async function withProjectNames<T extends { project: AssetProjectSummary }>(
 }
 export async function listAccountAssets(auth: AuthenticatedContext, value: unknown = {}) {
   const query = queryInput(assetLibraryQuerySchema, value);
-  const response = await rpc(auth, "list_account_assets", { p_query: query }, assetLibraryPageSchema);
-  if (response.ownerId !== auth.userId) throw new ApiError("not_found");
+  const response = await rpc(
+    auth,
+    "list_account_assets",
+    { p_workspace_id: auth.workspaceId, p_query: query },
+    assetLibraryPageSchema,
+  );
+  if (response.ownerId !== auth.workspaceId) throw new ApiError("not_found");
   invariant(JSON.stringify(response.query) === JSON.stringify(query));
   for (const item of response.items) checkItem(auth, item);
   return { ...response, items: await withProjectNames(auth, response.items) };

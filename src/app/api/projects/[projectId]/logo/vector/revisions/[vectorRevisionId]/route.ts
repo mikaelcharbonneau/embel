@@ -8,7 +8,7 @@ export async function GET(
   context: { params: Promise<{ projectId: string; vectorRevisionId: string }> },
 ) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const { projectId, vectorRevisionId } = await context.params;
     const services = await resolveLogoRequestServices(auth, projectId, request.signal);
     return privateJson(

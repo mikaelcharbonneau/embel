@@ -87,7 +87,7 @@ function ownSummary(auth: AuthenticatedContext, projectId: string, value: unknow
         }
       : raw,
   );
-  if (job.owner_id !== auth.userId || job.project_id !== projectId) throw new ApiError("not_found");
+  if (job.owner_id !== auth.workspaceId || job.project_id !== projectId) throw new ApiError("not_found");
   return job;
 }
 
@@ -119,7 +119,7 @@ async function withResults(
   const { data, error } = await auth.client
     .from("job_steps")
     .select("job_id,owner_id,project_id,step_key,state,output")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .in("job_id", [...ids])
     .eq("state", "succeeded")
@@ -127,7 +127,7 @@ async function withResults(
     .limit(400);
   databaseError(error);
   const steps = parseStored(z.array(stepSchema).max(400), data);
-  if (steps.some((step) => step.owner_id !== auth.userId || step.project_id !== projectId || !ids.has(step.job_id))) {
+  if (steps.some((step) => step.owner_id !== auth.workspaceId || step.project_id !== projectId || !ids.has(step.job_id))) {
     throw new ApiError("not_found");
   }
   return summaries.map((job) =>

@@ -6,7 +6,7 @@ import { assertNoLogoInputQuery, logoInputId } from "@/server/http/logo-inputs";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request, context: { params: Promise<{ projectId: string; requestKey: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const params = await context.params;
     const projectId = logoInputId(params.projectId),
       requestKey = logoInputId(params.requestKey);

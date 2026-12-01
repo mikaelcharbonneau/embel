@@ -7,7 +7,7 @@ import { ApiError } from "@/server/http/errors";
 import { getLogoDeliverables } from "@/server/data/logo-deliverables";
 export async function GET(request: Request, context: { params: Promise<{ projectId: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const search = new URL(request.url).search;
     if (search.length > 4096) throw new ApiError("invalid_input");
     const params = new URLSearchParams(search);

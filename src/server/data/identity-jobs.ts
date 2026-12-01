@@ -56,10 +56,10 @@ async function ownedProject(auth: AuthenticatedContext, id: string) {
     .from("projects")
     .select("id,owner_id")
     .eq("id", id)
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .maybeSingle();
   if (error) throw new ApiError("integration_unavailable");
-  if (!data || data.id !== id || data.owner_id !== auth.userId) throw new ApiError("not_found");
+  if (!data || data.id !== id || data.owner_id !== auth.workspaceId) throw new ApiError("not_found");
 }
 function rpcFailure(error: unknown): ApiError {
   const code = typeof error === "object" && error !== null && "code" in error ? error.code : null;
@@ -84,7 +84,7 @@ function stored<T>(schema: z.ZodType<T>, value: unknown): T {
   return parsed.data;
 }
 function scope(auth: AuthenticatedContext, projectId: string, value: { ownerId: string; projectId: string }) {
-  if (value.ownerId !== auth.userId || value.projectId !== projectId) throw new ApiError("integration_unavailable");
+  if (value.ownerId !== auth.workspaceId || value.projectId !== projectId) throw new ApiError("integration_unavailable");
 }
 /** Engine admission refusals that are final answers, not uncertain outcomes. */
 const engineRefusals: Record<string, ApiError["code"]> = {
@@ -123,7 +123,7 @@ export async function getIdentityAvailability(
   await ownedProject(auth, projectId);
   if (!(await identityEngineEnabled(auth)))
     return identityAvailabilitySchema.parse({
-      ownerId: auth.userId,
+      ownerId: auth.workspaceId,
       projectId,
       status: "unavailable",
       operation: "identity.image",
@@ -141,7 +141,7 @@ export async function getIdentityAvailability(
     !brandTextReadiness(value.sourceLogo.brief.payload.name).supported
   )
     return {
-      ownerId: auth.userId,
+      ownerId: auth.workspaceId,
       projectId,
       status: "unavailable",
       operation: "identity.image",

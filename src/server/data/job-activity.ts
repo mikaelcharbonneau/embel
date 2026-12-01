@@ -39,7 +39,7 @@ export async function listJobActivity(auth: AuthenticatedContext) {
   const activeReply = await auth.client
     .from("jobs")
     .select(columns)
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .in("state", [...activeJobStates])
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
@@ -48,26 +48,26 @@ export async function listJobActivity(auth: AuthenticatedContext) {
   const recentReply = await auth.client
     .from("jobs")
     .select(columns)
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(20);
   if (activeReply.error || recentReply.error) throw new ApiError("integration_unavailable");
   const active = verified(z.array(storedJobSchema).max(20), activeReply.data);
   const recent = verified(z.array(storedJobSchema).max(20), recentReply.data);
-  if ([...active, ...recent].some((row) => row.owner_id !== auth.userId)) throw new ApiError("integration_unavailable");
+  if ([...active, ...recent].some((row) => row.owner_id !== auth.workspaceId)) throw new ApiError("integration_unavailable");
   const projectIds = [...new Set([...active, ...recent].map((row) => row.project_id))];
-  if (!projectIds.length) return jobActivitySchema.parse({ ownerId: auth.userId, active: [], recent: [] });
+  if (!projectIds.length) return jobActivitySchema.parse({ ownerId: auth.workspaceId, active: [], recent: [] });
   const projectReply = await auth.client
     .from("projects")
     .select("id,owner_id,title,current_revision")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .in("id", projectIds)
     .limit(40);
   if (projectReply.error) throw new ApiError("integration_unavailable");
   const projects = verified(z.array(projectSchema).max(40), projectReply.data);
   if (
-    projects.some((row) => row.owner_id !== auth.userId || !projectIds.includes(row.id)) ||
+    projects.some((row) => row.owner_id !== auth.workspaceId || !projectIds.includes(row.id)) ||
     new Set(projects.map((row) => row.id)).size !== projects.length
   )
     throw new ApiError("integration_unavailable");
@@ -99,7 +99,7 @@ export async function listJobActivity(auth: AuthenticatedContext) {
     .slice(0, 20);
   const activeIds = new Set(activeRows.map((row) => row.id));
   return verified(jobActivitySchema, {
-    ownerId: auth.userId,
+    ownerId: auth.workspaceId,
     active: activeRows.map(entry),
     recent: recent.filter((row) => !activeIds.has(row.id)).map(entry),
   });

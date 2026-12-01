@@ -45,7 +45,7 @@ function competitorHosts(values: unknown[]): Set<string> {
 
 export async function GET(request: Request, context: RouteContext) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const projectId = z.uuid().safeParse((await context.params).projectId);
     const host = competitorIconHost(new URL(request.url).searchParams.get("host"));
     if (!projectId.success || !host) throw new ApiError("not_found");

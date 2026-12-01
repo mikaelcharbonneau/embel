@@ -14,7 +14,7 @@ export const runtime = "nodejs";
 export async function POST(request: Request, context: { params: Promise<{ projectId: string }> }) {
   try {
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const projectId = logoInputId((await context.params).projectId);
     assertNoLogoInputQuery(request);
     let input;

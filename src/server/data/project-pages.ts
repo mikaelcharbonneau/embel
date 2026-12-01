@@ -21,7 +21,7 @@ export async function listProjectPage(auth: AuthenticatedContext, input: unknown
   let query = auth.client
     .from("projects")
     .select("id,owner_id,scope,title,current_revision,created_at,deleted_at,lifecycle_version,deletion_requested_at")
-    .eq("owner_id", auth.userId);
+    .eq("owner_id", auth.workspaceId);
   const beforeCursor = cursor
     ? `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`
     : null;
@@ -45,7 +45,7 @@ export async function listProjectPage(auth: AuthenticatedContext, input: unknown
     !rows.success ||
     rows.data.some(
       (row) =>
-        row.owner_id !== auth.userId ||
+        row.owner_id !== auth.workspaceId ||
         row.deleted_at === undefined ||
         row.deletion_requested_at === undefined ||
         (state === "deleted"
@@ -79,7 +79,7 @@ export async function listProjectPage(auth: AuthenticatedContext, input: unknown
   if (state === "deleted" && items.some((row) => row.deletion_state === "active"))
     throw new ApiError("integration_unavailable");
   return accountProjectPageSchema.parse({
-    ownerId: auth.userId,
+    ownerId: auth.workspaceId,
     items,
     nextCursor: rows.data.length > limit ? projectCursor(items.at(-1)!) : null,
   });

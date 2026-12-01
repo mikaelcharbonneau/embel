@@ -64,7 +64,7 @@ export async function resumeNamingEngineRun(
     const { data, error } = await auth.client
       .from("generation_runs")
       .select("id,kind,status,workflow_run_id,created_at")
-      .eq("owner_id", auth.userId)
+      .eq("owner_id", auth.workspaceId)
       .eq("project_id", projectKey(projectId))
       .eq("kind", NAMING_KIND)
       .eq("id", feed.run.runId)
@@ -142,7 +142,7 @@ export async function stopNamingEngineRun(
   const active = await auth.client
     .from("generation_runs")
     .select("id")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", project)
     .eq("kind", NAMING_KIND)
     .in("status", ACTIVE_RUN_STATUSES)

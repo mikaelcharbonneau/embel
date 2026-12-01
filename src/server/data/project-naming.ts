@@ -72,10 +72,10 @@ async function rpc<T>(
 ): Promise<T> {
   const { data, error } = await auth.client.rpc(name, args);
   databaseError(error);
-  return stored(schema, normalizeNamingRows(data, auth.userId));
+  return stored(schema, normalizeNamingRows(data, auth.workspaceId));
 }
 function scope(auth: AuthenticatedContext, projectId: string, row: { ownerId: string; projectId: string }): void {
-  if (row.ownerId !== auth.userId || row.projectId !== projectId) throw new ApiError("not_found");
+  if (row.ownerId !== auth.workspaceId || row.projectId !== projectId) throw new ApiError("not_found");
 }
 function equal(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
@@ -157,7 +157,7 @@ class CandidateVerifier {
           .from("project_revisions")
           .select("project_id,owner_id,revision")
           .eq("project_id", origin.sourceProjectId)
-          .eq("owner_id", this.auth.userId)
+          .eq("owner_id", this.auth.workspaceId)
           .eq("revision", origin.sourceContextRevision)
           .maybeSingle();
         databaseError(revision.error);
@@ -165,7 +165,7 @@ class CandidateVerifier {
           z.object({ project_id: z.uuid(), owner_id: z.uuid(), revision: z.number().int().positive() }),
           revision.data,
         );
-        if (row.owner_id !== this.auth.userId || row.project_id !== origin.sourceProjectId)
+        if (row.owner_id !== this.auth.workspaceId || row.project_id !== origin.sourceProjectId)
           throw new ApiError("not_found");
         invariant(row.revision === origin.sourceContextRevision);
       } else if (origin.kind === "transform") {
@@ -238,7 +238,7 @@ export async function getProjectNaming(auth: AuthenticatedContext, projectId: st
     { p_project_id: projectId, p_query: query === undefined ? {} : input(listProjectNamesSchema, query) },
     projectNamingOverviewSchema,
   );
-  if (response.project.id !== projectId || response.project.owner_id !== auth.userId) throw new ApiError("not_found");
+  if (response.project.id !== projectId || response.project.owner_id !== auth.workspaceId) throw new ApiError("not_found");
   const verifier = new CandidateVerifier(auth);
   for (const { candidate } of response.candidates.items) await verifier.candidate(projectId, candidate.id, candidate);
   if (response.currentSelection)
@@ -254,17 +254,17 @@ export async function getCustomProjectNames(auth: AuthenticatedContext, projectI
     .from("projects")
     .select("id,owner_id")
     .eq("id", projectId)
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .maybeSingle();
   databaseError(project.error);
-  if (!project.data || project.data.id !== projectId || project.data.owner_id !== auth.userId)
+  if (!project.data || project.data.id !== projectId || project.data.owner_id !== auth.workspaceId)
     throw new ApiError("not_found");
   let read = auth.client
     .from("name_candidates")
     .select(
       "id,owner_id,project_id,value,identity_key,context_revision,strategy_basis,origin,rationale,caution,created_at",
     )
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .eq("origin->>kind", "local_import")
     .order("created_at", { ascending: true })
@@ -297,14 +297,14 @@ export async function getCustomProjectNames(auth: AuthenticatedContext, projectI
       .max(query.limit + 1),
     result.data,
   );
-  if (rows.some((row) => row.owner_id !== auth.userId || row.project_id !== projectId)) throw new ApiError("not_found");
+  if (rows.some((row) => row.owner_id !== auth.workspaceId || row.project_id !== projectId)) throw new ApiError("not_found");
   const visible = rows.slice(0, query.limit),
     ids = visible.map((row) => row.id);
   const retained = ids.length
     ? await auth.client
         .from("name_retention")
         .select("owner_id,project_id,candidate_id,revision,liked,saved,updated_at")
-        .eq("owner_id", auth.userId)
+        .eq("owner_id", auth.workspaceId)
         .eq("project_id", projectId)
         .in("candidate_id", ids)
     : { data: [], error: null };
@@ -327,7 +327,7 @@ export async function getCustomProjectNames(auth: AuthenticatedContext, projectI
   );
   if (
     retentions.some(
-      (row) => row.owner_id !== auth.userId || row.project_id !== projectId || !ids.includes(row.candidate_id),
+      (row) => row.owner_id !== auth.workspaceId || row.project_id !== projectId || !ids.includes(row.candidate_id),
     ) ||
     new Set(retentions.map((row) => row.candidate_id)).size !== retentions.length
   )
@@ -355,7 +355,7 @@ export async function getCustomProjectNames(auth: AuthenticatedContext, projectI
               createdAt: row.created_at,
             },
             retention: {
-              ownerId: auth.userId,
+              ownerId: auth.workspaceId,
               projectId,
               candidateId: row.id,
               revision: retention?.revision ?? 0,
@@ -365,7 +365,7 @@ export async function getCustomProjectNames(auth: AuthenticatedContext, projectI
             },
           },
         },
-        auth.userId,
+        auth.workspaceId,
       ),
     ).entry;
     invariant(entry.candidate.origin.kind === "local_import");
@@ -374,7 +374,7 @@ export async function getCustomProjectNames(auth: AuthenticatedContext, projectI
   }
   const last = items.at(-1)?.candidate;
   return stored(projectNamePageSchema, {
-    ownerId: auth.userId,
+    ownerId: auth.workspaceId,
     projectId,
     items,
     nextCursor: rows.length > query.limit && last ? { id: last.id, createdAt: last.createdAt } : null,

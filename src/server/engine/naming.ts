@@ -121,7 +121,7 @@ const owned = (
   projectId: string,
   rows: readonly { owner_id: string; project_id: string }[],
 ) => {
-  if (rows.some((row) => row.owner_id !== auth.userId || row.project_id !== projectId)) throw new ApiError("not_found");
+  if (rows.some((row) => row.owner_id !== auth.workspaceId || row.project_id !== projectId)) throw new ApiError("not_found");
 };
 
 const candidateRow = z.object({
@@ -156,7 +156,7 @@ export async function buildNamingRunInput(
   const session = await auth.client
     .from("naming_sessions")
     .select("owner_id,project_id,preferences_version")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .maybeSingle();
   readFailure(session.error);
@@ -166,7 +166,7 @@ export async function buildNamingRunInput(
   const saved = await auth.client
     .from("naming_preferences")
     .select("owner_id,project_id,version,preferences")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .eq("version", request.expectedPreferencesVersion)
     .maybeSingle();
@@ -180,7 +180,7 @@ export async function buildNamingRunInput(
   const liked = await auth.client
     .from("name_retention")
     .select("owner_id,project_id,candidate_id,updated_at")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .eq("liked", true)
     .order("updated_at", { ascending: false })
@@ -196,7 +196,7 @@ export async function buildNamingRunInput(
     ? await auth.client
         .from("name_candidates")
         .select(CANDIDATE_COLUMNS)
-        .eq("owner_id", auth.userId)
+        .eq("owner_id", auth.workspaceId)
         .eq("project_id", projectId)
         .in("id", wanted)
         .limit(wanted.length)
@@ -214,7 +214,7 @@ export async function buildNamingRunInput(
   const recent = await auth.client
     .from("name_candidates")
     .select(CANDIDATE_COLUMNS)
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })

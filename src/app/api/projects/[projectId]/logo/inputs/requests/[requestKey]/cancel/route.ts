@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * not_found never substitutes for this owner-authenticated transaction. */
 export async function POST(request: Request, context: { params: Promise<{ projectId: string; requestKey: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     assertMutationOrigin(request);
     const params = await context.params,
       projectId = logoInputId(params.projectId),

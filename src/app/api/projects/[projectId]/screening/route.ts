@@ -10,7 +10,7 @@ export async function GET(request: Request, context: Context) {
   try {
     const cursor = readScreeningCursor(request);
     return privateJson(
-      await getProjectScreening(await getAuthenticatedContext(), (await context.params).projectId, cursor),
+      await getProjectScreening(await getAuthenticatedContext({ projectId: (await context.params).projectId }), (await context.params).projectId, cursor),
     );
   } catch (error) {
     return errorResponse(error);
@@ -22,7 +22,7 @@ export async function POST(request: Request, context: Context) {
     if (new URL(request.url).search) throw new ApiError("invalid_input");
     const body = await readJson(request, screeningRecordInputSchema, 32768);
     return privateJson(
-      await recordProjectScreening(await getAuthenticatedContext(), (await context.params).projectId, body),
+      await recordProjectScreening(await getAuthenticatedContext({ projectId: (await context.params).projectId }), (await context.params).projectId, body),
     );
   } catch (error) {
     return errorResponse(error);

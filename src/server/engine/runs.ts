@@ -124,7 +124,7 @@ export async function admitGeneration(
   });
   databaseFailure(error);
   const run = runRowSchema.safeParse(withInputRevision(data));
-  if (!run.success || run.data.owner_id !== auth.userId || run.data.project_id !== project)
+  if (!run.success || run.data.owner_id !== auth.workspaceId || run.data.project_id !== project)
     throw new ApiError("integration_unavailable");
   return run.data;
 }
@@ -136,7 +136,7 @@ export async function findGeneration(auth: AuthenticatedContext, project: string
     .select(
       "id,owner_id,project_id,kind,status,credits,workflow_run_id,error_code,cancel_requested_at,created_at,finished_at,input_revision:input->revision",
     )
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId(project))
     .eq("idempotency_key", idempotencyKey)
     .maybeSingle();
@@ -160,7 +160,7 @@ export async function listGenerations(
     .select(
       "id,owner_id,project_id,kind,status,credits,workflow_run_id,error_code,cancel_requested_at,created_at,finished_at,input_revision:input->revision",
     )
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId(project))
     .order("created_at", { ascending: false })
     .limit(64);
@@ -174,7 +174,7 @@ export async function listGenerations(
   const outputs = await auth.client
     .from("generation_outputs")
     .select("run_id,output_key,output,created_at")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .in(
       "run_id",
       runs.map((run) => run.id),
@@ -192,13 +192,13 @@ export async function cancelGeneration(auth: AuthenticatedContext, project: stri
   const { data, error } = await auth.client.rpc("cancel_generation", { p_run_id: runId });
   databaseFailure(error);
   const run = runRowSchema.safeParse(withInputRevision(data));
-  if (!run.success || run.data.owner_id !== auth.userId || run.data.project_id !== projectId(project))
+  if (!run.success || run.data.owner_id !== auth.workspaceId || run.data.project_id !== projectId(project))
     throw new ApiError("not_found");
   return publicRun(run.data);
 }
 
 export async function getCreditSummary(auth: AuthenticatedContext) {
-  const { data, error } = await auth.client.rpc("get_credit_summary");
+  const { data, error } = await auth.client.rpc("get_credit_summary", { p_workspace_id: auth.workspaceId });
   databaseFailure(error);
   const summary = creditSummarySchema.safeParse(data);
   if (!summary.success) throw new ApiError("integration_unavailable");
@@ -208,7 +208,7 @@ export async function getCreditSummary(auth: AuthenticatedContext) {
 const catalogSchema = z.object({ kinds: z.array(z.object({ kind: generationKindSchema, enabled: z.boolean() })) });
 /** Kinds the engine currently accepts. Credits and plans stay in the catalog. */
 export async function enabledGenerationKinds(auth: AuthenticatedContext): Promise<ReadonlySet<string>> {
-  const { data, error } = await auth.client.rpc("get_generation_catalog");
+  const { data, error } = await auth.client.rpc("get_generation_catalog", { p_workspace_id: auth.workspaceId });
   databaseFailure(error);
   const catalog = catalogSchema.safeParse(data);
   if (!catalog.success) throw new ApiError("integration_unavailable");

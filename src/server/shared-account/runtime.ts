@@ -294,7 +294,7 @@ export function createSharedAccountHttpRuntime(
           signal,
         );
         const storage = createSupabasePrivateAssetStorage({
-          scope: { kind: "home", ownerId: auth.userId },
+          scope: { kind: "home", ownerId: auth.workspaceId },
           transport,
           sharedSupabaseOrigin: config.origin,
         });
