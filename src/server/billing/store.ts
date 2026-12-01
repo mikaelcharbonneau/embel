@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { PaidPlanId } from "@/domain/billing";
 
-/** The billing records, through the server-only database functions (service_role). */
+/** The billing records, through the server-only database functions (service_role). Billing belongs to a
+ * workspace: every `ownerId` here is a workspace id (the rows' `owner_id`), never a person's. */
 export interface BillingStore {
   ownerState(ownerId: string): Promise<BillingOwnerState>;
   linkCustomer(ownerId: string, customerId: string): Promise<string>;
@@ -12,7 +13,7 @@ export interface BillingStore {
   recordEvent(eventId: string, type: string): Promise<void>;
   /** `planLowered`: the plan of a live subscription dropped inside one paid period. */
   applySubscription(state: SubscriptionState): Promise<{ live: boolean; planLowered: boolean }>;
-  /** Takes the account's short Checkout claim. False when another request of the same account holds it. */
+  /** Takes the workspace's short Checkout claim. False when another request for the same workspace holds it. */
   claimCheckout(ownerId: string): Promise<boolean>;
   releaseCheckout(ownerId: string): Promise<void>;
   liveSubscriptionCount(ownerId: string): Promise<number>;
@@ -24,7 +25,14 @@ export interface BillingStore {
     periodStart: Date;
     periodEnd: Date;
   }): Promise<void>;
+  /** The Stripe customers of the workspaces a person owns, with each workspace's member count. */
+  ownedCustomers(personId: string): Promise<OwnedCustomer[]>;
 }
+
+export type OwnedCustomer = { workspaceId: string; customerId: string; memberCount: number };
+const ownedCustomersSchema = z.array(
+  z.object({ workspaceId: z.uuid(), customerId: z.string().min(1), memberCount: z.number().int().min(0) }),
+);
 
 export type SubscriptionState = {
   ownerId: string;
@@ -135,6 +143,11 @@ export function supabaseBillingStore(admin: SupabaseClient): BillingStore {
         p_period_end: input.periodEnd.toISOString(),
       });
       failure("apply_invoice", error);
+    },
+    async ownedCustomers(personId) {
+      const { data, error } = await admin.rpc("billing_owned_customers", { p_person: personId });
+      failure("owned_customers", error);
+      return ownedCustomersSchema.parse(data ?? []);
     },
   };
 }

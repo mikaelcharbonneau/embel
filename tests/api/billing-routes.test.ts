@@ -1,16 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-const mock = vi.hoisted(() => ({ context: vi.fn(), deps: vi.fn() }));
-vi.mock("@/server/auth/context", () => ({ getVerifiedAccountContext: mock.context }));
+const mock = vi.hoisted(() => ({ context: vi.fn(), deps: vi.fn(), rpc: vi.fn() }));
+// The person and the workspace come from the workspace context; the owner check is the real one, over a fake
+// database answer.
+vi.mock("@/server/billing/workspace", async (original) => ({
+  ...(await original<typeof import("@/server/billing/workspace")>()),
+  billingContext: mock.context,
+}));
 vi.mock("@/server/billing/dependencies", () => ({ billingDependencies: mock.deps }));
 import { POST as checkout } from "@/app/api/billing/checkout/route";
 import { POST as portal } from "@/app/api/billing/portal/route";
+import { GET as summaryRoute } from "@/app/api/billing/route";
 import { ApiError } from "@/server/http/errors";
 import type { BillingOwnerState, BillingStore } from "@/server/billing/store";
 
 // Obvious fakes only: no Stripe key, no network.
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+// The workspace that pays: a random id, never the person's own.
+const W = "0f3c2a5e-7b1d-4c8e-9a6f-2d4b8e1c7a93";
 const ORIGIN = "http://localhost:3105";
 
 function fakeStripe() {
@@ -73,8 +81,13 @@ function fakeStore(state: BillingOwnerState): BillingStore & {
     claimCheckout: vi.fn(async () => true),
     releaseCheckout: vi.fn(async () => undefined),
     liveSubscriptionCount: vi.fn(async () => 1),
+    ownedCustomers: vi.fn(async () => []),
   };
 }
+/** The database's answer to authorize_workspace_billing for the signed-in person. */
+const owner = () => ({ data: { workspaceId: W, email: "owner@example.invalid" }, error: null });
+const member = () => ({ data: null, error: { code: "PT403", message: "workspace_owner_required" } });
+const stranger = () => ({ data: null, error: { code: "P0002", message: "not_found" } });
 
 let stripe: ReturnType<typeof fakeStripe>;
 let store: ReturnType<typeof fakeStore>;
@@ -90,30 +103,38 @@ beforeEach(() => {
   vi.stubEnv("APP_ORIGIN", ORIGIN);
   stripe = fakeStripe();
   store = fakeStore({ customerId: null, subscription: null });
-  mock.context.mockResolvedValue({ client: {}, user: { id: A, email: "owner@example.invalid" } });
+  mock.rpc.mockImplementation(async () => owner());
+  mock.context.mockResolvedValue({ client: { rpc: mock.rpc }, userId: A, workspaceId: W });
   mock.deps.mockImplementation(() => ({ stripe, store, origin: ORIGIN }));
 });
 afterEach(() => vi.unstubAllEnvs());
 
 describe("checkout", () => {
-  it("opens a Managed Payments subscription checkout for the session's own account", async () => {
+  it("opens a Managed Payments subscription checkout for the workspace the request acts in", async () => {
     const response = await checkout(request("checkout", { plan: "studio" }));
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(await response.json()).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_test_fake" });
+    // The owner check runs with the person's own login, for that workspace.
+    expect(mock.rpc).toHaveBeenCalledWith("authorize_workspace_billing", { p_workspace_id: W });
+    // One Stripe customer per workspace, with the owner's email for receipts.
     expect(stripe.customers.create).toHaveBeenCalledWith(
-      { email: "owner@example.invalid", metadata: { embel_owner_id: A } },
-      { idempotencyKey: `embel-customer-${A}` },
+      { email: "owner@example.invalid", metadata: { embel_owner_id: W, embel_workspace_id: W } },
+      { idempotencyKey: `embel-customer-${W}` },
     );
-    expect(store.linkCustomer).toHaveBeenCalledWith(A, "cus_New");
+    expect(store.ownerState).toHaveBeenCalledWith(W);
+    expect(store.linkCustomer).toHaveBeenCalledWith(W, "cus_New");
+    expect(store.claimCheckout).toHaveBeenCalledWith(W);
+    expect(store.releaseCheckout).toHaveBeenCalledWith(W);
     const params = stripe.checkout.sessions.create.mock.calls[0]![0] as unknown as Record<string, unknown>;
     expect(params).toMatchObject({
       mode: "subscription",
       customer: "cus_New",
-      client_reference_id: A,
+      client_reference_id: W,
       line_items: [{ price: "price_studio", quantity: 1 }],
       managed_payments: { enabled: true },
-      subscription_data: { metadata: { embel_owner_id: A, embel_plan: "studio" } },
+      metadata: { embel_owner_id: W, embel_workspace_id: W, embel_plan: "studio" },
+      subscription_data: { metadata: { embel_owner_id: W, embel_workspace_id: W, embel_plan: "studio" } },
       success_url: `${ORIGIN}/plans?checkout=success`,
       cancel_url: `${ORIGIN}/plans?checkout=cancelled`,
     });
@@ -128,7 +149,35 @@ describe("checkout", () => {
       expect(params).not.toHaveProperty(key);
   });
 
-  it("reuses the account's existing Stripe customer", async () => {
+  it("is the workspace owner's: a member is refused, and a workspace the person doesn't belong to is not found", async () => {
+    mock.rpc.mockImplementationOnce(async () => member());
+    let response = await checkout(request("checkout", { plan: "pro" }));
+    expect(response.status).toBe(403);
+    expect((await response.json()).error).toEqual({
+      code: "workspace_owner_required",
+      message: "Only the workspace owner can change the plan.",
+    });
+    mock.rpc.mockImplementationOnce(async () => stranger());
+    response = await checkout(request("checkout", { plan: "pro" }));
+    expect(response.status).toBe(404);
+    // An answer for another workspace than the one asked about is never used.
+    mock.rpc.mockImplementationOnce(async () => ({ data: { workspaceId: B, email: null }, error: null }));
+    expect((await checkout(request("checkout", { plan: "pro" }))).status).toBe(503);
+    expect(store.ownerState).not.toHaveBeenCalled();
+    expect(stripe.customers.create).not.toHaveBeenCalled();
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("creates the customer without an email when the owner has none", async () => {
+    mock.rpc.mockImplementationOnce(async () => ({ data: { workspaceId: W, email: null }, error: null }));
+    expect((await checkout(request("checkout", { plan: "pro" }))).status).toBe(200);
+    expect(stripe.customers.create).toHaveBeenCalledWith(
+      { metadata: { embel_owner_id: W, embel_workspace_id: W } },
+      { idempotencyKey: `embel-customer-${W}` },
+    );
+  });
+
+  it("reuses the workspace's existing Stripe customer", async () => {
     store = fakeStore({ customerId: "cus_Existing", subscription: null });
     expect((await checkout(request("checkout", { plan: "pro" }))).status).toBe(200);
     expect(stripe.customers.create).not.toHaveBeenCalled();
@@ -180,9 +229,9 @@ describe("checkout", () => {
     expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
-  it("lets one Checkout request per account through at a time and gives the turn back afterwards", async () => {
+  it("lets one Checkout request per workspace through at a time and gives the turn back afterwards", async () => {
     store = fakeStore({ customerId: "cus_Existing", subscription: null });
-    // Another request of this account is opening Checkout right now.
+    // Another request for this workspace is opening Checkout right now.
     store.claimCheckout.mockResolvedValueOnce(false);
     let response = await checkout(request("checkout", { plan: "pro" }));
     expect(response.status).toBe(409);
@@ -219,7 +268,7 @@ describe("checkout", () => {
     expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
-  it("refuses a second subscription", async () => {
+  it("refuses a second subscription for the same workspace", async () => {
     store = fakeStore({
       customerId: "cus_Existing",
       subscription: { id: "sub_1", planId: "pro", status: "active", cancelAtPeriodEnd: false, live: true },
@@ -265,7 +314,7 @@ describe("checkout", () => {
     expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
-  it("requires a signed-in session, the same account and the site's own origin", async () => {
+  it("requires a signed-in session, the same person and the site's own origin", async () => {
     mock.context.mockRejectedValueOnce(new ApiError("unauthenticated"));
     expect((await checkout(request("checkout", { plan: "pro" }))).status).toBe(401);
     expect((await checkout(request("checkout", { plan: "pro" }, { "X-Embel-Account": B }))).status).toBe(401);
@@ -289,13 +338,15 @@ describe("checkout", () => {
 });
 
 describe("portal", () => {
-  it("opens the portal for the account's own customer", async () => {
+  it("opens the portal for the workspace's own customer", async () => {
     store = fakeStore({
       customerId: "cus_Existing",
       subscription: { id: "sub_1", planId: "pro", status: "active", cancelAtPeriodEnd: false, live: true },
     });
     const response = await portal(request("portal", {}));
     expect(response.status).toBe(200);
+    expect(mock.rpc).toHaveBeenCalledWith("authorize_workspace_billing", { p_workspace_id: W });
+    expect(store.ownerState).toHaveBeenCalledWith(W);
     expect(stripe.billingPortal.sessions.create).toHaveBeenCalledWith({
       customer: "cus_Existing",
       return_url: `${ORIGIN}/plans`,
@@ -368,11 +419,64 @@ describe("portal", () => {
     expect(stripe.billingPortal.sessions.create).not.toHaveBeenCalled();
   });
 
+  it("is the workspace owner's: a member can't cancel, switch or manage the plan", async () => {
+    store = fakeStore({
+      customerId: "cus_Existing",
+      subscription: { id: "sub_1", planId: "pro", status: "active", cancelAtPeriodEnd: false, live: true },
+    });
+    for (const body of [{}, { plan: "studio" }, { action: "cancel" }]) {
+      mock.rpc.mockImplementationOnce(async () => member());
+      const response = await portal(request("portal", body));
+      expect(response.status, JSON.stringify(body)).toBe(403);
+      expect((await response.json()).error.code).toBe("workspace_owner_required");
+    }
+    expect(store.ownerState).not.toHaveBeenCalled();
+    expect(stripe.billingPortal.sessions.create).not.toHaveBeenCalled();
+  });
+
   it("has nothing to manage without a customer, and checks origin and account", async () => {
     expect((await portal(request("portal", {}))).status).toBe(404);
     expect((await portal(request("portal", {}, { "X-Embel-Account": B }))).status).toBe(401);
     expect((await portal(request("portal", {}, { origin: "https://foreign.invalid" }))).status).toBe(403);
     expect((await portal(request("portal", { plan: "gold" }))).status).toBe(422);
     expect(stripe.billingPortal.sessions.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("summary", () => {
+  const workspaceSummary = {
+    planId: "pro",
+    balance: 120,
+    periodEnd: "2026-12-05T00:00:00Z",
+    subscription: null,
+    plans: [{ id: "pro", name: "Pro", monthlyCredits: 150, maxMembers: 3 }],
+    workspace: {
+      id: W,
+      name: "Studio North",
+      role: "member",
+      memberCount: 2,
+      maxMembers: 3,
+      freeAllowance: false,
+      monthlyCredits: 150,
+    },
+  };
+  const read = () => summaryRoute(new Request(`${ORIGIN}/api/billing`, { headers: { origin: ORIGIN } }));
+
+  it("reads the plan and credits of the workspace the request acts in, for any member", async () => {
+    mock.rpc.mockImplementationOnce(async () => ({ data: workspaceSummary, error: null }));
+    const response = await read();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(await response.json()).toEqual({ billing: workspaceSummary });
+    expect(mock.rpc).toHaveBeenCalledWith("get_billing_summary", { p_workspace_id: W });
+  });
+
+  it("answers a workspace the person doesn't belong to as not found, and an unexpected answer as unavailable", async () => {
+    mock.rpc.mockImplementationOnce(async () => ({ data: null, error: { code: "P0002", message: "not_found" } }));
+    expect((await read()).status).toBe(404);
+    mock.rpc.mockImplementationOnce(async () => ({ data: null, error: { code: "42501", message: "unauthenticated" } }));
+    expect((await read()).status).toBe(401);
+    mock.rpc.mockImplementationOnce(async () => ({ data: { ...workspaceSummary, cost: 1 }, error: null }));
+    expect((await read()).status).toBe(503);
   });
 });

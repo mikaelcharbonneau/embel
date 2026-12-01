@@ -34,6 +34,7 @@ export type ApiErrorCode =
   | "deletion_incomplete"
   | "export_rate_limited"
   | "billing_active"
+  | "workspace_owner_required"
   | "billing_pending"
   | "checkout_opening"
   | "invalid_signature";
@@ -79,9 +80,11 @@ const failures = {
     "Account deletion didn’t finish. Some of your data may already be deleted. Try again to finish it.",
   ],
   export_rate_limited: [429, "You can download your data 3 times a day. Try again tomorrow."],
-  billing_active: [409, "You already have a paid plan. Use Manage plan to change or cancel it."],
+  billing_active: [409, "This workspace already has a paid plan. Use Manage plan to change or cancel it."],
+  // Billing of a workspace is its owner's: a member sees the plan and credits but cannot change them.
+  workspace_owner_required: [403, "Only the workspace owner can change the plan."],
   billing_pending: [409, "A plan payment is still being confirmed. Check again in a few minutes."],
-  checkout_opening: [409, "Checkout is already opening for this account. Try again in a moment."],
+  checkout_opening: [409, "Checkout is already opening for this workspace. Try again in a moment."],
   invalid_signature: [400, "The request signature could not be verified."],
 } as const;
 
