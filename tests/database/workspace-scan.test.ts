@@ -1,6 +1,7 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "./local-supabase";
+import { laterParts } from "./workspace-later-parts";
 import {
   functionDecisions,
   helperFunctions,
@@ -17,32 +18,6 @@ import { generate, GENERATED_PATH, overloadSignature } from "../../scripts/db/wo
 // scripts/db/person-functions/), when a table with an owner column is classified neither as
 // a workspace table nor as a person table, or when the generated migration no longer matches
 // its generator. PGlite only.
-
-type LaterPart = {
-  personFunctions?: Record<string, string>;
-  personPolicies?: Record<string, string>;
-  workspaceTables?: string[];
-  personTables?: Record<string, string>;
-};
-
-/** The person functions, policies and tables later parts add, one module per part. */
-async function laterParts() {
-  const directory = new URL("../../scripts/db/person-functions/", import.meta.url);
-  const merged = {
-    functions: new Map<string, string>(),
-    policies: {} as Record<string, string>,
-    workspaceTables: [] as string[],
-    personTables: {} as Record<string, string>,
-  };
-  for (const name of (await readdir(directory)).filter((file) => file.endsWith(".mjs")).sort()) {
-    const part = (await import(new URL(name, directory).href)) as LaterPart;
-    for (const [signature, why] of Object.entries(part.personFunctions ?? {})) merged.functions.set(signature, why);
-    Object.assign(merged.policies, part.personPolicies ?? {});
-    merged.workspaceTables.push(...(part.workspaceTables ?? []));
-    Object.assign(merged.personTables, part.personTables ?? {});
-  }
-  return merged;
-}
 
 /** Part 2's table classification with the later parts' additions. */
 async function classifiedTables() {
