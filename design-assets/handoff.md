@@ -1,5 +1,13 @@
 # Handoff from Claude Design (Prompt 6)
 
+> **Superseded in part (December 1, 2026).** The side-chat Workspace (decision 1), the fit-to-window
+> result rows (decision 3), the compact name cards and work-area name details (decisions 6 and 7) and the
+> project bar (decision 8) are replaced by the design in
+> [docs/app-shell-and-conversation-20261201.md](../docs/app-shell-and-conversation-20261201.md): a left
+> sidebar, questions attached to the reply box, results in a side panel, name tiles and full-window
+> dialogs, with sharper corners and no dot grid. Its source is the "Embel chat-only journey" design canvas,
+> https://claude.ai/artifact/FmQUTuQfzt4sbf2EQJcZ89.
+
 November 13, 2026. This file closes Prompt 6 of the design audit plan and is the input for Prompt 7 (assets) and the implementation.
 
 ## Sources of truth

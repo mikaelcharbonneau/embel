@@ -1,5 +1,10 @@
 # Brand journey redesign — build plan (2026-11-06)
 
+> **Partly replaced (December 1, 2026).** The navigation, shape and layout decisions here (floating pill
+> navigation, project bar, rounder corners, dot-grid canvas) are replaced by
+> [app-shell-and-conversation-20261201.md](app-shell-and-conversation-20261201.md). The four steps, the
+> neutral ink accent, credits-only wording and the one-click start still hold.
+
 Design source: the "Embel Design Refresh" canvas (https://claude.ai/artifact/EqGeEVeHh2jPfzagUzNzzq).
 Approved screens: Home `v4 · 1 · Floating pill nav` (rounder corners) and the 14-board row
 "Brand creation flow · v1 style" (`Flow · 1` … `Flow · 14`). Other rows on the canvas are

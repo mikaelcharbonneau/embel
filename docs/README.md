@@ -20,8 +20,10 @@ the document.
 - [architecture-review.md](architecture-review.md): the November 9 review (issues S1 to S12, M1 and
   others) and the plan it led to.
 - [execution-plan.md](execution-plan.md): who does which remaining task, and where each stands.
-- [brand-journey-redesign-plan-20261106.md](brand-journey-redesign-plan-20261106.md): the current
-  interface design (floating pill navigation, neutral ink accent).
+- [app-shell-and-conversation-20261201.md](app-shell-and-conversation-20261201.md): the current
+  interface design (left sidebar, questions on the reply box, results in a side panel, sharp flat look).
+- [brand-journey-redesign-plan-20261106.md](brand-journey-redesign-plan-20261106.md): the November 6
+  plan; its navigation, shape and layout parts are replaced by the December 1 design above.
 
 ## Operations and releases
 
