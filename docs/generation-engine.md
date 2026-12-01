@@ -32,7 +32,7 @@ Each journey step moved over on its own, behind a switch. All four steps now run
 | Image providers | The Images API exactly as the Logo step already calls it (`gpt-image-2.6-sunburst`, low quality, low complexity, transparent PNG), one call per image (step 4.4). Each try is marked as sent in the database before it is sent; an unknown outcome fails that image and returns its credit | The Responses `image_generation` tool would put a text model between the prompt and the image model and change the drawings; the Images API has no lookup by id, so the marker is what keeps a paid image from being sent twice |
 | Retries | Steps retry transient failures (429, 5xx, network) with backoff, at most 3 attempts. Bad output gets one corrective re-prompt, then fails. Validation and permission errors fail immediately (`FatalError`) | Bounded, automatic, no operator adjudication |
 | Cancellation | `cancel_generation(run_id)` marks the run. The workflow checks between steps and cancels open OpenAI background responses | Users can stop work, and no paid call starts after a cancel |
-| Concurrency | No global slots. One active run per project and kind, a per-owner daily run limit, and a global daily cost cap, all enforced in `start_generation`. OpenAI rate limits are handled as retries | Throughput grows with demand (review M1) |
+| Concurrency | No global slots. One active run per project and kind, a per-person daily run limit (across workspaces), and a global daily cost cap, all enforced in `start_generation`. OpenAI rate limits are handled as retries | Throughput grows with demand (review M1) |
 | Credits | Ledger `credit_entries` (grant, charge, refund) plus a `plans` table (monthly allowance) and a `generation_kinds` table (credits per kind, enabled flag). `start_generation` charges; a failed or cancelled run is refunded, except for what it delivered: image steps keep one credit per delivered image, and a stopped Naming run that already delivered names keeps its credit (owner decision, November 10) | Monthly plans with credits (owner decision, November 9) |
 | Stop switch | `fluid_private.engine_settings.paused`, checked by `start_generation` and before every paid step | Stops paid work within seconds, no redeploy |
 | Status to the browser | Each step's existing screen polls its own status route every 3 s (Supabase Realtime later) | Smallest change per screen |
@@ -79,7 +79,7 @@ fluid_private.engine_settings(id bool pk default true, paused bool, global_daily
   6. checks the balance is at least the kind's credits;
   7. inserts the run and the charge.
   
-  It's idempotent per (owner, idempotency_key).
+  It's idempotent per (workspace, idempotency_key).
 - `cancel_generation(run_id)`: any member of the run's workspace.
 - **Scheduled sweep of overdue runs** (owner decision, November 14; migration
   `20261114150000_engine_expire_overdue_runs`). A person who closes the page never starts or cancels
