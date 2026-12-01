@@ -132,7 +132,8 @@ test("a new brand goes from the first prompt to downloadable assets", async ({ p
     await expect(names.getByRole("alert")).toHaveCount(0);
     expect(await choose.count()).toBeGreaterThanOrEqual(20);
     await expectNoCostEstimate(page);
-    const chosen = (await names.locator(".e-name-card__name").first().innerText()).trim();
+    // The name as written: a tile may show it in its style's capitals (CSS), which innerText would return.
+    const chosen = ((await names.locator(".e-name-card__name").first().textContent()) ?? "").trim();
     // The ring marks the chosen name; Send in the reply box moves on with it.
     await choose.first().check({ force: true });
     await expect(replyBox(page).getByText(`Name: ${chosen}`, { exact: true })).toBeVisible();
@@ -216,9 +217,15 @@ test("a new brand goes from the first prompt to downloadable assets", async ({ p
         .filter({ has: page.locator(".e-answer__question", { hasText: /^Logo$/u }) })
         .getByRole("img", { name: "Chosen logo concept", exact: true }),
     ).toBeVisible({ timeout: GENERATION });
-    await expect(step.getByRole("img", { name: /^Saved Identity board for /u })).toHaveCount(3, {
-      timeout: GENERATION,
-    });
+    const boards = step.getByRole("article", { name: /^Direction [1-3]: /u });
+    await expect(boards).toHaveCount(3, { timeout: GENERATION });
+    // The boards sit in the side panel, which scrolls; each picture loads as it comes into view.
+    for (const board of await boards.all()) {
+      await board.scrollIntoViewIfNeeded();
+      await expect(board.getByRole("img", { name: /^Saved Identity board for /u })).toBeVisible({
+        timeout: GENERATION,
+      });
+    }
     await expectNoCostEstimate(page);
     // Each board has a real Choose button; the chosen one reads Chosen (pressed).
     const first = step
