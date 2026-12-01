@@ -37,6 +37,9 @@ export type StepReply = {
   working: boolean;
   /** Stop's label and tooltip ("Stop drawing"). */
   stopLabel?: string;
+  /** What Embel is working on, as the chat says it ("Drawing six concepts…"). The floating reply box shows it while
+   * the conversation is hidden. */
+  workingLabel?: string;
   /** Stop was asked and the run has not ended yet, as the run itself reports it: the reply box says
    * "Stopping…" and does not offer Stop again. */
   stopping?: boolean;

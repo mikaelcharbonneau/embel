@@ -120,7 +120,7 @@ logged as `billing_plan_lowered_mid_period`.
 | J1 | "Is Strategy done?" | Two ledgers that now stay in agreement | `intake.guidedInterview` (`src/domain/guided-interview.ts`) and the `…ReviewedAt` fields; `briefChangedSinceStrategy` |
 | J2 | Current step and done steps | **Declared** | `journeyProgress` in `src/domain/journey.ts`, read by the bar, the card, the handoff and the continuation |
 | J3 | Save status ("Saving…", "Saved", "Not saved") | **Declared** | `accountSaveStatus` in `src/components/workspace/account-save-status.ts`, read by the bar and the page |
-| J4 | Work-area view of the conversation | **Declared** | `workAreaView` and `workAreaReducer` in `src/components/workspace/guided-work-view.ts` |
+| J4 | Work-area view of the conversation (which step is on screen; question or panel layout) | **Declared** | `workAreaView` and `workAreaReducer` in `src/components/workspace/guided-work-view.ts`; the layout mode in `account-guided-interview.tsx` |
 | J5 | Guided turn coordinator | Decision **declared**; the effect still runs it | `guidedTurnAction` and `guidedActivity` in `src/components/workspace/guided-turn-coordinator.ts` |
 | J6 | Session | **Declared** | `sessionView` and `sessionModeReducer` in `src/components/workspace/session-view.ts` |
 | J7 | Home prompt start | **Declared** | `homeStartView` (`home-start-permissions.ts`: one rule each for the field, the controls and Send), `homeStartFormReducer`, `homeStartOpeningReducer` |
@@ -147,6 +147,11 @@ as done. The conversation still derives its own open and closed sections from it
 
 **J4.** A typed message on a finished interview moves it back to Personality and hides the Identity
 section. A reload returns to Inspiration until the logo has saved state.
+The step on screen also decides the layout (December 1): the questions (`choices`, `slogan`, the naming
+questions, the logo types) use one centred column with the options attached to the reply box, shown only once
+they are ready; the steps with results (names on screen, `inspiration`, logo concepts drawing or ready,
+`directions`) open a panel beside the conversation. A closed panel and a hidden conversation are not part of this
+machine: the layout keeps them (the hidden conversation per browser, `embel.workspace.reply`).
 
 **J5.** **Fixed:** a save that is not confirmed releases its request key, so the step is tried again;
 every save has error handling; a reply for an older version of the project says so instead of showing

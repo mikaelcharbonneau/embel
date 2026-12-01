@@ -112,9 +112,10 @@ const scrollTo = vi.fn(function (this: HTMLElement, options: ScrollToOptions) {
 function identity() {
   return host.querySelector<HTMLElement>('[data-journey-section="identity"]');
 }
-/** The Workspace's work area, where the step on screen is. */
+/** Where the step on screen shows its work: the panel beside the conversation (under the messages for a step that
+ * asks a question first). */
 function work() {
-  return host.querySelector<HTMLElement>(".e-workspace__main");
+  return host.querySelector<HTMLElement>("[data-conversation-panel]");
 }
 /** Send in the reply box: its accessible name says what it does. */
 function send() {
@@ -208,7 +209,7 @@ afterEach(async () => {
 });
 
 describe("Logo step inside the Identity conversation", () => {
-  it("shows Inspiration in the work area and opens the Logo step with Send", async () => {
+  it("shows Inspiration in the panel and opens the Logo step with Send", async () => {
     await render();
     expect(work()?.querySelector("[data-inspiration]")?.getAttribute("data-variant")).toBe("workspace");
     expect(host.querySelector("#journey-logo")).toBeNull();
@@ -284,7 +285,7 @@ describe("Creative direction inside the Identity conversation", () => {
     )!;
     expect(logo.querySelector("summary")!.textContent).toContain("Concept 1, version 2");
     expect(logo.querySelector("img")?.getAttribute("alt")).toBe("Chosen logo concept");
-    expect(host.querySelector(".e-workspace__log")!.textContent).toContain("Here are three directions for Cedar.");
+    expect(host.querySelector('[role="log"]')!.textContent).toContain("Here are three directions for Cedar.");
     expect(work()!.querySelector("[data-directions]")!.getAttribute("data-presentation")).toBe("choose");
   });
 
@@ -292,7 +293,7 @@ describe("Creative direction inside the Identity conversation", () => {
     fixture.progress = { projectId, nextHref: `/brands/account/${projectId}/logo/deliverables` };
     await render();
     expect(work()!.querySelector("[data-directions]")!.getAttribute("data-presentation")).toBe("brand");
-    const log = host.querySelector(".e-workspace__log")!;
+    const log = host.querySelector('[role="log"]')!;
     expect(log.textContent).toContain(
       "You chose Concept 1, version 2 as your logo and Editorial Soft Shapes as your direction.",
     );

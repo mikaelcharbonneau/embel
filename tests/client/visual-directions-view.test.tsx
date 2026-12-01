@@ -260,18 +260,13 @@ describe("visual direction comparison", () => {
     expect(host.querySelector("dialog")).toBeNull();
   });
 
-  it("opens the larger view over the work area, not modal, inside the Workspace, and asks for one row", async () => {
-    const overlay = document.createElement("div");
-    document.body.append(overlay);
-    const setRows = vi.fn(),
-      show = vi.fn();
-    Object.defineProperty(HTMLDialogElement.prototype, "show", { configurable: true, value: show });
+  it("opens the larger view as a modal dialog over the whole window inside the conversation too", async () => {
     const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
     await act(async () =>
       root!.render(
         createElement(
           WorkspaceSlotContext.Provider,
-          { value: { chat: null, overlay, setRows, setSummary: vi.fn() } },
+          { value: { chat: null, setSummary: vi.fn() } },
           createElement(
             VisualDirectionsView,
             props({ cards: [card("A"), null, null], generation: { status: "partial", completed: 1 } }),
@@ -279,13 +274,10 @@ describe("visual direction comparison", () => {
         ),
       ),
     );
-    expect(setRows).toHaveBeenCalledWith(expect.any(Symbol), 1);
     await click(host.querySelector<HTMLButtonElement>("[aria-label='Enlarge Direction 1, Direction A']")!);
-    expect(host.querySelector("dialog")).toBeNull();
-    expect(overlay.querySelector(".e-workspace__overlay dialog")?.textContent).toContain("Verified board A");
-    expect(show).toHaveBeenCalled();
-    expect(showModal).not.toHaveBeenCalled();
-    Reflect.deleteProperty(HTMLDialogElement.prototype, "show");
+    expect(host.querySelector("dialog")?.textContent).toContain("Verified board A");
+    expect(showModal).toHaveBeenCalled();
+    expect(document.querySelector(".e-workspace__overlay")).toBeNull();
   });
 });
 

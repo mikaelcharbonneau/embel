@@ -5,14 +5,14 @@ import type { GuidedOption, GuidedReply, GuidedStage } from "@/domain/guided-int
 import { competitorWebsiteSchema } from "@/domain/projects";
 import { Button } from "@/components/ui/button";
 import { ChoiceCard, ChoiceGroup } from "@/components/ui/choice";
-import { EmptyState, LoadingRegion, Skeleton } from "@/components/ui/feedback";
+import { EmptyState } from "@/components/ui/feedback";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { CompetitorLogo } from "./competitor-logo";
 import { withoutScoreScaleNote } from "./guided-interview-client";
 
 type ChoiceReply = Extract<GuidedReply, { kind: "choices" }>;
 
-/** The question each step asks in the work area, before its options arrive. */
+/** The question each step asks, as its folded answer's "Change answer" names it when the asked question is gone. */
 export const stageQuestions: Record<GuidedStage, string> = {
   competitors: "Which competitors should we keep in mind?",
   audience: "Who should the brand speak to first?",
@@ -20,7 +20,7 @@ export const stageQuestions: Record<GuidedStage, string> = {
   personality: "Which personality feels right?",
   slogan: "Which slogan do you like?",
 };
-/** What the step's work area holds while it is empty. */
+/** What a question with no options shows. */
 const emptyStates: Record<GuidedStage, { icon: IconName; title: string }> = {
   competitors: { icon: "search", title: "No competitors yet" },
   audience: { icon: "user", title: "No audiences yet" },
@@ -118,30 +118,26 @@ function OptionReferences({ option }: { option: GuidedOption }) {
   );
 }
 
-/** The step's heading in the work area: its question. */
-export function StepHeading({ title, aside }: { title: string; aside?: ReactNode }) {
-  return (
-    <div className="e-cluster e-cluster--between e-cluster--top conversation-step__head">
-      <h2 className="e-section__title">{title}</h2>
-      {aside}
-    </div>
-  );
-}
+/** The most competitors one answer keeps (the conversation refuses more). */
+export const COMPETITOR_LIMIT = 20;
 
 export type GuidedChoicesProps = {
   reply: ChoiceReply;
   selectedIds: readonly string[];
   onSelectionChange: (ids: string[]) => void;
   disabled?: boolean;
-  /** Add a competitor, Suggest more. */
+  /** Add a competitor, Suggest more: secondary actions under the options. */
   additionalControls?: ReactNode;
   retainedOptions?: readonly GuidedOption[];
   /** Shows each competitor's site icon, fetched privately for this project. */
   projectId?: string;
 };
 
-/** The options of the step on screen, as text choice cards. Choosing only selects: the chosen options go into the
- * reply box, and Send confirms them. */
+/**
+ * The options of the question on screen, attached to the reply box (`reply-question` blocks: the question, a hint
+ * and the count, the options, then secondary actions). A single-choice question answers with its click (the caller
+ * confirms it); several choices go into the reply box, and Send confirms them.
+ */
 export function GuidedChoices({
   reply,
   selectedIds,
@@ -158,6 +154,7 @@ export function GuidedChoices({
   // A badge on every card says nothing; it marks recommendations only among others.
   const markRecommended = options.some((option) => !option.recommended);
   const competitors = reply.stage === "competitors";
+  const most = competitors ? COMPETITOR_LIMIT : options.length;
 
   function select(optionId: string, checked: boolean) {
     if (disabled) return;
@@ -173,78 +170,87 @@ export function GuidedChoices({
   }
 
   return (
-    <section
-      className={`e-stack e-stack--lg conversation-step${competitors ? " conversation-step--list" : ""}`}
-      aria-labelledby={`${id}-title`}
-    >
-      <StepHeading title={reply.question} />
-      <span id={`${id}-title`} hidden>
-        {reply.question}
-      </span>
-      {options.length > 0 ? (
-        <ChoiceGroup
-          legend={reply.question}
-          hideLegend
-          columns={competitors ? "list" : 2}
-          className={`guided-choices guided-choices--${reply.stage}`}
-        >
-          {options.map((option) => {
-            const card = (
-              <ChoiceCard
-                key={option.id}
-                name={`${id}-choices`}
-                value={option.id}
-                multiple={!single}
-                checked={selected.includes(option.id)}
-                disabled={disabled}
-                leading={
-                  projectId && option.stage === "competitors" ? (
-                    <CompetitorLogo
-                      projectId={projectId}
-                      name={option.payload.name}
-                      url={option.payload.url}
-                      size={40}
-                    />
-                  ) : undefined
-                }
-                title={option.label}
-                badge={
-                  option.recommended && markRecommended ? (
-                    <span className="e-badge guided-option__recommended">Recommended</span>
-                  ) : undefined
-                }
-                description={
-                  option.stage === "positioning"
-                    ? option.payload.statement
-                    : option.stage === "personality"
-                      ? withoutScoreScaleNote(option.description)
-                      : option.description
-                }
-                onChange={(checked) => select(option.id, checked)}
-              >
-                <OptionDetails option={option} />
-              </ChoiceCard>
-            );
-            return competitors ? (
-              <div key={option.id} className="guided-option">
-                {card}
-                <OptionReferences option={option} />
-              </div>
-            ) : (
-              card
-            );
-          })}
-        </ChoiceGroup>
-      ) : (
-        <EmptyState
-          variant="results"
-          icon={emptyStates[reply.stage].icon}
-          title={emptyStates[reply.stage].title}
-          text="You can reply in the chat."
-        />
-      )}
-      {additionalControls}
-    </section>
+    <>
+      <div className="reply-question__head">
+        <div className="reply-question__heading">
+          <h2 className="reply-question__title" id={`${id}-title`}>
+            {reply.question}
+          </h2>
+          <p className="reply-question__hint">
+            {single
+              ? "Choose one."
+              : competitors
+                ? "Choose any that apply, or add your own."
+                : "Choose any that apply, then press Send."}
+          </p>
+        </div>
+        {!single && options.length > 0 && (
+          <span className="reply-question__meta">
+            {selected.length} of {most} selected
+          </span>
+        )}
+      </div>
+      <div className="reply-question__body">
+        {options.length > 0 ? (
+          <ChoiceGroup legend={reply.question} hideLegend className={`guided-choices guided-choices--${reply.stage}`}>
+            {options.map((option) => {
+              const card = (
+                <ChoiceCard
+                  key={option.id}
+                  name={`${id}-choices`}
+                  value={option.id}
+                  multiple={!single}
+                  checked={selected.includes(option.id)}
+                  disabled={disabled}
+                  leading={
+                    projectId && option.stage === "competitors" ? (
+                      <CompetitorLogo
+                        projectId={projectId}
+                        name={option.payload.name}
+                        url={option.payload.url}
+                        size={40}
+                      />
+                    ) : undefined
+                  }
+                  title={option.label}
+                  badge={
+                    option.recommended && markRecommended ? (
+                      <span className="e-badge guided-option__recommended">Recommended</span>
+                    ) : undefined
+                  }
+                  description={
+                    option.stage === "positioning"
+                      ? option.payload.statement
+                      : option.stage === "personality"
+                        ? withoutScoreScaleNote(option.description)
+                        : option.description
+                  }
+                  onChange={(checked) => select(option.id, checked)}
+                >
+                  <OptionDetails option={option} />
+                </ChoiceCard>
+              );
+              return competitors ? (
+                <div key={option.id} className="guided-option">
+                  {card}
+                  <OptionReferences option={option} />
+                </div>
+              ) : (
+                card
+              );
+            })}
+          </ChoiceGroup>
+        ) : (
+          <EmptyState
+            variant="results"
+            icon={emptyStates[reply.stage].icon}
+            title={emptyStates[reply.stage].title}
+            text="You can reply in your own words below."
+          />
+        )}
+      </div>
+      {additionalControls ? <div className="reply-question__foot">{additionalControls}</div> : null}
+    </>
   );
 }
 
@@ -258,57 +264,6 @@ export function selectedOptions(
   return reply.selectionMode === "single" ? chosen.slice(0, 1) : chosen;
 }
 
-/** The step's work area while its options are being written: skeletons in their final shape. */
-export function GuidedChoicesLoading({ stage, title }: { stage: GuidedStage; title?: string }) {
-  const rows = stage === "competitors";
-  return (
-    <section
-      className={`e-stack e-stack--lg conversation-step${rows ? " conversation-step--list" : ""}`}
-      aria-label={title ?? stageQuestions[stage]}
-    >
-      <StepHeading title={title ?? stageQuestions[stage]} />
-      <LoadingRegion label={rows ? "Researching competitors" : "Writing options"}>
-        <div className={rows ? "e-stack e-stack--md" : "e-grid-choices"}>
-          {[0, 1, 2].map((index) => (
-            <div key={index} className={`e-choice guided-option--skeleton${rows ? " e-choice--leading" : ""}`}>
-              {rows && <Skeleton shape="circle" />}
-              <Skeleton shape="title" width={40} />
-              <Skeleton width={rows ? 60 : 80} />
-              {!rows && <Skeleton width={40} />}
-            </div>
-          ))}
-        </div>
-      </LoadingRegion>
-    </section>
-  );
-}
-
-/** The step's work area after a response did not finish: a quiet empty state; the recovery is in the chat. */
-export function GuidedChoicesEmpty({
-  stage,
-  title,
-  research,
-}: {
-  stage: GuidedStage;
-  title?: string;
-  research?: boolean;
-}) {
-  return (
-    <section
-      className={`e-stack e-stack--lg conversation-step${stage === "competitors" ? " conversation-step--list" : ""}`}
-      aria-label={title ?? stageQuestions[stage]}
-    >
-      <StepHeading title={title ?? stageQuestions[stage]} />
-      <EmptyState
-        variant="results"
-        icon={emptyStates[stage].icon}
-        title={emptyStates[stage].title}
-        text={research ? undefined : "You can reply in the chat."}
-      />
-    </section>
-  );
-}
-
 /** A step of Strategy that is no longer confirmed although the conversation has moved past it. */
 export type StrategyReviewStep = "brief" | Exclude<GuidedStage, "slogan">;
 const reviewActions: Record<StrategyReviewStep, string> = {
@@ -318,7 +273,7 @@ const reviewActions: Record<StrategyReviewStep, string> = {
   positioning: "Review positioning",
   personality: "Review personality",
 };
-/** The work area when Strategy has no confirmation although the conversation moved on: it says so and offers
+/** Shown under the messages when Strategy has no confirmation although the conversation moved on: it says so and offers
  * the step to reopen, instead of waiting for a response nobody asked for. A brief edit used to cause this and no
  * longer does (owner decision, November 14, 2026); projects edited before that are still in this state. */
 export function GuidedStrategyReview({

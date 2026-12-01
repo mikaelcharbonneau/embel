@@ -169,7 +169,7 @@
   height: 30px;
   min-height: 30px;
   padding: var(--space-2);
-  border-radius: 50%;
+  border-radius: var(--radius-control);
 }
 .project-strategy-workspace .account-edit-controls {
   margin: var(--space-2) 0 var(--space-4);

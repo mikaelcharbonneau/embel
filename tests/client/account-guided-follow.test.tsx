@@ -78,7 +78,7 @@ function reply(turnId = workspace.saved.context.intake.guidedInterview!.turns[0]
   });
 }
 function area() {
-  return host.querySelector<HTMLDivElement>(".e-workspace__log")!;
+  return host.querySelector<HTMLDivElement>('[role="log"]')!;
 }
 async function render() {
   await act(async () =>
@@ -142,7 +142,7 @@ afterEach(async () => {
 });
 
 describe("guided conversation response arrival", () => {
-  // The chat log is anchored to its newest message (design system, Workspace), so a reply arrives in view without
+  // The conversation is anchored to its newest message (workspace-layout.tsx), so a reply arrives in view without
   // the page scrolling the reader somewhere else or taking focus from the reply box.
   it("shows a verified new reply in the chat without moving the reader or saving anything", async () => {
     await render();
@@ -158,21 +158,6 @@ describe("guided conversation response arrival", () => {
     expect(response.textContent).toContain("Which city will you serve?");
     expect(saveContext).not.toHaveBeenCalled();
     expect(strategy.enqueue).not.toHaveBeenCalled();
-  });
-
-  it("marks Show chat when a reply arrives while the chat is hidden", async () => {
-    await render();
-    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Hide chat"]')!.click());
-    const show = () =>
-      [...host.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.startsWith("Show chat"));
-    expect(show()).toBeDefined();
-    expect(show()!.querySelector('[aria-label="New message"]')).toBeNull();
-    strategy.overview!.jobs = [reply()];
-    await render();
-    expect(show()!.querySelector('[aria-label="New message"]')).not.toBeNull();
-    await act(async () => show()!.click());
-    expect(show()).toBeUndefined();
-    expect(saveContext).not.toHaveBeenCalled();
   });
 
   it("does not move or announce new content for an unmatched completed job", async () => {

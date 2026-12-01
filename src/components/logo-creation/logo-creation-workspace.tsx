@@ -55,6 +55,8 @@ import { LOGO_SCREEN_START, logoScreenReducer } from "./logo-screen-mode";
 import { createPortal } from "react-dom";
 import {
   useWorkspaceChatSlot,
+  useWorkspaceQuestionSlot,
+  useWorkspaceResults,
   useWorkspaceStepAnswer,
   useWorkspaceStepMessage,
 } from "@/components/workspace/workspace-slots";
@@ -1241,12 +1243,14 @@ function OwnedLogoCreation({
                 ? () => workspace.setBriefDraft({ ...draft.brief, logoTypes: toggleLogoType(logoTypes, chip.id) })
                 : undefined,
           })),
+          workingLabel: progressSentence ?? undefined,
           send: () => conceptEstimate.start(),
           stop: stopRun,
         }
       : {
           ...view.reply.box,
           chips: view.reply.chips,
+          workingLabel: progressSentence ?? undefined,
           send: (text) => {
             const instruction = text.trim();
             if (instruction && refineStarter) refineStarter(instruction);
@@ -1311,8 +1315,12 @@ function OwnedLogoCreation({
         )
       : null;
 
+  // In the conversation the question is attached to the reply box, and Send draws the concepts.
+  const questionSlot = useWorkspaceQuestionSlot();
+  const attached = inChat && Boolean(questionSlot);
   const typesQuestion = !activeBatch ? (
     <LogoTypesQuestion
+      attached={attached}
       value={logoTypes}
       disabled={!draft || !editing || !autoSave}
       onChange={
@@ -1339,6 +1347,7 @@ function OwnedLogoCreation({
     />
   ) : changingTypes ? (
     <LogoTypesQuestion
+      attached={attached}
       value={logoTypes}
       disabled={!canChangeTypes}
       onChange={
@@ -1353,6 +1362,9 @@ function OwnedLogoCreation({
   ) : inChat ? null : (
     <LogoTypesChange disabled={!canChangeTypes} onChange={() => dispatch({ type: "types_change_opened" })} />
   );
+  // The concepts are on screen (or on their way): the conversation opens its panel for them.
+  const gridShown = Boolean(activeBatch || batchId || savedBatchLoading || savedBatchUnavailable || engineRun);
+  useWorkspaceResults(gridShown);
   // In the project conversation the brand's name is the page's heading and the step is a second-level heading.
   const StepHeading = onContinue ? "h2" : "h1";
   return (
@@ -1362,7 +1374,7 @@ function OwnedLogoCreation({
         {external ? (
           <>
             <StepHeading className="sr-only">Logo</StepHeading>
-            {typesQuestion}
+            {attached && typesQuestion && questionSlot ? createPortal(typesQuestion, questionSlot) : typesQuestion}
           </>
         ) : (
           <div className="guided-assistant-message logo-conversation-message" aria-label="Embel">
@@ -1432,7 +1444,7 @@ function OwnedLogoCreation({
             {runEndSentence}
           </p>
         )}
-        {(activeBatch || batchId || savedBatchLoading || savedBatchUnavailable || engineRun) && (
+        {gridShown && (
           <LogoConceptGridView
             batch={activeBatch}
             client={client}

@@ -89,14 +89,9 @@ describe("logo concepts as artwork only", () => {
     expect(dialog()).toBeNull();
   });
 
-  it("opens the larger view over the work area, not modal, inside the Workspace, and asks for two rows", async () => {
-    const overlay = document.createElement("div");
-    document.body.append(overlay);
-    const setRows = vi.fn();
-    const show = vi.fn(),
-      showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
-    HTMLDialogElement.prototype.show = show;
-    const slots = { chat: null, overlay, setRows, setSummary: vi.fn() };
+  it("opens the larger view as a modal dialog over the whole window inside the conversation too", async () => {
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
+    const slots = { chat: null, setSummary: vi.fn() };
     const batch = syntheticLogoBatch(["succeeded", "succeeded", "succeeded", "succeeded", "succeeded", "succeeded"]);
     await act(async () =>
       root.render(
@@ -115,19 +110,10 @@ describe("logo concepts as artwork only", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(setRows).toHaveBeenCalledWith(expect.any(Symbol), 2);
     await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Enlarge Concept 2"]')!.click());
-    expect(host.querySelector("dialog")).toBeNull();
-    expect(overlay.querySelector(".e-workspace__overlay dialog h2")?.textContent).toBe("Concept 2");
-    expect(show).toHaveBeenCalled();
-    expect(showModal).not.toHaveBeenCalled();
-    // Escape closes the larger view and returns to the work.
-    await act(async () =>
-      overlay
-        .querySelector(".e-workspace__overlay")!
-        .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
-    );
-    expect(overlay.querySelector("dialog")).toBeNull();
+    expect(host.querySelector("dialog h2")?.textContent).toBe("Concept 2");
+    expect(showModal).toHaveBeenCalled();
+    expect(document.querySelector(".e-workspace__overlay")).toBeNull();
   });
 
   it("keeps the pictures but turns their buttons off while a choice cannot be saved", async () => {

@@ -166,7 +166,7 @@ function InspirationGrid({ children, logos = false }: { children: ReactNode; log
     </div>
   );
 }
-/** The nearest ancestor that scrolls (the work area in the workspace), or null for the window. */
+/** The nearest ancestor that scrolls (the panel beside the conversation), or null for the window. */
 function scrollParent(node: HTMLElement): HTMLElement | null {
   for (let parent = node.parentElement; parent; parent = parent.parentElement) {
     const { overflowY } = getComputedStyle(parent);

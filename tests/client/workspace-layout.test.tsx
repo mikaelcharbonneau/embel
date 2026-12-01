@@ -2,7 +2,9 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CHAT_WIDTH, forgetChatPreferences, Workspace, useWorkspace } from "@/components/workspace/workspace-layout";
+import { Workspace, type WorkspaceMode } from "@/components/workspace/workspace-layout";
+import { forgetReplyPreferences, REPLY_FLOAT } from "@/components/workspace/floating-reply";
+import { useJourneyPanelOpen } from "@/components/workspace/shell-signals";
 import {
   stepReplyAction,
   useReplyRegistry,
@@ -21,7 +23,7 @@ beforeEach(() => {
     vi.fn(() => ({ matches: wide, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
   );
   window.localStorage.clear();
-  forgetChatPreferences();
+  forgetReplyPreferences();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -29,68 +31,193 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-function Width() {
-  const state = useWorkspace();
-  return <span data-width={state?.chatWidth} data-wide={String(state?.wide)} />;
+/** What the app shell's sidebar reads: whether the conversation's panel is open. */
+function PanelProbe() {
+  return <span data-panel-open={String(useJourneyPanelOpen())} />;
 }
-async function render(log = "Hello") {
+const panelOpen = () => host.querySelector("[data-panel-open]")!.getAttribute("data-panel-open");
+
+function Reply() {
+  const [value, setValue] = useState("");
+  return <WorkspaceReplyBox value={value} onChange={setValue} action={null} />;
+}
+async function render({
+  mode = "panel",
+  work = <p>Names</p>,
+  question,
+  panelKey = "names",
+  status,
+}: {
+  mode?: WorkspaceMode;
+  work?: React.ReactNode;
+  question?: React.ReactNode;
+  panelKey?: string;
+  status?: string;
+} = {}) {
   await act(async () =>
-    root.render(<Workspace log={<p>{log}</p>} reply={<p>Reply</p>} work={<Width />} logKey={log} />),
+    root.render(
+      <>
+        <PanelProbe />
+        <Workspace
+          log={<p>Hello</p>}
+          reply={<Reply />}
+          question={question}
+          work={work}
+          workLabel="Voice work"
+          workTitle="Names"
+          mode={mode}
+          panelKey={panelKey}
+          status={status}
+        />
+      </>,
+    ),
   );
 }
-const handle = () => host.querySelector<HTMLElement>('[role="separator"]')!;
 const button = (name: string) =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find(
-    (item) => item.getAttribute("aria-label") === name || item.textContent?.startsWith(name),
+    (item) => item.getAttribute("aria-label") === name || item.textContent?.trim() === name,
   );
-async function key(name: string) {
-  await act(async () => handle().dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })));
+const layout = () => host.querySelector<HTMLElement>(".conversation-layout")!;
+const panel = () => host.querySelector<HTMLElement>('section[aria-label="Voice work"]')!;
+const dock = () => host.querySelector<HTMLElement>("[data-conversation-dock]")!;
+async function press(target: Element, key: string, shiftKey = false) {
+  await act(async () => target.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true })));
+}
+async function type(text: string) {
+  const textarea = host.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(textarea, text);
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+/** A conversation 1000 px wide and 800 px tall whose reply box is 120 px tall. */
+function measure() {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const size = this.classList.contains("conversation-layout")
+      ? { width: 1000, height: 800 }
+      : this.hasAttribute("data-conversation-dock")
+        ? { width: 520, height: 120 }
+        : { width: 0, height: 0 };
+    return { x: 0, y: 0, top: 0, left: 0, right: size.width, bottom: size.height, ...size, toJSON: () => ({}) };
+  });
 }
 
 describe("Workspace", () => {
-  it("puts the chat beside the work at 400 px and resizes it with the keyboard between 320 and 560 px", async () => {
-    await render();
-    expect(handle().getAttribute("aria-valuenow")).toBe(String(CHAT_WIDTH.initial));
-    expect(handle().getAttribute("aria-orientation")).toBe("vertical");
-    expect(handle().tabIndex).toBe(0);
-    expect(document.documentElement.style.getPropertyValue("--workspace-chat-width")).toBe("400px");
-    await key("ArrowRight");
-    expect(handle().getAttribute("aria-valuenow")).toBe("416");
-    await key("End");
-    expect(handle().getAttribute("aria-valuenow")).toBe("560");
-    await key("ArrowRight");
-    expect(handle().getAttribute("aria-valuenow")).toBe("560");
-    await key("Home");
-    expect(handle().getAttribute("aria-valuenow")).toBe("320");
-    // The work area knows the chat's width, so results can stay three across while it widens.
-    expect(host.querySelector("[data-width]")!.getAttribute("data-width")).toBe("320");
-    expect(document.documentElement.style.getPropertyValue("--workspace-chat-width")).toBe("320px");
-    expect(JSON.parse(window.localStorage.getItem("embel.workspace.chat")!)).toEqual({ width: 320, hidden: false });
+  it("asks a question in one centred column, with its options attached to the reply box outside the live log", async () => {
+    await render({ mode: "question", work: undefined, question: <fieldset aria-label="Which audience?" /> });
+    expect(layout().dataset.layout).toBe("column");
+    const logs = host.querySelectorAll('[role="log"]');
+    expect(logs).toHaveLength(1);
+    expect(logs[0]!.getAttribute("aria-label")).toBe("Conversation");
+    expect(logs[0]!.getAttribute("aria-relevant")).toBe("additions");
+    expect(host.querySelectorAll("[aria-live]")).toHaveLength(1);
+    const question = host.querySelector('fieldset[aria-label="Which audience?"]')!;
+    expect(question.closest(".reply-dock")).not.toBeNull();
+    expect(logs[0]!.contains(question)).toBe(false);
+    expect(question.closest(".reply-question")!.nextElementSibling!.matches("[data-question-host]")).toBe(true);
+    expect(button("Hide the conversation")).toBeUndefined();
+    expect(panelOpen()).toBe("false");
+    // Nothing is set on the document any more.
+    expect(document.documentElement.dataset.workspace).toBeUndefined();
+    expect(document.documentElement.style.getPropertyValue("--workspace-chat-width")).toBe("");
   });
 
-  it("hides and shows the chat, keeps its content mounted and remembers it for the browser", async () => {
+  it("opens results in a panel beside the conversation, closes it to a card and reopens it", async () => {
     await render();
-    expect(button("Hide chat")).toBeDefined();
-    await act(async () => button("Hide chat")!.click());
-    expect(host.querySelector<HTMLElement>('section[aria-label="Chat"]')!.hidden).toBe(true);
-    expect(host.textContent).toContain("Hello");
-    expect(handle()).toBeNull();
-    expect(document.documentElement.dataset.workspace).toBe("hidden");
-    expect(document.activeElement).toBe(button("Show chat"));
-    // A message that arrives while hidden is marked on Show chat.
-    await render("A new message");
-    expect(button("Show chat")!.querySelector('[aria-label="New message"]')).not.toBeNull();
+    expect(layout().dataset.layout).toBe("split");
+    expect(panel().hidden).toBe(false);
+    expect(panel().querySelector(".conversation-panel__title")!.textContent).toBe("Names");
+    expect(button("Hide the conversation")!.getAttribute("aria-expanded")).toBe("true");
+    expect(panelOpen()).toBe("true");
+    await act(async () => button("Close the panel")!.click());
+    expect(panel().hidden).toBe(true);
+    expect(layout().dataset.layout).toBe("column");
+    expect(panelOpen()).toBe("false");
+    const card = host.querySelector<HTMLButtonElement>(".conversation-panel-card")!;
+    expect(card.textContent).toContain("Names");
+    expect(card.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(card);
+    await act(async () => card.click());
+    expect(panel().hidden).toBe(false);
+    expect(document.activeElement).toBe(panel());
+    expect(panelOpen()).toBe("true");
+    // A closed panel stays closed for its step; the next step's results open it again.
+    await act(async () => button("Close the panel")!.click());
+    await render({ panelKey: "names" });
+    expect(panel().hidden).toBe(true);
+    await render({ panelKey: "inspiration" });
+    expect(panel().hidden).toBe(false);
+  });
+
+  it("hides the conversation and floats the same reply box, with its text, over the panel", async () => {
+    measure();
+    await render({ status: "Drawing six concepts…" });
+    const textarea = host.querySelector("textarea")!;
+    await type("Shorter names");
+    expect(host.querySelector(".reply-dock__status")).toBeNull();
+    await act(async () => button("Hide the conversation")!.click());
+    expect(layout().dataset.layout).toBe("float");
+    expect(host.querySelector("textarea")).toBe(textarea);
+    expect(textarea.value).toBe("Shorter names");
+    expect(button("Show the conversation")!.getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelector('[role="status"].reply-dock__status')!.textContent).toBe("Drawing six concepts…");
+    // Bottom centre of the conversation, above its edge.
+    expect(dock().style.left).toBe("240px");
+    expect(dock().style.top).toBe("664px");
+    expect(dock().style.width).toBe(`${REPLY_FLOAT.width}px`);
+    expect(JSON.parse(window.localStorage.getItem("embel.workspace.reply")!)).toMatchObject({ collapsed: true });
+    // The floating box's own button brings the conversation back and hands focus to the panel's button.
+    const restore = [...dock().querySelectorAll("button")].find(
+      (item) => item.getAttribute("aria-label") === "Show the conversation",
+    )!;
+    await act(async () => restore.click());
+    expect(layout().dataset.layout).toBe("split");
+    expect(host.querySelector("textarea")).toBe(textarea);
+    expect(document.activeElement).toBe(button("Hide the conversation"));
+  });
+
+  it("moves and resizes the floating reply box with the arrow keys, inside the conversation, and remembers it", async () => {
+    measure();
+    await render();
+    await act(async () => button("Hide the conversation")!.click());
+    const grip = button("Move the reply box. Drag it, or use the arrow keys.")!;
+    const corner = button("Resize the reply box. Drag it, or use the arrow keys.")!;
+    await press(grip, "ArrowRight");
+    expect(dock().style.left).toBe("256px");
+    await press(grip, "ArrowUp", true);
+    expect(dock().style.top).toBe("600px");
+    for (let index = 0; index < 6; index += 1) await press(grip, "ArrowRight", true);
+    // Never past the conversation's edge (1000 - 520 - 8).
+    expect(dock().style.left).toBe("472px");
+    for (let index = 0; index < 20; index += 1) await press(grip, "ArrowUp", true);
+    expect(dock().style.top).toBe(`${REPLY_FLOAT.margin}px`);
+    await press(corner, "ArrowLeft", true);
+    expect(dock().style.width).toBe("456px");
+    for (let index = 0; index < 10; index += 1) await press(corner, "ArrowLeft", true);
+    expect(dock().style.width).toBe(`${REPLY_FLOAT.minWidth}px`);
+    for (let index = 0; index < 10; index += 1) await press(corner, "ArrowDown", true);
+    expect(dock().style.getPropertyValue("--reply-text-height")).toBe(`${REPLY_FLOAT.maxHeight}px`);
+    await press(corner, "ArrowUp");
+    expect(dock().style.getPropertyValue("--reply-text-height")).toBe(`${REPLY_FLOAT.maxHeight - 16}px`);
+    expect(JSON.parse(window.localStorage.getItem("embel.workspace.reply")!)).toEqual({
+      collapsed: true,
+      x: 472,
+      y: REPLY_FLOAT.margin,
+      width: REPLY_FLOAT.minWidth,
+      height: REPLY_FLOAT.maxHeight - 16,
+    });
+    // Remembered for the browser: a new conversation opens with the box where it was left.
     await act(async () => root.unmount());
     root = createRoot(host);
-    forgetChatPreferences();
+    forgetReplyPreferences();
     await render();
-    expect(button("Show chat")).toBeDefined();
-    await act(async () => button("Show chat")!.click());
-    expect(host.querySelector<HTMLElement>('section[aria-label="Chat"]')!.hidden).toBe(false);
-    expect(document.documentElement.dataset.workspace).toBe("chat");
+    expect(layout().dataset.layout).toBe("float");
+    expect(dock().style.left).toBe("472px");
+    expect(dock().style.width).toBe(`${REPLY_FLOAT.minWidth}px`);
   });
 
   it("keeps working when the browser refuses storage", async () => {
@@ -101,27 +228,37 @@ describe("Workspace", () => {
       throw new Error("blocked");
     });
     await render();
-    await key("ArrowLeft");
-    expect(handle().getAttribute("aria-valuenow")).toBe("384");
-    vi.restoreAllMocks();
+    await act(async () => button("Hide the conversation")!.click());
+    expect(layout().dataset.layout).toBe("float");
+    await act(async () => button("Show the conversation")!.click());
+    expect(layout().dataset.layout).toBe("split");
   });
 
-  it("keeps the live log to the chat and announces only new messages, never the work area", async () => {
-    await render();
-    const logs = host.querySelectorAll('[role="log"]');
-    expect(logs).toHaveLength(1);
-    const log = logs[0]!;
-    expect(log.getAttribute("aria-relevant")).toBe("additions");
-    expect(log.closest('section[aria-label="Chat"]')).not.toBeNull();
-    expect(log.contains(host.querySelector("[data-width]"))).toBe(false);
-    expect(host.querySelectorAll("[aria-live]")).toHaveLength(1);
-  });
-
-  it("is one column below 1024 px: nothing to hide or resize", async () => {
+  it("is one column below 1024 px: the results follow the messages, with no panel to close or reply box to float", async () => {
     wide = false;
     await render();
-    expect(host.querySelector("[data-wide]")!.getAttribute("data-wide")).toBe("false");
-    expect(handle().tabIndex).toBe(-1);
+    expect(layout().dataset.layout).toBe("column");
+    expect(panel().hidden).toBe(false);
+    expect(panel().textContent).toBe("Names");
+    expect(button("Hide the conversation")).toBeUndefined();
+    expect(button("Close the panel")).toBeUndefined();
+    expect(panelOpen()).toBe("false");
+  });
+
+  it("keeps an empty results host out of sight in question mode and tells the shell when it leaves", async () => {
+    await act(async () =>
+      root.render(
+        <>
+          <PanelProbe />
+          <Workspace log={<p>Hello</p>} reply={<Reply />} work={<div />} mode="question" inlineWork={false} />
+        </>,
+      ),
+    );
+    expect(host.querySelector<HTMLElement>("[data-conversation-panel]")!.hidden).toBe(true);
+    await render();
+    expect(panelOpen()).toBe("true");
+    await act(async () => root.render(<PanelProbe />));
+    expect(panelOpen()).toBe("false");
   });
 });
 
