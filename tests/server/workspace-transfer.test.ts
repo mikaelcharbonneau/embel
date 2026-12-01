@@ -47,7 +47,7 @@ describe("transfer candidates", () => {
 });
 
 describe("transferring", () => {
-  let follow: ReturnType<typeof vi.fn>;
+  let follow: ReturnType<typeof vi.fn<(workspaceId: string, email: string | null) => Promise<boolean>>>;
   beforeEach(() => {
     follow = vi.fn(async () => true);
   });

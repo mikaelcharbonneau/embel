@@ -25,3 +25,15 @@ export type TransferResponse = z.infer<typeof transferResponseSchema>;
 /** How a member is named in the list: their name, else their email, else a neutral label. */
 export const candidateLabel = (candidate: Pick<TransferCandidate, "name" | "email">) =>
   candidate.name?.trim() || candidate.email?.trim() || "A member";
+
+/** A workspace the person owns that other people belong to: account deletion waits until it is transferred or its
+ * other members are removed (owner decision, December 1). */
+export const deletionBlockerSchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string().min(1).max(80),
+  memberCount: z.number().int().min(2),
+});
+export type DeletionBlocker = z.infer<typeof deletionBlockerSchema>;
+
+/** `GET /api/account/deletion`, and the `workspaces` of a 409 `workspace_has_members` answer to its `POST`. */
+export const deletionBlockersResponseSchema = z.strictObject({ workspaces: z.array(deletionBlockerSchema).max(100) });

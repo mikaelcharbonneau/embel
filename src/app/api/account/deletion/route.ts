@@ -1,6 +1,9 @@
+import { accountAdminClient } from "@/server/account/admin";
 import { accountDeletionInputSchema, deleteSignedInAccount, getDeletionContext } from "@/server/account/deletion";
+import { accountDeletionBlockers } from "@/server/account/deletion-blockers";
+import { getVerifiedAccountContext } from "@/server/auth/context";
 import { assertExpectedAccount } from "@/server/http/account-fence";
-import { ApiError, errorResponse, privateJson } from "@/server/http/errors";
+import { ApiError, errorResponse, logServerError, privateJson } from "@/server/http/errors";
 import { assertMutationOrigin, readJson } from "@/server/http/request";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +21,22 @@ export async function POST(request: Request) {
     assertExpectedAccount(request, context.user.id);
     await deleteSignedInAccount(context, input.confirmEmail);
     return privateJson({ deleted: true });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+/** What has to happen before the account can be deleted: the workspaces it owns that other people belong to. */
+export async function GET(request: Request) {
+  try {
+    if (new URL(request.url).search) throw new ApiError("invalid_input");
+    const { user } = await getVerifiedAccountContext(request.signal);
+    assertExpectedAccount(request, user.id);
+    const workspaces = await accountDeletionBlockers(accountAdminClient(), user.id).catch((error: unknown) => {
+      logServerError("account_deletion_blockers", error);
+      throw new ApiError("integration_unavailable");
+    });
+    return privateJson({ workspaces });
   } catch (error) {
     return errorResponse(error);
   }
