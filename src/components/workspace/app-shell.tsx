@@ -39,7 +39,7 @@ import {
   useBillingSummary,
   type BillingState,
 } from "@/components/billing/use-billing-summary";
-import { SignedOutActions } from "@/components/auth/signed-out-actions";
+import { keepPromptForSignIn } from "@/components/auth/signed-out-actions";
 import { OutOfCreditsPrompt } from "@/components/billing/out-of-credits-prompt";
 import { SiteFooter } from "./site-footer";
 
@@ -200,7 +200,14 @@ function WorkspaceAccount({
 }) {
   const { session } = useAccountSession();
   const billing = useBillingSummary();
-  if (session.status === "signed_out") return accountPage ? null : <SignedOutActions placement="sidebar" />;
+  // Signed out: the two ways in, Create account (filled) last. Both keep an unsent Home prompt for after sign-in.
+  if (session.status === "signed_out")
+    return accountPage ? null : (
+      <>
+        <SidebarLink href="/sign-in" icon="arrow-right" label="Sign in" onClick={keepPromptForSignIn} />
+        <SidebarLink href="/sign-up" icon="user" label="Create account" primary onClick={keepPromptForSignIn} />
+      </>
+    );
   return (
     <>
       {session.status === "ready" && (
