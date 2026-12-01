@@ -13,7 +13,7 @@ insert into fluid_private.app_admins (user_id)
 select id from auth.users where email = '<the account's email>';
 ```
 
-Remove the row to remove the access. An admin sees **Admin** in the account menu. Every
+Remove the row to remove the access. An admin sees **Admin** in the account menu (the Account row at the bottom of the sidebar). Every
 other account gets "not found" from the admin routes, and the database checks the list
 again inside every admin function, so the web app alone cannot grant access.
 

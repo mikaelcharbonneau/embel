@@ -1,13 +1,32 @@
-# Navigation: floating pill and project bar
+# Navigation: the sidebar
 
-The app's two bars. You provide the current destination, or the project and the state of its four steps.
+The app's one piece of navigation (December 1 design; the floating pill and the project bar are retired). It is a
+full-height column on the left of every page, project pages included; there is no bar above the page. Implementation:
+`src/components/journey/app-sidebar.tsx` and `app-sidebar.module.css`, mounted once by
+`src/components/workspace/app-shell.tsx`.
 
-- **App navigation**: the Embel mark and wordmark, the three destinations (Home, Projects, Library) and the account button. Signed out, the account area holds "Sign in" and "Create account".
-- **Project bar**: the mark (home), the project switcher, the four journey steps (Strategy, Voice, Identity, Assets) and the save status.
-- 56 px tall (`nav-height`), `radius-pill`, `shadow-raised`, `z-nav`, 16 px from the top (`nav-offset`).
-- Item states: default, hover, focus-visible, active, selected, disabled. A selected destination in the navigation pill (`aria-current`) has an ink fill.
-- Steps (refined November 13): the current step has no fill. Its mark, an ink ring with a dot, and its ink name show it; the other steps' names are `color-text-muted`. Complete steps have a filled ink tick, not-reached steps a number (`aria-disabled`, disabled text). Hover shows the light pill on any step that can be opened.
-- Loading: while the session is checked, the account area holds a skeleton of the same width, so the pill does not change size.
-- Compact: destinations become icons that keep their accessible names. Below 1024 px the steps collapse into one menu button ("Identity · 3 of 4") that opens a Menu of the four steps.
-- "Saved" appears only after the server confirms.
-- Fixed chrome (added November 12 for D-054): the bar is 72 px with its offset. In a window under 600 px tall the reply box is not docked and the Section bar is not sticky, so fixed chrome is the bar alone: 16% of a 450 px window.
+- **Contents, top to bottom**: the Embel mark and wordmark (link "Embel home") with the collapse button; **New brand**,
+  an outlined button to Home; the main pages Home, Projects and Library (`nav` "Main navigation"). Pinned to the
+  bottom, after a hairline: Settings, the credits row ("112 credits left" and the plan, to Plans; credits only, never
+  money; no number until the balance is known) and the Account row, which opens the account menu upward. Signed out,
+  the bottom holds Sign in and Create account (filled) instead; on the sign-in and sign-up pages it holds nothing.
+- **Reserved places**: a workspace switcher would be a row under the brand, and another page (such as Tools) would follow
+  Library. Neither is shown until it exists.
+- **Look**: 264 px (`sidebar-width`), white (`color-bg-paper`), a 1 px `color-border` hairline on the right, no
+  shadow. Rows are 40 px tall with 6 px corners (`radius-small`); hover and the current page (`aria-current="page"`)
+  use the light fill. Icons come from the Lucide set. The avatar is a 20 px circle (`radius-round`).
+- **Collapsed**: a 64 px icon strip (`sidebar-width-collapsed`). Labels are hidden on screen but stay the accessible
+  names, every control has a tooltip, and the credits row shows the number alone. The collapse button reads
+  "Collapse the sidebar" / "Open the sidebar" (`aria-expanded`). The choice is kept in this browser (`embel.sidebar`);
+  the server always renders the expanded sidebar.
+- **Narrows by itself** while the brand conversation's side panel is open (`useJourneyPanelOpen`), unless the person
+  widened it by hand; that choice lasts until the panel next opens or closes.
+- **Below 1024 px**: the sidebar is hidden. A square outlined icon button at the top left of the page, "Open the
+  menu", opens it as a drawer (304 px, at most 86% of the width) over a scrim, with `shadow-modal`. Focus moves to its
+  "Close the menu" button; Escape, that button, the scrim and following a link close it, and focus returns to "Open
+  the menu". The page behind is inert while it is open. Pages start below the button.
+- **Stability**: the sidebar and the account button are the same elements on every page, so an open account menu or a
+  dialog opened from it survives navigation. The Activity and sign-out dialogs render outside the sidebar so a closed
+  drawer never hides them.
+- Item states: default, hover, focus-visible (an inset ring), current. Motion: the drawer slides
+  (`duration-slow`, `ease-drawer`) unless reduced motion is preferred; the width change has no animation.

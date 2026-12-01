@@ -18,7 +18,7 @@ at checkout; cost estimates for generations still appear nowhere.
 
 ## How it works
 
-1. **Plans page** (`/plans`, linked from the account menu, from Settings → Account → Plan and credits, and
+1. **Plans page** (`/plans`, linked from the sidebar's credits row and the account menu, from Settings → Account → Plan and credits, and
    from the out-of-credits prompt). It shows the three plans, the current plan, credits left and when they
    renew. One click on **Upgrade** calls `POST /api/billing/checkout` and opens Stripe Checkout; there is
    no confirmation screen of our own.
