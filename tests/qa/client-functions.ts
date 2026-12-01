@@ -115,6 +115,28 @@ export const reviewedAccountWorkflowFunctions = [
 
 export const authenticatedWrapperFunctions = [
   "fluid_private.create_project_with_request(uuid, text, text, jsonb, text)",
+  // Workspaces, part 2: the same private helper for a named workspace (membership checked).
+  "fluid_private.create_project_with_request(uuid, text, text, jsonb, text, uuid)",
+] as const;
+
+// Workspaces, part 2 (20261202100100_workspace_access_functions.sql, docs/workspaces.md): the
+// functions tied to no brand gain an overload for a named workspace. Each starts with
+// fluid_private.require_member(p_workspace_id), which refuses anyone who does not belong to
+// that workspace with the same not_found as for a brand that is not theirs; the rest of the
+// body is the reviewed existing signature's. The part 3 server calls them.
+export const workspaceOverloadFunctions = [
+  "public.create_project(text, text, jsonb, text, uuid)",
+  "public.create_project_with_request(uuid, text, text, jsonb, text, uuid)",
+  "public.list_account_assets(jsonb, uuid)",
+  "public.get_account_names(jsonb, uuid)",
+  "public.get_credit_summary(uuid)",
+  "public.get_billing_summary(uuid)",
+  "public.save_attached_home_project(jsonb, text, uuid)",
+  "public.read_home_attachment_request(uuid, uuid)",
+  "public.read_attached_home_project_request(uuid, uuid)",
+  // Checks the verified session like the existing signature, and that the person belongs
+  // to the named workspace (and, for Identity, that it is the brand's).
+  "public.issue_shared_account_request(text, text, jsonb, uuid)",
 ] as const;
 
 // Exact reviewed signatures: a newly introduced overload must not inherit an
@@ -132,13 +154,19 @@ export const publicFunctions = new Set([
 // 20261007022000 grants only this exact private RLS predicate to the
 // authenticated role. It is not a public RPC: private-schema USAGE remains
 // absent, and direct invocation is denied below even for an authenticated UID.
-export const authenticatedPolicyFunctions = new Set(["fluid_private.owner_staging_object_allowed(text, text)"]);
+// Workspaces, part 2: row-level security policies of workspace tables and the Storage
+// policies call member_workspace_ids(), the signed-in person's own memberships only.
+export const authenticatedPolicyFunctions = new Set([
+  "fluid_private.owner_staging_object_allowed(text, text)",
+  "fluid_private.member_workspace_ids()",
+]);
 export const userFunctions = new Set([
   ...publicFunctions,
   ...reviewedLogoAndHomeFunctions,
   ...reviewedAccountWorkflowFunctions,
   ...authenticatedWrapperFunctions,
   ...authenticatedPolicyFunctions,
+  ...workspaceOverloadFunctions,
   "public.create_project(text, text, jsonb, text)",
   "public.append_project_revision(uuid, integer, jsonb, text, text)",
   "public.request_job_cancel(uuid)",
