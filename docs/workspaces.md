@@ -39,7 +39,12 @@ The owner may revisit any of these:
 - **Moving a brand.**
   - Done by the source workspace's owner, who must also belong to the target.
   - Not allowed while a step is running.
-  - The brand's credit and usage history stays with the old workspace.
+  - The credits already spent on the brand stay with the old workspace (its charges are the
+    billing record). The brand's steps and results move with it, so it keeps working (decided
+    December 2, replacing "usage history stays with the old workspace", which would have left the
+    brand without its Strategy results). Moving uses no credits.
+- **Transferring a first workspace.** It stops receiving the Free plan's monthly credits: those go to
+  each person's own first workspace, once ever. Credits already in it stay.
 - **Data download.** "Download my data" covers your profile and the workspaces you own.
 
 ## Data model
@@ -73,7 +78,7 @@ Each part is its own pull request and leaves the app working.
 | 3 | Switcher in the sidebar, create, rename and delete a workspace, Workspace settings; Projects, Library and Home scoped to the current workspace | To do |
 | 4 | Billing per workspace: one Stripe customer per workspace, owner-only checkout and portal, free credits on the first workspace only, member limits | To do |
 | 5 | Members and invitations: email (the app's mail module, Resend in production, Mailpit locally) and invite links, accept page, remove and leave | To do |
-| 6 | Transfer ownership; move a brand between workspaces | To do |
+| 6 | Transfer ownership; move a brand between workspaces; account deletion refused while you own a workspace others use (`20261202140000_brand_move.sql`, `20261202140100_workspace_transfer.sql`) | This change |
 | 7 | Records and the full-journey test in a shared workspace | To do |
 
 ## Access by membership (part 2)
@@ -102,6 +107,91 @@ Each part is its own pull request and leaves the app working.
 
 Tests: `tests/database/workspace-isolation.test.ts` (a workspace with a random id, its owner,
 a member and an outsider) and `tests/database/workspace-scan.test.ts`.
+
+## Transfer, moving a brand, deleting an account (part 6)
+
+### Transfer ownership
+
+Workspace settings → **Transfer ownership** (`src/components/workspaces/workspace-transfer-section.tsx`,
+owners only): choose a member, confirm in a dialog. `POST /api/workspaces/[workspaceId]/transfer`
+`{ newOwnerId }` calls `public.transfer_workspace_ownership` with the person's own login:
+
+- only the owner can hand it over, and only to someone who is already a member (anyone else is told
+  the workspace is not found; a non-member is `transfer_member_required`);
+- the new owner may own at most 5 workspaces (`transfer_owner_limit`);
+- afterwards there is exactly one owner and the old owner stays a member;
+- a first workspace stops receiving the Free plan's monthly credits (`free_allowance = false`);
+- billing follows the new owner: the workspace's Stripe customer gets the new owner's email
+  (`src/server/billing/customer-email.ts`, best effort and logged; the transfer stands either way).
+  A paid plan continues on the payment details already on file until the new owner changes them in
+  Manage plan; the dialog says so.
+
+`GET` on the same route lists the members the owner can choose (`public.workspace_transfer_candidates`).
+
+### Moving a brand
+
+Brand actions → **Move to workspace** (`src/components/workspaces/brand-move-dialog.tsx`). The
+owner of the brand's workspace chooses another workspace they belong to. `POST
+/api/projects/[projectId]/move` `{ targetWorkspaceId }` runs the whole move in that request
+(`src/server/workspaces/brand-move.ts`); `GET` reads the brand's latest move. A move is a
+resumable job, like deleting an account:
+
+1. **Request** (`public.request_brand_move`, the person's login): the caller owns the brand's
+   workspace and belongs to the target; the brand is not in the trash, no step of it is running
+   (`brand_busy`), and it shares no copied names with another brand (`brand_linked_names`: a brand
+   made from another brand's name checks that name's origin in the same workspace, so neither can
+   move alone). A move record opens (`fluid_private.brand_moves`); asking again resumes it. While
+   it copies, no new step can start on the brand (`brand_moving`).
+2. **Copy** (server, Storage API with the secret key): every file under
+   `<source>/<brand>/…` and the brand's attached Home files `<source>/home/<file>/…` to the same
+   path under `<target>/` (`public.brand_move_pending_copies` lists what is left).
+3. **Re-key** (`public.brand_move_rekey`, one transaction): the brand and every row tied to it get
+   `owner_id = target`; `asset_versions.storage_path` and every occurrence of the source
+   workspace's id inside the brand's jsonb (receipts carrying `ownerId` or a path) are rewritten
+   the same way. The brand's tables are found from the catalog (a uuid `owner_id` and a uuid
+   `project_id`), plus `public.projects` and the outputs of its runs. Before this commits, the
+   brand is untouched in its old workspace. If it can no longer move (sent to the trash, a step
+   started, the person lost access, a key the target already uses), the move turns to
+   `cancelling` and its copies are deleted instead.
+4. **Clean-up**: the old files are deleted (a file still missing at the new path is copied first),
+   then `public.brand_move_finish` closes the move. The daily clean-up job resumes moves left
+   unfinished for 15 minutes (`public.brand_moves_pending`).
+
+What moves and what stays:
+
+- **Moves:** everything of the brand: its revisions, Strategy, Voice and Identity work, names,
+  logos, directions, assets and files, its attached Home files, its generation runs and their
+  outputs, and the old system's jobs and settled reservations (they reference its revisions).
+- **Stays with the old workspace:** the credit entries, which are the actual charges (each still
+  names its run). Nothing is charged or refunded by a move.
+- **So the usage list** of the new workspace shows the moved brand's past steps, while the old
+  workspace keeps the charges for them.
+- **Cost caps:** today's provider cost of the moved runs now counts toward the new workspace's
+  daily cost cap instead of the old one's (the global cap is unaffected).
+
+How the re-key changes rows that are otherwise immutable, narrowly:
+
+- Every foreign key between the brand's tables that includes `owner_id` (about 150) is
+  `DEFERRABLE INITIALLY IMMEDIATE`: outside a move nothing changes; the re-key defers them, updates
+  every table, and `SET CONSTRAINTS ALL IMMEDIATE` checks them all before it returns.
+- Each history or lifecycle trigger that refuses an UPDATE of a brand row has its UPDATE event in
+  `<name>_on_update` with a `WHEN` condition: it fires for every UPDATE except inside the re-key's
+  own transaction (registered in `fluid_private.brand_move_transactions`), and then only for a row
+  of the moved brand whose owner changes from the move's source to its target. The migration fails
+  if a brand table gets an UPDATE trigger with an unreviewed function, or a foreign key that would
+  tie a brand to another table.
+
+### Deleting an account
+
+Refused while the person owns a workspace that someone else belongs to, their first workspace
+included: Settings → Delete account lists those workspaces (`GET /api/account/deletion`,
+`public.account_deletion_blockers`) and says to transfer them or remove their members first. The
+other workspaces they own (no one else in them) are deleted with the account. See
+[account-deletion.md](account-deletion.md).
+
+Tests: `tests/database/brand-move.test.ts`, `tests/database/workspace-transfer.test.ts`,
+`tests/server/brand-move.test.ts` (a failure at each step, then resuming), `tests/server/workspace-transfer.test.ts`,
+`tests/api/brand-move-route.test.ts`, `tests/api/workspace-transfer-route.test.ts`.
 
 ## Hazards the later parts must respect
 

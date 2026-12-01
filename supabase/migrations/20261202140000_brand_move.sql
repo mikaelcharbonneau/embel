@@ -36,16 +36,13 @@
 --     a row of the brand being moved whose owner_id changes from the move's source to its
 --     target. Only the re-key writes that table. Trigger function bodies are unchanged. The
 --     migration fails if a brand table has an UPDATE row trigger with an unreviewed function.
---   - fluid_private.api_text_dispatches (old worker records of a brand) pointed its owner at
---     auth.users; like every other brand table it now points at public.workspaces.
 --
 -- Rollback: drop the trigger brand_move_blocks_new_runs and the functions and two tables
 -- created below; recreate each split trigger from its previous pg_get_triggerdef (drop
 -- "<name>_on_update" and add UPDATE back to "<name>", or drop the WHEN of an UPDATE-only
--- trigger); "alter table ... alter constraint ... not deferrable" for the constraints listed by
--- fluid_private.brand_move_deferred_constraints before this migration (none were, except the
--- loop-closing ones of 20261111130000 and the four created deferrable in the baseline); point
--- api_text_dispatches_owner_id_fkey back at auth.users(id) on delete cascade.
+-- trigger); "alter table ... alter constraint ... not deferrable" for each foreign key this made
+-- deferrable: every deferrable foreign key between brand tables that includes owner_id, except
+-- the four loop-closing ones of 20261111130000 and the seven created deferrable in the baseline.
 
 begin;
 
@@ -67,20 +64,6 @@ language sql stable security definer set search_path = '' as $$
    order by c.oid::regclass::text;
 $$;
 revoke all on function fluid_private.brand_move_tables() from public, anon, authenticated, service_role;
-
--- Old worker records of a brand pointed their owner at the account; they are brand data.
-do $$
-declare missing bigint;
-begin
-  select count(*) into missing from fluid_private.api_text_dispatches d
-   where not exists (select 1 from public.workspaces w where w.id = d.owner_id);
-  if missing > 0 then
-    raise exception 'brand move: % api_text_dispatches rows have no workspace', missing;
-  end if;
-end $$;
-alter table fluid_private.api_text_dispatches drop constraint api_text_dispatches_owner_id_fkey;
-alter table fluid_private.api_text_dispatches add constraint api_text_dispatches_owner_id_fkey
-  foreign key (owner_id) references public.workspaces (id) on delete cascade;
 
 -- Foreign keys between brand tables that include owner_id become deferrable. A foreign key
 -- that includes owner_id and leads from a brand table to anything but a brand table, the

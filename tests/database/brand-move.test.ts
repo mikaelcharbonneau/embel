@@ -104,8 +104,8 @@ async function seedBrand(owner: string, workspace: string, tag = "one") {
   const project = await as(owner, async () => {
     const id = (
       await db.query<{ id: string }>(
-        "select * from public.create_project('complete_brand','Moving brand',$1::jsonb,$2)",
-        [JSON.stringify(context), HASH],
+        "select * from public.create_project('complete_brand','Moving brand',$1::jsonb,$2,$3)",
+        [JSON.stringify(context), HASH, workspace],
       )
     ).rows[0]!.id;
     const imported = (
@@ -221,16 +221,18 @@ beforeEach(async () => {
   await db.exec(
     "insert into fluid_private.generation_kinds (kind, credits, enabled, max_per_day) values ('test.paid', 10, true, 50)",
   );
-  [A, B, C, T] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  [A, B, C, S, T] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   await db.query("insert into auth.users(id, email_confirmed_at) values ($1, now()), ($2, now()), ($3, now())", [
     A,
     B,
     C,
   ]);
-  // Until access follows membership (part 2), a brand is created in its creator's first workspace.
-  S = A;
+  await db.query("insert into public.workspaces(id, name, created_by) values ($1, 'Agency', $2)", [S, A]);
+  await db.query(
+    "insert into public.workspace_members(workspace_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'member')",
+    [S, A, C],
+  );
   await db.query("insert into public.usage_accounts(owner_id, limit_microusd) values ($1, 1000)", [S]);
-  await db.query("insert into public.workspace_members(workspace_id, user_id, role) values ($1, $2, 'member')", [S, C]);
   await db.query("insert into public.workspaces(id, name, created_by) values ($1, 'Studio', $2)", [T, B]);
   await db.query(
     "insert into public.workspace_members(workspace_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'member')",
@@ -309,6 +311,50 @@ describe("moving a brand", () => {
     const finished = await service<Move>("select public.brand_move_finish($1) as r", [move.id]);
     expect(finished.state).toBe("completed");
     expect((await rows("select name from storage.objects where name = $1", [brand.otherHome])).length).toBe(1);
+  });
+
+  it("is then the target's: its members see and work on it, members of the old workspace alone no longer do", async () => {
+    const brand = await seedBrand(A, S);
+    const sees = (person: string) =>
+      as(person, async () => {
+        const count = async (sql: string, params: unknown[]) => (await db.query(sql, params)).rows.length;
+        return {
+          brand: await count("select id from public.projects where id = $1", [brand.project]),
+          runs: await count("select id from public.generation_runs where project_id = $1", [brand.project]),
+          outputs: await count("select id from public.generation_outputs where run_id = $1", [brand.run]),
+          file: await count("select storage_path from public.asset_versions where id = $1", [brand.version]),
+          charge: await count("select id from public.credit_entries where run_id = $1", [brand.run]),
+        };
+      });
+    expect(await sees(C)).toEqual({ brand: 1, runs: 1, outputs: 1, file: 1, charge: 1 });
+    expect(await sees(B)).toEqual({ brand: 0, runs: 0, outputs: 0, file: 0, charge: 0 });
+
+    const move = await requestMove(A, brand.project, T);
+    const { finished } = await runMove(move.id);
+    expect(finished.state).toBe("completed");
+
+    // The charge stays with the workspace that paid it, visible to its members only.
+    expect(await sees(B)).toEqual({ brand: 1, runs: 1, outputs: 1, file: 1, charge: 0 });
+    expect(await sees(A)).toEqual({ brand: 1, runs: 1, outputs: 1, file: 1, charge: 1 });
+    expect(await sees(C)).toEqual({ brand: 0, runs: 0, outputs: 0, file: 0, charge: 1 });
+    // A member of the new workspace starts the next step there, charged to it.
+    const next = await as(
+      B,
+      async () =>
+        (
+          await db.query<{ owner_id: string; requested_by: string }>(
+            "select * from public.start_generation($1,'test.paid',$2,'{}'::jsonb)",
+            [brand.project, `move-next-${randomUUID().slice(0, 8)}`],
+          )
+        ).rows[0]!,
+    );
+    expect(next).toMatchObject({ owner_id: T, requested_by: B });
+    expect(
+      await rows(
+        "select owner_id from public.credit_entries where run_id = (select id from public.generation_runs where requested_by = $1)",
+        [B],
+      ),
+    ).toEqual([{ owner_id: T }]);
   });
 
   it("keeps history immutable and every reference checked afterwards, and the exception cannot be forged", async () => {
