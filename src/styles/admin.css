@@ -135,7 +135,7 @@ body[data-admin-drag="select"] .admin .admin-tile__open {
   place-items: center;
   width: var(--space-6);
   height: var(--space-6);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-round);
   background: var(--color-accent);
   color: var(--color-on-accent);
   pointer-events: none;
@@ -163,7 +163,7 @@ body[data-admin-drag="select"] .admin .admin-tile__open {
     opacity: 0;
   }
 }
-/* The bar for the selected images floats above the page, like the navigation pill. */
+/* The bar for the selected images floats above the page, so it keeps a border and the overlay shadow. */
 .admin .admin-selection {
   position: fixed;
   left: 50%;

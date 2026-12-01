@@ -1,6 +1,6 @@
 # Motion
 
-Tokens: `duration-fast` 120 ms, `duration-press` 160 ms, `duration-base` 200 ms, `duration-slow` 300 ms; loops `duration-loop-pulse` 1.6 s, `duration-loop-spin` 0.8 s, `duration-loop-sweep` 2.4 s; `ease-out`, `ease-in-out`, `ease-drawer`; `press-scale` 0.97, `enter-scale` 0.97, `enter-shift` 4 px, `stagger` 40 ms.
+Tokens: `duration-fast` 120 ms, `duration-press` 160 ms, `duration-base` 200 ms, `duration-slow` 300 ms; loops `duration-loop-pulse` 1.6 s, `duration-loop-spin` 0.8 s, `duration-loop-sweep` 2.4 s; `ease-out`, `ease-in-out`, `ease-drawer`; `press-scale` 1 (pressed controls do not shrink, December 1), `enter-scale` 0.97, `enter-shift` 4 px, `stagger` 40 ms.
 
 - Frequency decides: route changes, tabs, typing and Escape do not animate.
 - Only opacity and transform move. Colour, border and background may fade over `duration-fast` with the keyword `ease`.

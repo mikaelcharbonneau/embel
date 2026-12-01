@@ -89,8 +89,9 @@
   border-radius: var(--radius-small);
   font-weight: var(--font-weight-semibold);
 }
+/* Part of the picture of the customer's brand: their kit's own "Pill" corner (999px), not an Embel control. */
 .previewActions > .pill {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-round);
 }
 .typeScale {
   display: grid;
