@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
   type RefObject,
@@ -100,6 +99,19 @@ export function useAppSidebar(pathname: string) {
   if (drawerOpen && desktop) setDrawerOpen(false);
   const drawer = drawerOpen && !desktop;
 
+  // Escape closes the drawer wherever focus is, unless something inside it (the account menu, a dialog) used it first.
+  useEffect(() => {
+    if (!drawer) return;
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.target instanceof Element && event.target.closest("dialog")) return;
+      event.preventDefault();
+      setDrawerOpen(false);
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [drawer]);
+
   // Opening the drawer moves focus into it; closing it brings focus back to "Open the menu".
   const wasDrawer = useRef(false);
   useEffect(() => {
@@ -146,17 +158,12 @@ export function AppSidebar({
 }) {
   const { collapsed, iconOnly, drawer, closeDrawer, toggle } = sidebar;
   const toggleLabel = drawer ? "Close the menu" : collapsed ? "Open the sidebar" : "Collapse the sidebar";
-  // Only what happens inside the sidebar itself counts, not a dialog it opened elsewhere in the page.
-  const inside = (event: { currentTarget: HTMLElement; target: EventTarget }) =>
-    event.target instanceof Node && event.currentTarget.contains(event.target);
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (drawer && event.key === "Escape" && !event.defaultPrevented && inside(event)) {
-      event.preventDefault();
-      closeDrawer();
-    }
-  };
+  // Following a link in the drawer closes it, also for the page already shown. Only clicks inside the sidebar itself
+  // count, not those in a dialog it opened elsewhere in the page.
   const onClick = (event: MouseEvent<HTMLElement>) => {
-    if (drawer && inside(event) && (event.target as Element).closest("a[href]")) closeDrawer();
+    const target = event.target;
+    if (drawer && target instanceof Element && event.currentTarget.contains(target) && target.closest("a[href]"))
+      closeDrawer();
   };
   return (
     <SidebarContext.Provider value={{ iconOnly }}>
@@ -166,7 +173,6 @@ export function AppSidebar({
         className={styles.sidebar}
         data-collapsed={collapsed || undefined}
         data-drawer={drawer || undefined}
-        onKeyDown={onKeyDown}
         onClick={onClick}
       >
         <div className={styles.top}>
@@ -179,7 +185,7 @@ export function AppSidebar({
           <button
             id={TOGGLE_ID}
             type="button"
-            className="e-icon-button e-icon-button--quiet e-icon-button--sm"
+            className={`e-icon-button e-icon-button--quiet e-icon-button--sm ${styles.iconButton}`}
             aria-label={toggleLabel}
             title={toggleLabel}
             aria-expanded={drawer || !collapsed}
@@ -220,7 +226,7 @@ export function SidebarMenuButton({ sidebar }: { sidebar: AppSidebarState }) {
     <button
       id={MENU_BUTTON_ID}
       type="button"
-      className={`e-icon-button e-icon-button--outlined e-icon-button--sm ${styles.menuButton}`}
+      className={`e-icon-button e-icon-button--outlined e-icon-button--sm ${styles.iconButton} ${styles.menuButton}`}
       aria-label="Open the menu"
       title="Open the menu"
       aria-expanded={sidebar.drawer}

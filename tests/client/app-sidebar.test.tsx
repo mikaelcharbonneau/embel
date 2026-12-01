@@ -318,6 +318,12 @@ describe("below 1024 px", () => {
     expect(sidebar().hasAttribute("data-drawer")).toBe(false);
     expect(document.activeElement).toBe(menuButton());
 
+    // Escape works even when a press on the drawer's empty space left focus on the page.
+    await click(menuButton());
+    (document.activeElement as HTMLElement).blur();
+    await press(document.body, "Escape");
+    expect(sidebar().hasAttribute("data-drawer")).toBe(false);
+
     await click(menuButton());
     expect(scrim().getAttribute("aria-hidden")).toBe("true");
     await click(scrim());

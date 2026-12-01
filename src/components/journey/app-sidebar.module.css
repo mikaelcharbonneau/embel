@@ -31,6 +31,9 @@
   align-items: center;
   gap: var(--space-2);
   min-height: 40px;
+  /* Room for the focus ring around the mark and the word, without moving them. */
+  margin-left: calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
   border-radius: var(--radius-small);
   color: var(--color-text);
   font: var(--text-title-sm);
@@ -102,7 +105,8 @@
 .number {
   display: none;
 }
-.avatar {
+/* Design-system classes on the same element are matched with them, so these win whatever order the sheets load in. */
+.avatar:global(.e-avatar) {
   width: 20px;
   height: 20px;
   border-radius: var(--radius-round);
@@ -121,7 +125,7 @@
   width: 100%;
   margin-top: var(--space-1);
 }
-.account {
+.account:global(.e-anchor) {
   display: flex;
   width: 100%;
 }
@@ -135,7 +139,11 @@
   transform-origin: bottom left;
 }
 
-.menuButton,
+/* The sidebar's icon buttons are square-cornered controls (6 px), never circles. */
+.iconButton:global(.e-icon-button) {
+  border-radius: var(--radius-control);
+}
+.menuButton:global(.e-icon-button),
 .scrim {
   display: none;
 }
@@ -145,6 +153,9 @@
   .sidebar[data-collapsed] .top {
     flex-direction: column;
     padding-left: 0;
+  }
+  .sidebar[data-collapsed] .brand {
+    margin-left: 0;
   }
   .sidebar[data-collapsed] .word,
   .sidebar[data-collapsed] .plan,
@@ -173,7 +184,8 @@
   }
 }
 
-/* Below 1024 px: hidden until "Open the menu"; then a drawer over the page with a scrim behind it. */
+/* Below 1024 px: hidden until "Open the menu"; then a drawer over the page with a scrim behind it. It becomes visible
+   at once when opened (so focus can move into it) and stays visible while it slides away. */
 @media (max-width: 1023px) {
   .sidebar {
     position: fixed;
@@ -198,7 +210,7 @@
     z-index: calc(var(--z-popover) + 9);
     background: var(--color-bg-scrim);
   }
-  .menuButton {
+  .menuButton:global(.e-icon-button) {
     display: inline-grid;
     position: absolute;
     z-index: var(--z-nav);
@@ -210,6 +222,11 @@
   .sidebar {
     transition:
       transform var(--duration-slow) var(--ease-drawer),
-      visibility var(--duration-slow);
+      visibility 0s linear var(--duration-slow);
+  }
+  .sidebar[data-drawer] {
+    transition:
+      transform var(--duration-slow) var(--ease-drawer),
+      visibility 0s;
   }
 }
