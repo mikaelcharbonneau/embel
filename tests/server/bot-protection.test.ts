@@ -93,7 +93,8 @@ describe("BotID guard on paid start routes", () => {
 describe("protected route list", () => {
   it("matches routes whose POST handler calls assertNotBot first", () => {
     for (const route of BOT_PROTECTED_ROUTES) {
-      const file = `src/app${route.replace("*", "[projectId]")}/route.ts`;
+      const segment = route.startsWith("/api/workspaces/") ? "[workspaceId]" : "[projectId]";
+      const file = `src/app${route.replace("*", segment)}/route.ts`;
       const source = readFileSync(file, "utf8");
       const handler = source.slice(source.indexOf("export async function POST"));
       expect(handler.slice(0, 400), file).toContain("await assertNotBot();");
