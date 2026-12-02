@@ -275,13 +275,10 @@ describe("a shared workspace: members reach its data, nobody else does", () => {
         member = normalize(await as(C, sql, args(real))),
         outsider = normalize(await as(B, sql, args(real))),
         outsiderMissing = normalize(await as(B, sql, args(missing)));
-      if (
-        memberOnly.has(fn.signature)
-          ? member === outsider
-          : ownerOnly.has(fn.signature)
-            ? member !== outsider
-            : member !== owner
-      )
+      // The later parts' lists name functions as regprocedure prints them with an empty search
+      // path ("public.name(types)"); this query reads them with the default one ("name(types)").
+      const listed = fn.signature.includes(".") ? fn.signature : `public.${fn.signature}`;
+      if (memberOnly.has(listed) ? member === outsider : ownerOnly.has(listed) ? member !== outsider : member !== owner)
         memberDiffers.push(`${fn.signature}\n  owner:  ${owner}\n  member: ${member}\n  outsider: ${outsider}`);
       if (outsider !== outsiderMissing)
         outsiderLeaks.push(`${fn.signature}\n  W:       ${outsider}\n  missing: ${outsiderMissing}`);
