@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Spinner } from "@/components/ui/button";
+import { Button, ButtonLink, Spinner } from "@/components/ui/button";
 import { ChoiceCard, ChoiceGroup } from "@/components/ui/choice";
 import { Dialog } from "@/components/ui/dialog";
 import { InlineMessage } from "@/components/ui/message";
@@ -26,8 +26,8 @@ export type BrandMoveDialogProps = {
   onClose: () => void;
   /** The brand now belongs to the target workspace: lists drop it from the old one. */
   onMoved: (move: BrandMove) => void;
-  /** Opens the brand in its new workspace. */
-  onOpenTarget?: (move: BrandMove) => void;
+  /** The brand's page: once moved, "Open in <workspace>" goes there, and the browser follows into its new workspace. */
+  openHref?: string;
 };
 
 type Phase =
@@ -82,7 +82,7 @@ export function BrandMoveDialog({
   workspaces,
   onClose,
   onMoved,
-  onOpenTarget,
+  openHref,
 }: BrandMoveDialogProps) {
   const targets = workspaces.filter((workspace) => workspace.id !== source.id);
   const [chosen, setChosen] = useState(targets.length === 1 ? targets[0]!.id : "");
@@ -124,10 +124,10 @@ export function BrandMoveDialog({
             <Button onClick={onClose} data-dialog-focus>
               Close
             </Button>
-            {onOpenTarget && (
-              <Button variant="primary" onClick={() => onOpenTarget(phase.move)}>
+            {openHref && (
+              <ButtonLink variant="primary" href={openHref} arrow>
                 Open in {targetName}
-              </Button>
+              </ButtonLink>
             )}
           </>
         }

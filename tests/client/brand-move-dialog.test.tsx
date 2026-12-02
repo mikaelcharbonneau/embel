@@ -33,7 +33,7 @@ const move = (state: string, reason: string | null = null) => ({
 
 let root: Root, host: HTMLDivElement, restoreDialogs: () => void;
 let fetcher: ReturnType<typeof vi.fn<(path: string, init?: RequestInit) => Promise<Response>>>;
-const handlers = { onClose: vi.fn(), onMoved: vi.fn(), onOpenTarget: vi.fn() };
+const handlers = { onClose: vi.fn(), onMoved: vi.fn() };
 const dialog = () => document.querySelector("dialog")!;
 const button = (label: string) =>
   [...dialog().querySelectorAll("button")].find((node) => node.textContent === label) as HTMLButtonElement | undefined;
@@ -45,6 +45,7 @@ async function render(list: MoveWorkspace[] = workspaces) {
         project: { id: P, name: "Cedar" },
         source: { id: S, name: "Agency" },
         workspaces: list,
+        openHref: `/brands/account/${P}`,
         ...handlers,
       }),
     ),
@@ -94,8 +95,8 @@ describe("Move to workspace", () => {
     expect(handlers.onMoved).toHaveBeenCalledWith(
       expect.objectContaining({ state: "completed", targetWorkspaceId: T }),
     );
-    await act(async () => button("Open in Studio")!.click());
-    expect(handlers.onOpenTarget).toHaveBeenCalledOnce();
+    const open = [...dialog().querySelectorAll("a")].find((node) => node.textContent === "Open in Studio")!;
+    expect(open.getAttribute("href")).toBe(`/brands/account/${P}`);
   });
 
   it("explains when the person belongs to no other workspace", async () => {
