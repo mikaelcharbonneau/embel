@@ -17,6 +17,7 @@ import { reviewedStrategy } from "../fixtures/reviewed-strategy";
 import { createSharedAccountFixture, sharedHttpRoles, type SharedAccountFixture } from "./shared-account-fixture";
 import { createSharedLogoFixture, type SharedLogoFixture } from "./shared-account-logo-fixture";
 import { workspaceTables } from "../../scripts/db/workspace-functions.mjs";
+import { laterParts } from "./workspace-later-parts";
 
 // Workspaces, part 2 (docs/workspaces.md): membership decides access. A shared workspace W
 // with a RANDOM id (never an account's id, so code that mixes up person and workspace
@@ -143,7 +144,12 @@ describe("a shared workspace: members reach its data, nobody else does", () => {
     C = randomUUID();
     W = randomUUID();
     await addPerson(C);
-    await db.query("insert into public.workspaces(id, name, created_by) values ($1, 'Studio team', $2)", [W, A]);
+    // W receives the Free plan's monthly credits so its members can start work in these tests
+    // (from part 4 on, a Free workspace without the allowance gets none).
+    await db.query(
+      "insert into public.workspaces(id, name, created_by, free_allowance) values ($1, 'Studio team', $2, true)",
+      [W, A],
+    );
     await db.query(
       "insert into public.workspace_members(workspace_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'member')",
       [W, A, C],
@@ -258,6 +264,11 @@ describe("a shared workspace: members reach its data, nobody else does", () => {
         .replace(/\d{4}-\d{2}-\d{2}[T ][0-9:.]+(?:Z|[+-]\d{2}(?::?\d{2})?)?/gu, "<time>");
     const real = { ...ids, workspace: W };
     const missing = Object.fromEntries(Object.keys(real).map((key) => [key, randomUUID()]));
+    // Functions a later part reserves for the workspace's owner: a member is refused like an
+    // outsider (scripts/db/person-functions/, ownerOnlyFunctions).
+    // Functions for members other than the owner (leaving): the owner is refused and a member is
+    // answered, so only the outsider is compared (memberOnlyFunctions).
+    const { ownerOnlyFunctions: ownerOnly, memberOnlyFunctions: memberOnly } = await laterParts();
     const memberDiffers: string[] = [],
       outsiderLeaks: string[] = [],
       inconclusive: string[] = [];
@@ -269,7 +280,11 @@ describe("a shared workspace: members reach its data, nobody else does", () => {
         member = normalize(await as(C, sql, args(real))),
         outsider = normalize(await as(B, sql, args(real))),
         outsiderMissing = normalize(await as(B, sql, args(missing)));
-      if (member !== owner) memberDiffers.push(`${fn.signature}\n  owner:  ${owner}\n  member: ${member}`);
+      // The later parts' lists name functions as regprocedure prints them with an empty search
+      // path ("public.name(types)"); this query reads them with the default one ("name(types)").
+      const listed = fn.signature.includes(".") ? fn.signature : `public.${fn.signature}`;
+      if (memberOnly.has(listed) ? member === outsider : ownerOnly.has(listed) ? member !== outsider : member !== owner)
+        memberDiffers.push(`${fn.signature}\n  owner:  ${owner}\n  member: ${member}\n  outsider: ${outsider}`);
       if (outsider !== outsiderMissing)
         outsiderLeaks.push(`${fn.signature}\n  W:       ${outsider}\n  missing: ${outsiderMissing}`);
       if (owner === outsider) inconclusive.push(fn.signature);
