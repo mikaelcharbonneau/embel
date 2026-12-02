@@ -206,8 +206,8 @@ export function BrandMoveDialog({
               Everything in “{project.name}” moves with it: its steps and results, names, logos, directions and files.
             </p>
             <p>
-              Credits already spent on it stay in {source.name}’s history, and moving it uses no credits. People in{" "}
-              {source.name} who aren’t members of the new workspace will no longer see it.
+              Credits already spent on it stay in {source.name}’s history: moving it uses no credits and refunds none.
+              People in {source.name} who aren’t members of the new workspace will no longer see it.
             </p>
           </div>
           {phase.status === "choosing" && phase.error && <InlineMessage tone="danger">{phase.error}</InlineMessage>}

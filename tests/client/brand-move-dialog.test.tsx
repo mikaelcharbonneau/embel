@@ -82,7 +82,7 @@ describe("Move to workspace", () => {
     expect(names).toEqual(["Studio", "Side project"]);
     expect(dialog().textContent).toContain("its steps and results, names, logos, directions and files");
     expect(dialog().textContent).toContain("Credits already spent on it stay in Agency’s history");
-    expect(dialog().textContent).toContain("moving it uses no credits");
+    expect(dialog().textContent).toContain("moving it uses no credits and refunds none");
     expect(button("Move brand")!.disabled).toBe(true);
     await pick("Studio");
     await act(async () => button("Move brand")!.click());

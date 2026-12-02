@@ -103,6 +103,24 @@ describe("Transfer ownership", () => {
     expect(document.body.textContent).toContain("Cy Member is now the owner of Studio.");
   });
 
+  it("reads the person's workspaces itself when the transfer could not list them, without moving the tab", async () => {
+    fetcher.mockImplementation(async (path, init) =>
+      init?.method === "POST"
+        ? Response.json({ workspaceId: W, ownerId: member, freeAllowanceEnded: false, workspaces: null })
+        : path === "/api/workspaces"
+          ? Response.json({ workspaceId: W, workspaces: after })
+          : Response.json({ members: [{ userId: member, email: "cy@example.test", name: "Cy Member" }] }),
+    );
+    await render();
+    await choose(member);
+    await act(async () => button("Transfer ownership")!.click());
+    const dialog = document.querySelector("dialog")!;
+    const confirm = [...dialog.querySelectorAll("button")].find((node) => node.textContent === "Transfer ownership")!;
+    await act(async () => confirm.click());
+    expect(fetcher.mock.calls.some(([path]) => path === "/api/workspaces")).toBe(true);
+    expect(session.updateWorkspaces).toHaveBeenCalledExactlyOnceWith(after);
+  });
+
   it("keeps the dialog open with a clear reason when the transfer is refused", async () => {
     fetcher.mockImplementation(async (_path, init) =>
       init?.method === "POST"

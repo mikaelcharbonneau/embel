@@ -65,7 +65,8 @@ export function WorkspaceTransferSection({ account, workspace, onTransferred }: 
         if (result.workspaces) updateWorkspaces(result.workspaces);
         else
           void workspaceAction("/api/workspaces", workspacesResponseSchema, { accountId: account.userId })
-            .then((reply) => updateWorkspaces(reply.workspaces, reply.workspaceId))
+            // The list only: this tab stays in the workspace it shows (the person is still a member).
+            .then((reply) => updateWorkspaces(reply.workspaces))
             .catch(() => undefined);
         onTransferred?.(result);
       }}
