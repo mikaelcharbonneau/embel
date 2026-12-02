@@ -354,9 +354,13 @@ begin
     raise exception 'not_found' using errcode = 'P0002';
   end if;
 
+  -- Neither workspace may be on its way out (part 3 hides a workspace being deleted at once).
+  if exists (select 1 from public.workspaces w where w.id = p.owner_id and w.deletion_requested_at is not null) then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
   if p_target_workspace_id = p.owner_id
-     or not exists (select 1 from public.workspace_members x
-                     where x.workspace_id = p_target_workspace_id and x.user_id = me) then
+     or not exists (select 1 from public.workspace_members x join public.workspaces w on w.id = x.workspace_id
+                     where x.workspace_id = p_target_workspace_id and x.user_id = me and w.deletion_requested_at is null) then
     raise exception 'move_target_unavailable' using errcode = '22023';
   end if;
   obstacle := fluid_private.brand_move_obstacle(p);
@@ -452,8 +456,10 @@ begin
     when m.requested_by is null
       or not exists (select 1 from public.workspace_members x
                       where x.workspace_id = s and x.user_id = m.requested_by and x.role = 'owner') then 'not_owner'
-    when not exists (select 1 from public.workspace_members x
-                      where x.workspace_id = t and x.user_id = m.requested_by) then 'target_unavailable'
+    when not exists (select 1 from public.workspace_members x join public.workspaces w on w.id = x.workspace_id
+                      where x.workspace_id = t and x.user_id = m.requested_by and w.deletion_requested_at is null)
+      or exists (select 1 from public.workspaces w where w.id = s and w.deletion_requested_at is not null)
+      then 'target_unavailable'
     else fluid_private.brand_move_obstacle(p)
   end;
   if v_reason is not null then

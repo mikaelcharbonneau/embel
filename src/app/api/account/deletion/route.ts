@@ -1,6 +1,11 @@
 import { accountAdminClient } from "@/server/account/admin";
-import { accountDeletionInputSchema, deleteSignedInAccount, getDeletionContext } from "@/server/account/deletion";
-import { accountDeletionBlockers } from "@/server/account/deletion-blockers";
+import {
+  accountDeletionInputSchema,
+  deleteSignedInAccount,
+  getDeletionContext,
+  WorkspaceHasMembersError,
+} from "@/server/account/deletion";
+import { accountDeletionBlockers, workspaceHasMembersResponse } from "@/server/account/deletion-blockers";
 import { getVerifiedAccountContext } from "@/server/auth/context";
 import { assertExpectedAccount } from "@/server/http/account-fence";
 import { ApiError, errorResponse, logServerError, privateJson } from "@/server/http/errors";
@@ -22,6 +27,8 @@ export async function POST(request: Request) {
     await deleteSignedInAccount(context, input.confirmEmail);
     return privateJson({ deleted: true });
   } catch (error) {
+    // The workspaces other people use, named so Settings can say what to do with each.
+    if (error instanceof WorkspaceHasMembersError) return workspaceHasMembersResponse(error.workspaces);
     return errorResponse(error);
   }
 }

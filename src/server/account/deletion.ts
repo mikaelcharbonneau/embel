@@ -12,6 +12,8 @@ import {
   type WorkspaceDeletionStore,
 } from "../workspaces/deletion";
 import { accountAdminClient } from "./admin";
+import type { DeletionBlocker } from "@/domain/workspace-transfer";
+import { accountDeletionBlockers } from "./deletion-blockers";
 
 /** Deleting an account needs a sign-in from the last 15 minutes. */
 export const FRESH_SIGN_IN_SECONDS = 15 * 60;
@@ -60,6 +62,11 @@ export type OwnedWorkspace = { workspaceId: string; memberCount: number };
  * other workspaces first (docs/workspaces.md); a first workspace with the account's own id goes with the account. */
 export interface AccountDeletionStore extends WorkspaceDeletionStore {
   ownedWorkspaces(ownerId: string): Promise<OwnedWorkspace[]>;
+  /** Every workspace the account owns that someone else belongs to, its first workspace included (part 6). */
+  blockers(ownerId: string): Promise<DeletionBlocker[]>;
+  /** The account's first workspace with its own id was handed to someone else: it stays, with its work, plan and
+   * files under `<account id>/` (part 6). */
+  keepsFirstWorkspace(ownerId: string): Promise<boolean>;
   begin(ownerId: string): Promise<void>;
   purge(ownerId: string): Promise<number>;
   /** Resolves when the Auth user is gone, including when it already was. */
@@ -69,8 +76,16 @@ export interface AccountDeletionStore extends WorkspaceDeletionStore {
 
 /** Account deletion is refused while the person owns a workspace that other people use (owner decision, December 1):
  * they transfer it or remove the members first. */
-export function assertNoSharedWorkspaces(owned: readonly OwnedWorkspace[]) {
+export function assertNoSharedWorkspaces(owned: readonly OwnedWorkspace[], blockers: readonly DeletionBlocker[] = []) {
+  if (blockers.length) throw new WorkspaceHasMembersError(blockers);
   if (owned.some((workspace) => workspace.memberCount > 1)) throw new ApiError("workspace_has_members");
+}
+
+/** The refusal, with the workspaces it is about so Settings can name them. */
+export class WorkspaceHasMembersError extends ApiError {
+  constructor(readonly workspaces: readonly DeletionBlocker[]) {
+    super("workspace_has_members");
+  }
 }
 
 /**
@@ -82,7 +97,7 @@ export function assertNoSharedWorkspaces(owned: readonly OwnedWorkspace[]) {
 export async function runAccountDeletion(ownerId: string, store: AccountDeletionStore) {
   if (!z.uuid().safeParse(ownerId).success) throw new ApiError("invalid_input");
   const owned = await store.ownedWorkspaces(ownerId);
-  assertNoSharedWorkspaces(owned);
+  assertNoSharedWorkspaces(owned, await store.blockers(ownerId));
   await store.begin(ownerId);
   let deletedRows = 0,
     deletedFiles = 0;
@@ -93,8 +108,9 @@ export async function runAccountDeletion(ownerId: string, store: AccountDeletion
   }
   deletedRows += await store.purge(ownerId);
   // Always the first page: removed objects disappear from the listing, so an
-  // interrupted run resumes with whatever is still there.
-  deletedFiles += await removeOwnedFiles(ownerId, store);
+  // interrupted run resumes with whatever is still there. Files under the account's own id belong to its first
+  // workspace, which stays when it was handed to someone else.
+  if (!(await store.keepsFirstWorkspace(ownerId))) deletedFiles += await removeOwnedFiles(ownerId, store);
   await store.deleteAuthUser(ownerId);
   await store.complete(ownerId);
   return { deletedRows, deletedFiles };
@@ -119,6 +135,12 @@ export function supabaseDeletionStore(admin: SupabaseClient): AccountDeletionSto
       return ownedSchema
         .parse(data ?? [])
         .map((row) => ({ workspaceId: row.workspace_id.toLowerCase(), memberCount: row.member_count }));
+    },
+    blockers: (ownerId) => accountDeletionBlockers(admin, ownerId),
+    async keepsFirstWorkspace(ownerId) {
+      const { data, error } = await admin.rpc("account_first_workspace_kept", { p_owner: ownerId });
+      rpcFailure("first_workspace_kept", error);
+      return z.boolean().parse(data);
     },
     async begin(ownerId) {
       const { error } = await admin.rpc("account_deletion_begin", { p_owner: ownerId });
@@ -156,16 +178,24 @@ export async function deleteSignedInAccount(
   assertConfirmationEmail(context.user, confirmEmail);
   assertFreshSignIn(context.claims);
   const store = supabaseDeletionStore(admin);
-  let owned: OwnedWorkspace[];
+  let owned: OwnedWorkspace[], blockers: DeletionBlocker[], keepsFirst: boolean;
   try {
-    owned = await store.ownedWorkspaces(context.user.id);
+    [owned, blockers, keepsFirst] = await Promise.all([
+      store.ownedWorkspaces(context.user.id),
+      store.blockers(context.user.id),
+      store.keepsFirstWorkspace(context.user.id),
+    ]);
   } catch (error) {
     logServerError("account_deletion_owned_workspaces", error);
     throw new ApiError("integration_unavailable");
   }
-  assertNoSharedWorkspaces(owned);
-  // The account's own id names its first workspace when it existed before workspaces had their own ids.
-  const owners = [context.user.id.toLowerCase(), ...owned.map((workspace) => workspace.workspaceId)];
+  assertNoSharedWorkspaces(owned, blockers);
+  // The account's own id names its first workspace when it existed before workspaces had their own ids, unless that
+  // workspace was handed to someone else: its work and plan are then theirs.
+  const owners = [
+    ...(keepsFirst ? [] : [context.user.id.toLowerCase()]),
+    ...owned.map((workspace) => workspace.workspaceId),
+  ];
   await cancelActiveGenerations(context.client, owners);
   // Before the purge removes each workspace's link to its Stripe customer.
   for (const owner of owners) await cancelBilling(admin, owner);

@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
-import { asRole, createTestDatabase, resetFixture, type TestDatabase } from "./local-supabase";
+import {
+  asRole,
+  createTestDatabase,
+  HASH,
+  insertExistingAccounts,
+  resetFixture,
+  type TestDatabase,
+} from "./local-supabase";
 
 // Transferring a workspace and what blocks deleting an account
 // (supabase/migrations/20261202140100_workspace_transfer.sql, docs/workspaces.md part 6).
@@ -161,5 +168,132 @@ describe("what blocks deleting an account", () => {
     expect(await blockers(A)).toEqual([]);
     // The new owner is now the one who cannot leave it behind.
     expect((await blockers(C)).map((row) => row.name)).toEqual(["Studio"]);
+  });
+});
+
+describe("deleting an account with workspaces", () => {
+  const service = <R = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
+    asRole(db, "service_role", null, async () => (await db.query<{ r: R }>(sql, params)).rows[0]!.r);
+  /** The server's steps (src/server/account/deletion.ts): the workspaces the account owns, then the account. */
+  async function deleteAccount(person: string) {
+    await service("select public.account_deletion_begin($1) as r", [person]);
+    const owned = await asRole(db, "service_role", null, async () =>
+      (
+        await db.query<{ workspace_id: string }>("select * from public.account_owned_workspaces($1)", [person])
+      ).rows.map((row) => row.workspace_id),
+    );
+    for (const workspace of owned) {
+      await service("select public.workspace_deletion_begin($1) as r", [workspace]);
+      await service("select public.workspace_deletion_purge($1) as r", [workspace]);
+      await service("select public.workspace_deletion_complete($1) as r", [workspace]);
+    }
+    return service<{ deletedRows: number; firstWorkspaceKept: boolean }>(
+      "select public.account_deletion_purge($1) as r",
+      [person],
+    );
+  }
+  const brandIn = (person: string, workspace: string) =>
+    as(
+      person,
+      async () =>
+        (
+          await db.query<{ id: string }>("select (public.create_project('complete_brand','Kept',$1::jsonb,$2,$3)).id", [
+            JSON.stringify({ description: "Brand of a shared workspace" }),
+            HASH,
+            workspace,
+          ])
+        ).rows[0]!.id,
+    );
+
+  it("is refused while the person owns a workspace someone else belongs to, their first workspace included", async () => {
+    // W (A owns, C belongs) blocks; so does A's first workspace once B joins it.
+    expect((await failure(() => service("select public.account_deletion_begin($1) as r", [A]))).message).toBe(
+      "workspace_has_members",
+    );
+    const L = randomUUID();
+    await insertExistingAccounts(db, [L]);
+    await db.query("insert into public.workspace_members(workspace_id, user_id, role) values ($1, $2, 'member')", [
+      L,
+      B,
+    ]);
+    expect((await blockers(L)).map((row) => row.workspace_id)).toEqual([L]);
+    expect((await failure(() => service("select public.account_deletion_begin($1) as r", [L]))).message).toBe(
+      "workspace_has_members",
+    );
+    // A receipt opened before someone joined cannot purge them away either.
+    await db.query("delete from public.workspace_members where workspace_id = $1 and user_id = $2", [L, B]);
+    await service("select public.account_deletion_begin($1) as r", [L]);
+    await db.query("insert into public.workspace_members(workspace_id, user_id, role) values ($1, $2, 'member')", [
+      L,
+      B,
+    ]);
+    expect((await failure(() => service("select public.account_deletion_purge($1) as r", [L]))).message).toBe(
+      "workspace_has_members",
+    );
+    expect((await rows("select id from public.workspaces where id = $1", [L])).length).toBe(1);
+  });
+
+  it("is allowed after a transfer or a removal; the workspaces only the person was in go with the account", async () => {
+    const solo = await workspace(A, "Solo");
+    const shared = await workspace(A, "Shared", [B]);
+    const kept = await brandIn(A, W);
+    await transfer(A, W, C);
+    await db.query("delete from public.workspace_members where workspace_id = $1 and user_id = $2", [shared, B]);
+    expect(await blockers(A)).toEqual([]);
+
+    const purged = await deleteAccount(A);
+    expect(purged.firstWorkspaceKept).toBe(false);
+    expect(await rows("select id from public.workspaces where id = any($1::uuid[])", [[solo, shared]])).toEqual([]);
+    expect(await rows("select user_id from public.workspace_members where user_id = $1", [A])).toEqual([]);
+    // The transferred workspace stays with its new owner and its brand.
+    expect(await members(W)).toEqual([{ user_id: C, role: "owner" }]);
+    expect(await rows("select owner_id from public.projects where id = $1", [kept])).toEqual([{ owner_id: W }]);
+  });
+
+  it("keeps a first workspace with the account's own id that was handed to someone else, with its data", async () => {
+    const L = randomUUID();
+    await insertExistingAccounts(db, [L]);
+    await db.query("insert into public.account_profiles(owner_id, full_name) values ($1, 'Lea Legacy')", [L]);
+    await db.query("insert into public.workspace_members(workspace_id, user_id, role) values ($1, $2, 'member')", [
+      L,
+      C,
+    ]);
+    const brand = await brandIn(L, L);
+    await db.query(
+      "insert into public.credit_entries(owner_id, delta, kind, note) values ($1, 30, 'grant', 'fixture')",
+      [L],
+    );
+    await transfer(L, L, C);
+
+    const purged = await deleteAccount(L);
+    expect(purged.firstWorkspaceKept).toBe(true);
+    expect(
+      await asRole(
+        db,
+        "service_role",
+        null,
+        async () =>
+          (await db.query<{ v: boolean }>("select public.account_first_workspace_kept($1) as v", [L])).rows[0]!.v,
+      ),
+    ).toBe(true);
+    // The workspace, its owner, its brand and its credits stay; the person's own records go.
+    expect(await members(L)).toEqual([{ user_id: C, role: "owner" }]);
+    expect(await rows("select id, owner_id, created_by from public.projects where id = $1", [brand])).toEqual([
+      { id: brand, owner_id: L, created_by: null },
+    ]);
+    expect(await rows("select delta from public.credit_entries where owner_id = $1", [L])).toEqual([{ delta: 30 }]);
+    expect(await rows("select owner_id from public.account_profiles where owner_id = $1", [L])).toEqual([]);
+    expect(await rows("select created_by from public.workspaces where id = $1", [L])).toEqual([{ created_by: null }]);
+    // No accounting copy was made of a workspace that stays.
+    const receipt = await rows<{ id: string }>(
+      "select id from fluid_private.account_deletion_receipts where pending_owner_id = $1 and subject_kind = 'account'",
+      [L],
+    );
+    expect(
+      await rows("select 1 from fluid_private.deleted_account_usage where receipt_id = $1", [receipt[0]!.id]),
+    ).toEqual([]);
+    // The Auth user can then go: nothing of the workspace still points at the person.
+    await db.query("delete from auth.users where id = $1", [L]);
+    expect(await members(L)).toEqual([{ user_id: C, role: "owner" }]);
   });
 });
