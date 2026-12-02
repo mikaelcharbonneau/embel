@@ -195,9 +195,21 @@ included: Settings → Delete account lists those workspaces (`GET /api/account/
 other workspaces they own (no one else in them) are deleted with the account. See
 [account-deletion.md](account-deletion.md).
 
-Tests: `tests/database/brand-move.test.ts`, `tests/database/workspace-transfer.test.ts`,
-`tests/server/brand-move.test.ts` (a failure at each step, then resuming), `tests/server/workspace-transfer.test.ts`,
-`tests/api/brand-move-route.test.ts`, `tests/api/workspace-transfer-route.test.ts`.
+### Downloading your data
+
+"Download my data" covers the person's own records (profile, export requests) and the workspaces
+they own, not those they only belong to. A first workspace whose id is the account's own counts
+only while they own it: once transferred, it is the new owner's to download, files included
+(`public.account_export_person_tables`, `src/server/account/export.ts`).
+
+Tests: `tests/database/brand-move.test.ts`, `tests/database/brand-move-logo.test.ts`,
+`tests/database/workspace-transfer.test.ts` (transfer rules, deletion blocked and allowed, a
+transferred first workspace kept, export scope), `tests/server/brand-move.test.ts` (a failure at
+each step, then resuming; the daily clean-up), `tests/server/workspace-transfer.test.ts`,
+`tests/server/account-deletion.test.ts`, `tests/server/account-export-scope.test.ts`,
+`tests/api/brand-move-route.test.ts`, `tests/api/workspace-transfer-route.test.ts`,
+`tests/api/account-deletion-blockers.test.ts`, and the client tests for the transfer section, the
+move dialog, the brand actions and the Delete account dialog.
 
 ## Hazards the later parts must respect
 
@@ -217,6 +229,7 @@ Tests: `tests/database/brand-move.test.ts`, `tests/database/workspace-transfer.t
   `owner_id` with `auth.userId` (see [workspaces-part2-contract.md](workspaces-part2-contract.md)).
   They are right for a first workspace only; part 3 must switch them with the overloads.
 - **Data download.** The export reads with the person's login, so after part 2 it would include
-  every workspace they belong to; the owner decided it covers only the workspaces they own.
+  every workspace they belong to; the owner decided it covers only the workspaces they own (done
+  in part 6: a table that is not about the person is read for the owned workspaces only).
 - **Tests use random ids.** Tests and fixtures must use workspaces with random ids. While every
   workspace id equals its owner's account id, code that mixes up person and workspace still passes.
