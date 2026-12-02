@@ -43,18 +43,29 @@ type AuthenticatedContext = Awaited<ReturnType<typeof getAuthenticatedContext>>;
 
 ## Browser: naming the workspace
 
-- `useAccountSession().session`, when ready:
-  `{ status: "ready", userId, workspaceId, workspaces: WorkspaceSummary[], generation }`
-  (`WorkspaceSummary` in `src/domain/workspaces.ts`: `id, name, role: "owner" | "member", first, memberCount`).
-- `switchWorkspace(id)` saves the choice (`PUT /api/workspaces/current`) and publishes a new generation, so responses
-  that started in the previous workspace are dropped (`isCurrent(account)` turns false) and per-account caches are
-  emptied. `updateWorkspaces(list, workspaceId?)` refreshes the list after a create, rename or delete.
+- `useAccountSession().session`, when ready: `{ status: "ready", userId, workspaceId, generation }`
+  (`VerifiedAccount`). The person's list is beside it, `useAccountSession().workspaces` (`WorkspaceSummary[]` from
+  `src/domain/workspaces.ts`: `id, name, role: "owner" | "member", first, memberCount`), so a rename or a new
+  workspace doesn't start a new generation. `currentWorkspace(session, workspaces)` finds the current one.
+- `switchWorkspace(id)` moves the tab at once (a new generation: responses that started in the previous workspace
+  are dropped, since `isCurrent(account)` turns false, and per-account caches are emptied) and saves the choice
+  (`PUT /api/workspaces/current`). `updateWorkspaces(list, workspaceId?)` takes the list a create, rename or delete
+  answered, and moves to `workspaceId` when given. `followWorkspace(owner)` is for brand pages: a brand answered for
+  another of the person's workspaces moves the tab there (the page reads again); it returns false for the tab's own
+  workspace or an unknown one (then the usual mismatch handling applies).
+- `isCurrent` and `expire` take an `AccountFence` (`{ userId, generation }`).
 - `accountRequest` (`src/components/workspace/account-api.ts`) sends `X-Embel-Workspace` on every request: the
   `workspaceId` option when given, else the session's current workspace. Code that calls `fetch` itself adds
   `workspaceHeaders(account)`.
 - Workspace data is compared with `account.workspaceId`, never `account.userId` (for example
   `project.owner_id === account.workspaceId`). Drafts that belong to the person stay keyed by `userId`.
 - A 409 `workspace_unavailable` makes the session check again; it then lands in the person's current workspace.
+- Switching from a brand page opens Home (`leavesBrandPage` in `src/components/workspaces/workspace-client.ts`):
+  the brand belongs to the previous workspace.
+- Tests: `tests/client/session-stand-in.ts` fills `workspaceId` (the account's id when a fixture names none, like an
+  account from before part 3), the list and stable callbacks; `tests/helpers/session-reply.ts` and
+  `signedInSession` in `tests/e2e/account-check.ts` build signed-in `/api/session` answers. New tests use a workspace
+  id different from the person's (`SIGNED_IN_PERSON` in `tests/helpers/workspace-person.ts` for server tests).
 
 ## API
 
@@ -85,6 +96,19 @@ Writes need the same origin and `X-Embel-Account`. Schemas: `src/domain/workspac
 ## Workspace settings: where parts 4 to 6 plug in
 
 `src/components/workspaces/workspace-settings-panel.tsx` renders, in order: Name, **Plan and credits** (part 4),
-**Members and invitations** (part 5), **Transfer ownership** (part 6), Delete workspace. Each later section is a
-separate component taking `WorkspaceSectionProps` (`{ account, workspace }`); the places are marked in the panel.
-Until a part ships, its place shows nothing.
+**Members and invitations** (part 5), **Transfer ownership** (part 6), Delete workspace. `WorkspaceSettingsPanel`
+takes each later section as a render prop, `plan`, `members` and `transfer`, each
+`(props: WorkspaceSectionProps) => ReactNode` with `WorkspaceSectionProps = { account: VerifiedAccount; workspace:
+WorkspaceSummary }`; the places are marked in the panel. Settings (`src/components/workspace/settings-workspace.tsx`)
+renders `<WorkspaceSettingsPanel />` in its Workspace tab: plug a section in there, for example
+`<WorkspaceSettingsPanel members={(props) => <MembersSection {...props} />} />`. Until a part ships, its place shows
+nothing. The switcher's "Workspace settings" opens that tab (`openSettingsTab("workspace")`, or a link to
+`/settings?tab=workspace`).
+
+## Release notes for parts 4 to 6
+
+- Hash-pinned functions: part 3 changes none of them. Part 2's old hashes stay accepted until a later release.
+- Billing: `POST /api/billing/checkout` and `/api/billing/portal` already act for the request's workspace, owner only
+  (`assertWorkspaceOwner`); the Stripe customer's metadata `embel_owner_id` is the workspace.
+- `fluid_private.first_workspace()` finds the person's first workspace by lookup (their Free-allowance workspace they
+  created, while they belong to it), so part 2's old signatures keep working for new accounts with random ids.
