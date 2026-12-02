@@ -22,6 +22,13 @@ export async function getVerifiedAccountContext(requestSignal?: AbortSignal) {
   return { client, user: data.user };
 }
 
+/** The signed-in person alone, for routes about the person and not a workspace's data (admin, account). */
+export async function getPersonContext(requestSignal?: AbortSignal) {
+  const { client, user } = await getVerifiedAccountContext(requestSignal);
+  return { client, userId: user.id };
+}
+export type PersonContext = Awaited<ReturnType<typeof getPersonContext>>;
+
 /** The workspace a request names in `X-Embel-Workspace`, or null when it names none. A value that is not an id is
  * refused rather than ignored, so a damaged header never quietly falls back to another workspace. */
 export async function requestedWorkspace(): Promise<string | null> {

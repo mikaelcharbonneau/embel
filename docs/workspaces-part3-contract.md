@@ -36,6 +36,7 @@ type AuthenticatedContext = Awaited<ReturnType<typeof getAuthenticatedContext>>;
   only for person things. `tests/server/workspace-owner-scan.test.ts` fails on `"owner_id", auth.userId`,
   `` `${auth.userId}/ `` and similar in `src`.
 - Owner-only actions: `await assertWorkspaceOwner(auth)` (404 `not_found` for a member, as for a stranger).
+- Routes about the person only (admin, account): `getPersonContext()` (`{ client, userId }`, no workspace lookup).
 - Lower-level helpers, for routes that already hold a client: `requestedWorkspace()` (the header, or null) and
   `resolveWorkspace(client, requested, "strict" | "fallback")`.
 - Writes keep `assertMutationOrigin(request)` and `assertExpectedAccount(request, auth.userId)`
