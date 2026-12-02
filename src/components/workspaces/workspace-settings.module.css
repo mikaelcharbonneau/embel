@@ -10,3 +10,8 @@
   border-radius: var(--radius-card);
   font: var(--text-body);
 }
+
+/* The name field keeps a readable width, like the profile's fields. */
+.nameForm {
+  max-width: 480px;
+}

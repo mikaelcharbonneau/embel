@@ -153,13 +153,14 @@ test("desktop icon strip: the initial alone, named by the workspace", async ({ p
   await expect(page.locator(".app-shell")).toHaveAttribute("data-sidebar", "collapsed");
   await expect(switcher(page)).toHaveAccessibleName("Workspace: Ada’s workspace. Switch workspace");
   await expect(switcher(page)).toHaveAttribute("title", "Ada’s workspace");
-  await expect(switcher(page)).toHaveText("A");
+  const shown = () => switcher(page).evaluate((element) => (element as HTMLElement).innerText.trim());
+  await expect.poll(shown).toBe("A");
   const strip = (await sidebar(page).boundingBox())!;
   const row = (await switcher(page).boundingBox())!;
   expect(row.x).toBeGreaterThanOrEqual(strip.x);
   expect(row.x + row.width).toBeLessThanOrEqual(strip.x + strip.width + 0.5);
   await switchToStudio(page, state);
-  await expect(switcher(page)).toHaveText("S");
+  await expect.poll(shown).toBe("S");
 });
 
 test("phone: the same row in the drawer switches the workspace", async ({ page }, testInfo) => {

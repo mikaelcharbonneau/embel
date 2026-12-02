@@ -112,7 +112,7 @@ function WorkspaceNameSection({ account, workspace }: WorkspaceSectionProps) {
         Workspace
       </h2>
       {owner ? (
-        <form id={ids.form} className="e-stack" noValidate onSubmit={(event) => void save(event)}>
+        <form id={ids.form} className={`e-stack ${styles.nameForm}`} noValidate onSubmit={(event) => void save(event)}>
           <TextField
             label="Workspace name"
             hint={
