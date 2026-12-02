@@ -14,8 +14,8 @@ import {
  * body hash this release accepts. Where a migration changes a body, the release that ships
  * first accepts both the old and the new hash, so the deployed code keeps working across the
  * migration (docs/workspaces.md, "Hash-pinned functions"); a later release drops the old one.
- * Workspaces, part 2 (20261202100100_workspace_access_functions.sql) adds the second hash of
- * the six lane functions that now act in the request's workspace. */
+ * The six lane functions that act in the request's workspace accept only the bodies of
+ * 20261202100100_workspace_access_functions.sql since production ran it (December 2). */
 export const sharedHttpHelperHashes: Readonly<Record<string, readonly string[]>> = Object.freeze({
   "fluid_private.shared_http_customer_storage_live()": [sharedCustomerStorageHelperHash],
   "fluid_private.shared_storage_legacy_registry_present()": [sharedLegacyStorageHelperHash],
@@ -28,17 +28,12 @@ export const sharedHttpHelperHashes: Readonly<Record<string, readonly string[]>>
     "3975541067c65549a7c75d26b67b7dde1f9bc415bcfbefe82c52ba512e038a60",
   ],
   "public.issue_shared_account_request(text,text,jsonb)": [
-    "786692f06333a55000e014ab690874254ecab7fde5fa241b86bb59229bd92217",
     "f1e9434b8d4c764f159c6f5c4067a8d5a64d78847927218d961e20526ded0063",
   ],
   "fluid_private.shared_http_redeem(text,text,text,jsonb)": [
-    "bf1cb6344be24a9b6b9ca46d1e8c48f911b0fde7ec07b5449918b3791c92c11d",
     "fdebd16a164574a3b372b1b64fd8427ad717097d276cf23b588f0b0aa5f62a0d",
   ],
-  "fluid_private.shared_http_context_owner(text)": [
-    "ffb18d814fd795d70a60f202f3775308f5afa7159628b932a39a450ff489b354",
-    "d31d812a865a3a8e59bf6a7a26b3236a8ce7388123c1ec60b0110c280c49078b",
-  ],
+  "fluid_private.shared_http_context_owner(text)": ["d31d812a865a3a8e59bf6a7a26b3236a8ce7388123c1ec60b0110c280c49078b"],
   "public.prepare_shared_identity_request(text,uuid,jsonb,boolean)": [
     "d82c963bb2068853da207515b7cc6324ea2812093a0214598f43b3fc266ddaa2",
   ],
@@ -47,18 +42,15 @@ export const sharedHttpHelperHashes: Readonly<Record<string, readonly string[]>>
   ],
   "public.finish_shared_identity_request()": ["326fad1a1ecb88c9d98f6aac17c850bebef29950409935d71eb48f1d396da265"],
   "public.execute_shared_home_request(text,text,jsonb,jsonb)": [
-    "064e898d7fb743ef570c3ab6fd5da5b82594cd7aeb4f508c7ef064f7145bc59f",
     "5bbe94b1f7c5dfc90637393d94bba04ad26d86ce16e789c080bce1c014266ac6",
   ],
   "public.shared_account_http_principal()": ["64ab03fcab952b474a9e87df58c30d11c862727dd237549da4e0095880cc24cc"],
   "fluid_private.identity_web_owner()": ["b14fbff21d2585886f46f34a4e5d3911edf433561928d85c788da490f63f6131"],
   // Selected-logo boards extend these writers with captured logo-brief evidence.
   "fluid_private.prepare_identity_transaction(uuid,jsonb,boolean)": [
-    "7eeebe5a9d06a4cf03eb172017b5287f1cfc728e8280aa9468ef1cb01ffa705d",
     "d77e28a414e2df3fe427a31f2e8cc7e440e85f33c93415c7f58d8e46c92393d1",
   ],
   "fluid_private.commit_identity_transaction(uuid,jsonb,jsonb)": [
-    "a71ce5e81b90668260cabf1162abf30c9dc299234ce3e459efc25b511eb5d0a3",
     "9b60a886c701092df35e40da4ca62c0e5a02c3dfa14f799db5036ad3307c0fd6",
   ],
   "fluid_private.home_attachment_owner()": ["d56e97decff5330b4ad9a0ac36c9e1c56987b9e2ea07f3652c45f5d11b8fc291"],
