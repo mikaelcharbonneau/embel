@@ -29,7 +29,7 @@ describe("Logo workspace shared DAL boundary", () => {
     const rpc = vi.fn();
     const service = createLogoWorkspaceService();
     await expect(
-      service.saveLogoBrief({ ...auth(rpc), userId: "bad" }, randomUUID(), {
+      service.saveLogoBrief({ ...auth(rpc), workspaceId: "bad" }, randomUUID(), {
         requestKey: randomUUID(),
         expected,
         brief,

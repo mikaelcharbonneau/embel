@@ -5,11 +5,15 @@ import type { AuthenticatedContext } from "@/server/auth/context";
 import { SIGNED_IN_PERSON } from "../../helpers/workspace-person";
 it("keeps private byte and transaction capabilities unavailable without explicit server dependencies", async () => {
   const runtime = createLogoServices(null);
-  const auth = { userId: "d0000000-0000-4000-8000-000000000001", client: {} } as AuthenticatedContext;
+  const auth = {
+    userId: SIGNED_IN_PERSON,
+    workspaceId: "d0000000-0000-4000-8000-000000000001",
+    client: {},
+  } as AuthenticatedContext;
   expect(runtime.configured).toBe(false);
   await expect(
     runtime.assets.readOwnedAsset(auth, {
-      ownerId: auth.userId,
+      ownerId: auth.workspaceId,
       projectId: "d0000000-0000-4000-8000-000000000002",
       assetId: "d0000000-0000-4000-8000-000000000003",
       versionId: "d0000000-0000-4000-8000-000000000004",

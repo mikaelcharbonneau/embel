@@ -103,7 +103,7 @@ describe("per-request logo runtime gate", () => {
       resolver = vi.fn();
     configureLogoRequestServices(resolver);
     await expect(
-      loadedRuntime.resolveLogoRequestServices({ ...f.auth, userId: "invalid" }, f.projectId),
+      loadedRuntime.resolveLogoRequestServices({ ...f.auth, workspaceId: "invalid" }, f.projectId),
     ).rejects.toMatchObject({ code: "unauthenticated" });
     await expect(
       loadedRuntime.resolveLogoRequestServices(

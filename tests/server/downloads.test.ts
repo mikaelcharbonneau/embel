@@ -85,7 +85,9 @@ describe("download authorization before signing", () => {
       mimeType: "text/plain",
       expiresInSeconds: 60,
     });
-    expect(valid.query.eq).toHaveBeenCalledWith("owner_id", owner);
+    // Read by its id (row security limits it to the person's workspaces); its own workspace names the path.
+    expect(valid.query.eq).toHaveBeenCalledWith("id", version);
+    expect(valid.query.eq).not.toHaveBeenCalledWith("owner_id", owner);
     expect(valid.createSignedUrl).toHaveBeenCalledWith(path, 60, { download: "embel-dddddddd.txt" });
   });
 

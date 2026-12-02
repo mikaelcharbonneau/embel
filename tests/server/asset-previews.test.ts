@@ -49,7 +49,9 @@ describe("private raster preview", () => {
     const result = await getPrivateAssetPreview(f.auth, version);
     expect(result.mimeType).toBe("image/png");
     expect(Buffer.from(result.bytes)).toEqual(bytes);
-    expect(f.query.eq).toHaveBeenCalledWith("owner_id", owner);
+    // Read by its id (row security limits it to the person's workspaces); its own workspace names the path.
+    expect(f.query.eq).toHaveBeenCalledWith("id", version);
+    expect(f.query.eq).not.toHaveBeenCalledWith("owner_id", owner);
     expect(f.download).toHaveBeenCalledWith(path);
     expect(f.sign).not.toHaveBeenCalled();
   });

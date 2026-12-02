@@ -60,8 +60,9 @@ describe("project screening authenticated API", () => {
       result: { status: "failed", code: "unavailable" },
     });
     expect(mocks.rpc.mock.calls.map((call) => call[0])).toEqual(["get_project_screening", "get_project_screening"]);
+    // Live checks are limited per person, not per workspace.
     expect(mocks.lookup).toHaveBeenCalledExactlyOnceWith(
-      screeningOwner,
+      SIGNED_IN_PERSON,
       screeningInput.criteria,
       expect.any(AbortSignal),
     );
