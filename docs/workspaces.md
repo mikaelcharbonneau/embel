@@ -1,8 +1,9 @@
 # Workspaces
 
-People will share brands, credits and a plan in a **workspace**. This page records the owner's
-decisions (December 1, 2026), how the data is modelled and which parts are built. Until every part
-ships, nobody sees a workspace: each person works in their own first workspace, exactly as before.
+People share brands, credits and a plan in a **workspace**. This page records the owner's
+decisions (December 1, 2026), how the data is modelled, the parts that built it (all done December 2)
+and the order in which to release them ("Release", below). Production has none of it until the
+release lead follows that order.
 
 ## Owner decisions (December 1, 2026)
 
@@ -84,8 +85,44 @@ Each part is its own pull request and leaves the app working.
 | 3 | Switcher in the sidebar, create, rename and delete a workspace, Workspace settings; Projects, Library and Home scoped to the current workspace; a new account's first workspace gets a random id (`20261202110000_workspaces_switcher.sql`; contract in [workspaces-part3-contract.md](workspaces-part3-contract.md)) | Done December 2 (#313) |
 | 4 | Billing per workspace: one Stripe customer per workspace, owner-only checkout and portal, free credits on the first workspace only, member limits (`20261202120000_workspace_billing.sql`; see "Part 4" below) | Done December 2 (#314) |
 | 5 | Members and invitations: email (the app's mail module, Resend in production, Mailpit locally) and invite links, accept page, remove and leave ([workspace-invitations.md](workspace-invitations.md), `20261202130000_workspace_invitations.sql`) | Done December 2 (#315) |
-| 6 | Transfer ownership; move a brand between workspaces; account deletion refused while you own a workspace others use (`20261202140000_brand_move.sql`, `20261202140100_workspace_transfer.sql`) | This change |
-| 7 | Records and the full-journey test in a shared workspace | To do |
+| 6 | Transfer ownership; move a brand between workspaces; account deletion refused while you own a workspace others use (`20261202140000_brand_move.sql`, `20261202140100_workspace_transfer.sql`) | Done December 2 (#316) |
+| 7 | Records, the release order, and a browser journey in a shared workspace (`tests/journey/shared-workspace.spec.ts`) | This change |
+
+## Release
+
+As of December 2, production's database has none of the workspace migrations (its latest is
+`20261130120000_admin_inspiration`). Release parts 1 to 6 together, in this order, from a clean clone of
+`main` ([database-release.md](database-release.md)):
+
+1. **Apply part 1:** `20261201200000_workspaces_foundation.sql`. No code depends on it.
+2. **Deploy part 2's code:** the commit that merged it, `260cdf4`
+   (`git checkout 260cdf4 && vercel deploy --prod --scope embel`). It accepts both the old and the new
+   fingerprints of the hash-pinned functions, so it works before and after part 2's migrations.
+3. **Apply part 2:** `20261202100000_workspace_access.sql`, `20261202100100_workspace_access_functions.sql`,
+   `20261202100200_workspace_project_request.sql`. `…100100` needs `postgres` to hold the admin option on
+   `fluid_identity_writer_definer_v1`; if it doesn't, the migration fails cleanly and changes nothing.
+4. **At a quiet moment, apply parts 3 to 6, then deploy `main` right away:**
+   - `20261202110000_workspaces_switcher.sql`;
+   - `20261202120000_workspace_billing.sql`;
+   - `20261202130000_workspace_invitations.sql`;
+   - `20261202140000_brand_move.sql`: makes about 150 foreign keys deferrable, which takes short table locks;
+   - `20261202140100_workspace_transfer.sql`;
+   - then `vercel deploy --prod --scope embel` from `main`. Until it is live, part 2's code doesn't know the new
+     functions: an account created in between can't check out or delete itself, and the Plans page may fail.
+5. **Add the two WAF rules** for invitations ([security-rate-limits.md](security-rate-limits.md#workspace-invitations-two-more-rules)).
+6. **Check:** compare each applied migration with its file; sign in, open Settings → Workspace, invite an
+   address you own, and accept it from another account.
+
+Never run part 3's code alone against part 4's migration (it rejects the new plan summary), and never
+release part 3 without part 4 (every new workspace would get the Free plan's monthly credits).
+`RESEND_API_KEY` is already set on Vercel Production, and Stripe live mode is off.
+
+**Afterwards (code):** once production runs part 2's functions, a follow-up removes their old fingerprints
+from `src/server/shared-account/qualification.ts` and `logo-qualification.ts`.
+
+**Rollback:** each migration's header gives its own steps. Code rolls back with Vercel's instant rollback
+to the previous deployment, but only while the database still matches it: roll the code back before
+reverting a migration it needs.
 
 ## Access by membership (part 2)
 

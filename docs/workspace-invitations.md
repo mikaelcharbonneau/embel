@@ -136,8 +136,9 @@ The routes that create invitations and accept one are in BotID's list
   `tests/e2e/invite.spec.ts` (stubbed), part 2's `workspace-scan` and `workspace-isolation` tests
   through `scripts/db/person-functions/part5.mjs`, and the reviewed grant lists
   (`workspaceMemberFunctions` in `tests/qa/client-functions.ts`, the preview among the server's functions in
-  `tests/qa/database-adversarial.test.ts`, which also calls each client function with another person's ids). The full invite → email → accept journey with
-  Mailpit is part 7.
+  `tests/qa/database-adversarial.test.ts`, which also calls each client function with another person's ids), and
+  the browser journey `tests/journey/shared-workspace.spec.ts`: a real invitation email read from the local
+  stack's Mailpit, accepted by a second account, which opens the shared brand and works on it.
 
 ## Release
 
