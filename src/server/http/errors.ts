@@ -33,6 +33,15 @@ export type ApiErrorCode =
   | "confirmation_mismatch"
   | "deletion_incomplete"
   | "export_rate_limited"
+  | "workspace_full"
+  | "invitation_limit"
+  | "already_member"
+  | "owner_cannot_leave"
+  | "last_workspace"
+  | "invitation_expired"
+  | "invitation_revoked"
+  | "invitation_used"
+  | "invitation_wrong_email"
   | "billing_active"
   | "workspace_owner_required"
   | "billing_pending"
@@ -85,6 +94,16 @@ const failures = {
     "Account deletion didn’t finish. Some of your data may already be deleted. Try again to finish it.",
   ],
   export_rate_limited: [429, "You can download your data 3 times a day. Try again tomorrow."],
+  // Members and invitations (docs/workspace-invitations.md).
+  workspace_full: [409, "This workspace has no free place on its plan."],
+  invitation_limit: [429, "This workspace has sent as many invitations as it can today. Try again tomorrow."],
+  already_member: [409, "This person is already in the workspace."],
+  owner_cannot_leave: [409, "The owner can’t leave or be removed. Transfer the workspace first."],
+  last_workspace: [409, "You can’t leave your only workspace."],
+  invitation_expired: [410, "This invitation has expired."],
+  invitation_revoked: [410, "This invitation was cancelled."],
+  invitation_used: [409, "This invitation has already been used."],
+  invitation_wrong_email: [403, "This invitation was sent to a different email address."],
   billing_active: [409, "This workspace already has a paid plan. Use Manage plan to change or cancel it."],
   // Billing of a workspace is its owner's: a member sees the plan and credits but cannot change them.
   workspace_owner_required: [403, "Only the workspace owner can change the plan."],

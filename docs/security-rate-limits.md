@@ -165,6 +165,43 @@ as above. It was changed with `vercel firewall rules edit "<rule>" --condition .
 and `vercel firewall publish`; the Vercel connector answered 403. Rollback: edit both rules back to
 the path without `oauth`, then publish._ `/auth/callback` is a `GET` and is not counted by these rules.
 
+### Workspace invitations: two more rules
+
+_December 2, 2026, workspaces part 5 ([workspace-invitations.md](workspace-invitations.md)). Status: not
+applied yet; the release lead adds them with the release._
+
+Inviting by email sends an email to an address the owner types, making the invite link creates a way
+in, and preview and accept look a token up. The database already caps invitations at 20 emails and 20
+links a day per workspace, and BotID covers the routes that create invitations and accept one (preview
+runs on page load and is left out of BotID). These rules stop a plain script that sends correct headers.
+
+| Rule | Window / limit | Count by |
+|---|---|---|
+| `Workspace invitations: burst per IP` | 60 seconds / 10 requests | `ip` |
+| `Workspace invitations: hourly per IP` | 3600 seconds / 60 requests | `ip` |
+
+Conditions for both: `method` equals `POST`; `path` matches
+`^/api/(workspaces/[^/]+/invitations(/link)?|invitations/(preview|accept))$`.
+
+```bash
+vercel firewall rules add "Workspace invitations: burst per IP" \
+  --condition '{"type":"method","op":"eq","value":"POST"}' \
+  --condition '{"type":"path","op":"re","value":"^/api/(workspaces/[^/]+/invitations(/link)?|invitations/(preview|accept))$"}' \
+  --action rate_limit --rate-limit-window 60 --rate-limit-requests 10 \
+  --rate-limit-keys ip --rate-limit-action rate_limit --yes
+
+vercel firewall rules add "Workspace invitations: hourly per IP" \
+  --condition '{"type":"method","op":"eq","value":"POST"}' \
+  --condition '{"type":"path","op":"re","value":"^/api/(workspaces/[^/]+/invitations(/link)?|invitations/(preview|accept))$"}' \
+  --action rate_limit --rate-limit-window 3600 --rate-limit-requests 60 \
+  --rate-limit-keys ip --rate-limit-action rate_limit --yes
+
+vercel firewall publish --yes
+```
+
+The members section and the invite page show "Too many requests. Wait a little before trying again." on
+429. Rollback: `vercel firewall rules disable "<name>"`, then `vercel firewall publish --yes`.
+
 ## Verification in this PR
 
 `tests/server/bot-protection.test.ts`: bot verdict gives 403 and starts no generation; human verdict

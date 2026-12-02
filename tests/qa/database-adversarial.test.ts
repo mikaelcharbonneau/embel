@@ -445,6 +445,8 @@ describe("independent database boundary attacks", () => {
       "public.workspace_deletion_complete(uuid)",
       "public.workspace_deletions_pending(interval, integer)",
       "public.account_owned_workspaces(uuid)",
+      // 20261202130000_workspace_invitations: the accept page's preview, before sign-in (server only).
+      "public.workspace_invitation_preview(text)",
       // 20261111100000_stripe_billing: the billing routes and the Stripe webhook (service_role only).
       "public.billing_link_customer(uuid, text)",
       "public.billing_owner_state(uuid)",

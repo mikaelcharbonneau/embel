@@ -24,6 +24,8 @@ also be 24.x.
 | `FLUID_NAMECOM_API_TOKEN` | Name.com API token for live domain availability checks. | Vercel, Production (secret) |
 | `FLUID_NAMECOM_USERNAME` | Name.com API username. | Vercel, Production |
 | `FLUID_NAMECOM_CHECKS_ENABLED` | `true` turns on the Name.com domain checks. | Vercel, Production |
+| `RESEND_API_KEY` | Server-only Resend key with **sending access** for embel.xyz, used by the app's own emails (workspace invitations; `src/server/email/send.ts`). Read only when `VERCEL_ENV=production`; previews never send. Supabase Auth's sign-up and password emails do not use it (they go through Supabase's own SMTP settings). | Vercel, Production (sensitive; set December 1, 2026) |
+| `EMBEL_LOCAL_MAILPIT_URL` | Local development only: the local Supabase stack's Mailpit (for example `http://127.0.0.1:54324`), where the app's own emails land instead of being sent. Must be a loopback `http` address; ignored on Vercel. | `.env.development.local` |
 | `STRIPE_SECRET_KEY` | Server-only Stripe secret key (`sk_test_…` / `rk_test_…`; live keys are refused unless `VERCEL_ENV=production`). Checkout, customer portal, webhook re-reads and subscription cancellation on account deletion ([payments.md](payments.md)). | Vercel (secret) |
 | `STRIPE_WEBHOOK_SECRET` | Server-only signing secret (`whsec_…`) of the Stripe webhook endpoint `/api/billing/stripe-webhook`. Without it the endpoint answers 503 and Stripe retries. | Vercel, Production (secret) |
 

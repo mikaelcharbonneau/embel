@@ -75,10 +75,10 @@ Each part is its own pull request and leaves the app working.
 | --- | --- | --- |
 | 0 | Production email (Resend for Supabase Auth; a sending-only `RESEND_API_KEY` on Vercel Production for the app's own emails) | Done December 1 |
 | 1 | Foundation: tables, a first workspace per account, foreign keys to workspaces, orphaned-file cleanup and account purge aware of workspaces (`20261201200000_workspaces_foundation.sql`) | Done |
-| 2 | Access by membership: policies, storage rules and ~100 functions check membership instead of `owner_id = auth.uid()`; `start_generation` records who asked and keeps daily limits per person (`20261202100000` to `20261202100200`; contract in [workspaces-part2-contract.md](workspaces-part2-contract.md)) | Done December 2 |
+| 2 | Access by membership: policies, storage rules and ~100 functions check membership instead of `owner_id = auth.uid()`; `start_generation` records who asked and keeps daily limits per person (`20261202100000` to `20261202100200`; contract in [workspaces-part2-contract.md](workspaces-part2-contract.md)) | Done December 2 (#312) |
 | 3 | Switcher in the sidebar, create, rename and delete a workspace, Workspace settings; Projects, Library and Home scoped to the current workspace; a new account's first workspace gets a random id (`20261202110000_workspaces_switcher.sql`; contract in [workspaces-part3-contract.md](workspaces-part3-contract.md)) | Done December 2 (#313) |
-| 4 | Billing per workspace: one Stripe customer per workspace, owner-only checkout and portal, free credits on the first workspace only, member limits (`20261202120000_workspace_billing.sql`; see "Part 4" below) | This change |
-| 5 | Members and invitations: email (the app's mail module, Resend in production, Mailpit locally) and invite links, accept page, remove and leave | To do |
+| 4 | Billing per workspace: one Stripe customer per workspace, owner-only checkout and portal, free credits on the first workspace only, member limits (`20261202120000_workspace_billing.sql`; see "Part 4" below) | Done December 2 (#314) |
+| 5 | Members and invitations: email (the app's mail module, Resend in production, Mailpit locally) and invite links, accept page, remove and leave ([workspace-invitations.md](workspace-invitations.md), `20261202130000_workspace_invitations.sql`) | This change |
 | 6 | Transfer ownership; move a brand between workspaces | To do |
 | 7 | Records and the full-journey test in a shared workspace | To do |
 
@@ -135,6 +135,26 @@ The details are in [payments.md](payments.md), "The workspace pays".
 - **Member limit.** The plan in effect is `credit_accounts.plan_id` (the plan whose credits were granted); its
   limit is `fluid_private.plans.max_members`. Pending invitations are part 5's and are not counted in the
   summary's `memberCount`.
+
+## Part 5: members and invitations
+
+Details in [workspace-invitations.md](workspace-invitations.md).
+
+- **Joining.** An email invitation (for one address, used once) or the workspace's invite link (anyone
+  with it, until it expires). Both last 7 days. Only a token's SHA-256 is stored; the token travels in the
+  link's fragment (`/invite#t=…`).
+- **Places.** Members plus pending email invitations, against the plan's `max_members`. Checked when
+  inviting, making a link and accepting, under the lock `embel_workspace_members:<workspace>`.
+- **Owner:** invite by email, make, replace or turn off the link, cancel invitations, remove members.
+  **Member:** see the others (names and emails), leave. The owner can neither leave nor be removed.
+  Nobody leaves their only workspace; someone removed from their only one gets a new, empty workspace.
+- **Accepting** needs a signed-in account whose confirmed email matches an email invitation, and makes
+  the workspace the person's current one. The accept page works before sign-in through a server-only
+  preview and keeps the invitation through sign-in or account creation.
+- **Account purge.** Invitations refer to their sender and acceptor without cascade; the purge clears
+  both. A later part that replaces `public.account_deletion_purge` must keep those two statements.
+- **Release.** Apply the migration before deploying the code (the routes call its functions). Add the
+  two WAF rules in [security-rate-limits.md](security-rate-limits.md#workspace-invitations-two-more-rules).
 
 ## Hazards the later parts must respect
 
