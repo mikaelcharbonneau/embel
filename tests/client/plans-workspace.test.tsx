@@ -412,13 +412,31 @@ describe("Plans page", () => {
     it("says nobody new can join while the workspace has more people than its plan allows", async () => {
       workIn("owner");
       // Back on Free after Pro, with the two people Pro allowed: nobody was removed.
+      const note =
+        "This workspace has more people than its plan allows. Nobody is removed, but nobody new can join until it fits its plan.";
       summary = { ...freeSummary, plans: withPeople, workspace: workspace({ memberCount: 2, maxMembers: 1 }) };
       await render();
       const stats = [...host.querySelectorAll(".plans-summary .e-stat")].map((stat) => stat.textContent);
       expect(stats).toContain("People2 of 1");
-      expect(host.querySelector(".plans-summary__detail")?.textContent).toContain(
-        "This workspace has more people than its plan allows. Nobody is removed, but nobody new can join until it fits its plan.",
-      );
+      expect(host.textContent).toContain(note);
+      // Out of credits too, where the plan's numbers give way to the out-of-credits message.
+      await act(async () => root.unmount());
+      root = createRoot(host);
+      summary = {
+        ...freeSummary,
+        balance: 0,
+        plans: withPeople,
+        workspace: workspace({ memberCount: 2, maxMembers: 1, freeAllowance: false, monthlyCredits: 0 }),
+      };
+      await render();
+      expect(host.querySelector(".plans-out-of-credits")).not.toBeNull();
+      expect(host.textContent).toContain(note);
+      // A workspace that fits its plan says nothing about it.
+      await act(async () => root.unmount());
+      root = createRoot(host);
+      summary = { ...freeSummary, plans: withPeople, workspace: workspace({ memberCount: 1, maxMembers: 1 }) };
+      await render();
+      expect(host.textContent).not.toContain("more people than its plan allows");
     });
 
     it("reads the plan again when the server says the person no longer owns the workspace", async () => {

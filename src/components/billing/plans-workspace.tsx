@@ -275,6 +275,8 @@ function OwnedPlans({
   const manage = current.role !== "member";
   const monthly = summary && plan ? workspaceMonthlyCredits(summary, plan) : null;
   const outOfCredits = summary !== null && summary.balance <= 0;
+  // Shown beside the plan in every state, out of credits included.
+  const overLimit = summary?.workspace ? overMemberLimitText(summary.workspace) : null;
   const nextStep = plan && manage ? upgradeFrom(plan, Boolean(summary?.subscription)) : null;
   const checkAgain = () => {
     if (dispatch({ type: "check_again" })) setReload((value) => value + 1);
@@ -379,6 +381,7 @@ function OwnedPlans({
       {summary && plan && !manage && (
         <InlineMessage live={false}>Only the workspace owner can change the plan.</InlineMessage>
       )}
+      {summary && plan && overLimit && <InlineMessage live={false}>{overLimit}</InlineMessage>}
       {summary && plan ? (
         <PlanGrid
           view={{ kind: "owned", summary, plan, manage, busy, onChoose: (id, action) => void choose(id, action) }}
@@ -503,7 +506,6 @@ function CurrentPlan({ summary, plan, monthly }: { summary: BillingSummary; plan
   const workspace = summaryWorkspace(summary);
   const date = renewalDate(subscription?.currentPeriodEnd ?? summary.periodEnd);
   const next = pendingPlan(summary);
-  const overLimit = summary.workspace ? overMemberLimitText(workspace) : null;
   let detail: string | null;
   if (subscription?.status === "past_due") detail = null;
   else if (subscription?.cancelAtPeriodEnd)
@@ -534,9 +536,7 @@ function CurrentPlan({ summary, plan, monthly }: { summary: BillingSummary; plan
           </div>
         )}
       </div>
-      {(detail || overLimit) && (
-        <p className="plans-summary__detail">{[detail, overLimit].filter(Boolean).join(" ")}</p>
-      )}
+      {detail && <p className="plans-summary__detail">{detail}</p>}
     </section>
   );
 }
