@@ -5,18 +5,23 @@ import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InlineMessage } from "@/components/ui/message";
+import { deletionBlockersResponseSchema, type DeletionBlocker } from "@/domain/workspace-transfer";
 import { useAccountSession, type VerifiedAccount } from "./account-session";
 import { useAccountProfile } from "./account-profile-provider";
 
-type ErrorBody = { error?: { code?: unknown } };
-async function errorCode(response: Response): Promise<string | null> {
+type ErrorBody = { error?: { code?: unknown; workspaces?: unknown } };
+async function errorBody(response: Response): Promise<ErrorBody["error"] | null> {
   if (response.headers.get("content-type")?.split(";", 1)[0]?.trim() !== "application/json") return null;
   try {
     const body = (await response.json()) as ErrorBody;
-    return typeof body.error?.code === "string" ? body.error.code : null;
+    return body.error && typeof body.error === "object" ? body.error : null;
   } catch {
     return null;
   }
+}
+async function errorCode(response: Response): Promise<string | null> {
+  const code = (await errorBody(response))?.code;
+  return typeof code === "string" ? code : null;
 }
 
 const exportMessages: Record<string, string> = {
@@ -28,9 +33,9 @@ const deletionMessages: Record<string, string> = {
   reauthentication_required:
     "For your security, sign in again before deleting your account. Then come back to Settings.",
   deletion_incomplete: "Deletion didn’t finish. Some of your data may already be deleted. Try again to finish it.",
-  unauthenticated: "Your session has ended. Sign in again to delete your account.",
   workspace_has_members:
-    "You own a workspace that other people use. Transfer it or remove them in Workspace settings first.",
+    "You own a workspace that other people use. Transfer it or remove its other members in Workspace settings first.",
+  unauthenticated: "Your session has ended. Sign in again to delete your account.",
 };
 /** The same comparison the server makes; the server still checks it. */
 const sameEmail = (typed: string, email: string) => typed.trim().toLowerCase() === email.trim().toLowerCase();
@@ -123,6 +128,29 @@ function DeleteAccountDialog({ account, onClose }: { account: VerifiedAccount; o
     status: "idle",
     error: null,
   });
+  // Workspaces the person owns that other people use block the deletion (owner decision, December 1). Checked as the
+  // dialog opens; the server checks again when Delete account is pressed.
+  const [blockers, setBlockers] = useState<DeletionBlocker[] | null>(null);
+  const [checking, setChecking] = useState(true);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/account/deletion", {
+      credentials: "same-origin",
+      mode: "same-origin",
+      cache: "no-store",
+      signal: controller.signal,
+      headers: { Accept: "application/json", "X-Embel-Account": account.userId },
+    })
+      .then(async (response) => {
+        const parsed = deletionBlockersResponseSchema.safeParse(response.ok ? await response.json() : null);
+        if (parsed.success) setBlockers(parsed.data.workspaces);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!controller.signal.aborted) setChecking(false);
+      });
+    return () => controller.abort();
+  }, [account.userId]);
   const ids = { form: useId(), cancel: useId(), field: useId(), error: useId() };
   const deleting = state.status === "deleting";
   // The account's own email, when this owner's profile is loaded; otherwise the server alone compares.
@@ -135,7 +163,7 @@ function DeleteAccountDialog({ account, onClose }: { account: VerifiedAccount; o
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (deleting || !email.trim() || !matches) return;
+    if (deleting || checking || !email.trim() || !matches) return;
     setState({ status: "deleting", error: null });
     try {
       const response = await fetch("/api/account/deletion", {
@@ -147,7 +175,14 @@ function DeleteAccountDialog({ account, onClose }: { account: VerifiedAccount; o
         body: JSON.stringify({ confirmEmail: email.trim() }),
       });
       if (!response.ok) {
-        const code = await errorCode(response);
+        const body = await errorBody(response);
+        const code = typeof body?.code === "string" ? body.code : null;
+        if (code === "workspace_has_members") {
+          const listed = deletionBlockersResponseSchema.safeParse({ workspaces: body?.workspaces });
+          setBlockers(listed.success ? listed.data.workspaces : []);
+          setState({ status: "idle", error: null });
+          if (listed.success && listed.data.workspaces.length) return;
+        }
         setState({
           status: "idle",
           error:
@@ -168,6 +203,38 @@ function DeleteAccountDialog({ account, onClose }: { account: VerifiedAccount; o
     }
   }
 
+  if (blockers?.length)
+    return (
+      <Dialog
+        size="sm"
+        title="Before you delete your account"
+        onClose={onClose}
+        footer={
+          <Button id={ids.cancel} onClick={onClose}>
+            Close
+          </Button>
+        }
+      >
+        <div className="e-stack e-stack--md">
+          <p>
+            You own {blockers.length === 1 ? "a workspace" : "workspaces"} that other people use. Each needs a new
+            owner, or no other members, before your account can be deleted:
+          </p>
+          <ul className="e-stack e-stack--xs">
+            {blockers.map((workspace) => (
+              <li key={workspace.id}>
+                <strong>{workspace.name}</strong>
+                <span className="e-muted"> · {workspace.memberCount} people</span>
+              </li>
+            ))}
+          </ul>
+          <p>
+            In Workspace settings, transfer ownership to another member, or remove its other members. Then come back
+            here to delete your account.
+          </p>
+        </div>
+      </Dialog>
+    );
   if (state.status === "deleted")
     return (
       <Dialog size="sm" title="Account deleted" onClose={() => undefined} busy>
@@ -190,7 +257,7 @@ function DeleteAccountDialog({ account, onClose }: { account: VerifiedAccount; o
             form={ids.form}
             variant="danger-filled"
             loading={deleting}
-            disabled={!deleting && !matches}
+            disabled={!deleting && (!matches || checking)}
           >
             {deleting ? "Deleting…" : "Delete account"}
           </Button>

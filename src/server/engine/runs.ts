@@ -80,6 +80,8 @@ const failures: Record<string, ApiError["code"]> = {
   insufficient_credits: "insufficient_credits",
   generation_unavailable: "generation_unavailable",
   generation_paused: "generation_unavailable",
+  // The brand's files are being copied to another workspace (docs/workspaces.md, part 6).
+  brand_moving: "brand_moving",
 };
 
 /**

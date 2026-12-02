@@ -243,24 +243,40 @@ export function buildAccountExport(
   });
 }
 
-/** The person's own data and that of the workspaces they own, through their own login, and the files through the
- * server key, limited to those Storage prefixes. */
-function supabaseExportSource(auth: ProfileContext, admin: SupabaseClient): AccountExportSource {
+/** The person's own records and the data of the workspaces they own (not those they only belong to: owner decision,
+ * December 1), through their own login, and the workspaces' files through the server key, limited to their Storage
+ * prefixes. A table about the person (`public.account_export_person_tables`) is read for the person; any other for the
+ * workspaces they own. The person's id is a workspace too for a first workspace from before December 2, and only while
+ * they still own it: one handed to someone else is no longer theirs to download. */
+export function supabaseExportSource(
+  auth: Pick<ProfileContext, "client" | "userId">,
+  admin: SupabaseClient,
+): AccountExportSource {
   const tableSchema = z.array(
     z.object({ table_name: z.string().regex(/^[a-z_][a-z0-9_]{0,62}$/u), key_columns: z.array(z.string()).nullable() }),
   );
-  let owners: Promise<string[]> | undefined;
-  const readOwners = () =>
-    (owners ??= (async () => {
-      const { data, error } = await auth.client.rpc("list_my_workspaces");
-      if (error) throw Object.assign(new Error("account_export_workspaces"), { code: error.code });
+  let scope: Promise<{ workspaces: string[]; personTables: Set<string> }> | undefined;
+  const readScope = () =>
+    (scope ??= (async () => {
+      const [workspaces, personTables] = await Promise.all([
+        auth.client.rpc("list_my_workspaces"),
+        auth.client.rpc("account_export_person_tables"),
+      ]);
+      if (workspaces.error)
+        throw Object.assign(new Error("account_export_workspaces"), { code: workspaces.error.code });
+      if (personTables.error)
+        throw Object.assign(new Error("account_export_person_tables"), { code: personTables.error.code });
       const owned = z
         .array(z.object({ id: z.uuid(), role: z.string() }))
-        .parse(data ?? [])
+        .parse(workspaces.data ?? [])
         .filter((row) => row.role === "owner")
         .map((row) => row.id.toLowerCase());
-      return [...new Set([auth.userId.toLowerCase(), ...owned])];
+      return {
+        workspaces: [...new Set(owned)],
+        personTables: new Set(z.array(z.string()).parse(personTables.data ?? [])),
+      };
     })());
+  const readOwners = async () => (await readScope()).workspaces;
   return {
     owners: readOwners,
     async tables() {
@@ -269,10 +285,10 @@ function supabaseExportSource(auth: ProfileContext, admin: SupabaseClient): Acco
       return tableSchema.parse(data ?? []).map((row) => ({ table: row.table_name, keyColumns: row.key_columns ?? [] }));
     },
     async rows(table, offset, limit) {
-      let query = auth.client
-        .from(table.table)
-        .select("*")
-        .in("owner_id", await readOwners());
+      const { workspaces, personTables } = await readScope();
+      const owners = personTables.has(table.table) ? [auth.userId.toLowerCase()] : workspaces;
+      if (!owners.length) return [];
+      let query = auth.client.from(table.table).select("*").in("owner_id", owners);
       for (const column of table.keyColumns) query = query.order(column, { ascending: true });
       const { data, error } = await query.range(offset, offset + limit - 1);
       // A table the person cannot read through the API is simply not part of their export.

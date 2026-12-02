@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { ApiError, logServerError } from "../http/errors";
 import { runAccountDeletion, supabaseDeletionStore, type AccountDeletionStore } from "./deletion";
+import { resumePendingBrandMoves } from "../workspaces/brand-move";
 import { resumePendingWorkspaceDeletions, supabaseWorkspaceDeletionStore } from "../workspaces/deletion";
 
 const REMOVE_BATCH = 100;
@@ -56,7 +57,14 @@ export async function resumePendingDeletions(listPending: () => Promise<string[]
 }
 
 export async function runAccountCleanup(admin: SupabaseClient) {
-  // Workspaces first: an account deletion waits for the workspaces it owns.
+  // Brand moves first (docs/workspaces.md, part 6): one left halfway finishes, or is cancelled when its workspace is
+  // being deleted, before that workspace's data and files go.
+  // A failure to list them is logged and counted, and the deletions below still run.
+  const moves = await resumePendingBrandMoves(admin).catch((error: unknown) => {
+    logServerError("brand_moves_pending_failed", error);
+    return { finished: 0, failed: 1 };
+  });
+  // Workspaces next: an account deletion waits for the workspaces it owns.
   const workspaces = await resumePendingWorkspaceDeletions(async () => {
     const { data, error } = await admin.rpc("workspace_deletions_pending", { p_min_age: "15 minutes", p_limit: 20 });
     if (error) throw Object.assign(new Error("workspace_deletions_pending"), { code: error.code });
@@ -86,6 +94,8 @@ export async function runAccountCleanup(admin: SupabaseClient) {
     },
   });
   return {
+    resumedBrandMoves: moves.finished,
+    failedBrandMoves: moves.failed,
     resumedDeletions: deletions.finished,
     failedDeletions: deletions.failed,
     resumedWorkspaceDeletions: workspaces.finished,
