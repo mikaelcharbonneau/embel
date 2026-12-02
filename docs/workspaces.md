@@ -212,8 +212,15 @@ How the re-key changes rows that are otherwise immutable, narrowly:
 Refused while the person owns a workspace that someone else belongs to, their first workspace
 included: Settings → Delete account lists those workspaces (`GET /api/account/deletion`,
 `public.account_deletion_blockers`) and says to transfer them or remove their members first. The
-other workspaces they own (no one else in them) are deleted with the account. See
+other workspaces they own (no one else in them) are deleted with the account. A first workspace
+whose id is the account's own and that they transferred stays with its new owner, with its brands,
+credits, plan and files: the purge then deletes only the person's own records. Part 6 replaces
+`public.account_deletion_purge` once more, keeping part 3's shared purge loop and part 5's two
+invitation statements; a later part that replaces it must keep all of them. See
 [account-deletion.md](account-deletion.md).
+
+**Release:** apply the two migrations before deploying the code (the routes, Settings and "Download
+my data" call their functions). They change no hash-pinned function.
 
 ### Downloading your data
 
