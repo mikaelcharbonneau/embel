@@ -7,7 +7,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 // Checkout refused while an earlier payment is still being confirmed (`billing_pending`, HTTP 409). The request
 // layer is a stand-in that answers with that refusal; the billing summary and Stripe are never called.
 const fixture = vi.hoisted(() => ({
-  session: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 },
+  session: {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  },
   summary: null as unknown,
   checkout: [] as unknown[],
   reads: 0,

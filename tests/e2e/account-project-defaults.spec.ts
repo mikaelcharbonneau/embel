@@ -5,6 +5,7 @@ import { accountProjectDraft } from "../../src/components/workspace/project-draf
 import { contextSnapshotSchema } from "../../src/domain/projects";
 import { accountProjectPageSchema } from "../../src/domain/project-pages";
 import { emptyLogoWorkspace } from "../fixtures/empty-logo-workspace";
+import { signedInSession } from "./account-check";
 
 // All account and provider endpoints are synthetic local route fixtures.
 const owner = "aaaaaaaa-1111-4111-8111-111111111111";
@@ -48,7 +49,7 @@ async function setup(page: Page, initial: AccountProject[] = []) {
     if (url.hostname !== "127.0.0.1") return route.abort("blockedbyclient");
     if (!path.startsWith("/api/")) return route.continue();
     const reply = (json: unknown, status = 200) => route.fulfill({ json, status });
-    if (path === "/api/session") return state.signedIn ? reply({ user: { id: owner } }) : reply({}, 401);
+    if (path === "/api/session") return state.signedIn ? reply(signedInSession(owner)) : reply({}, 401);
     if (!state.signedIn) return reply({}, 401);
     if (path === "/api/projects/page")
       return reply(

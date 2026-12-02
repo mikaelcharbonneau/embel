@@ -69,14 +69,14 @@ function OwnedBrandAssets({ account, projectId }: { account: VerifiedAccount; pr
       signal: controller.signal,
     })
       .then(({ project: saved }) => {
-        if (!controller.signal.aborted && saved.owner_id === account.userId && saved.id === projectId)
+        if (!controller.signal.aborted && saved.owner_id === account.workspaceId && saved.id === projectId)
           setProject({ projectId, context: saved.context });
       })
       .catch(() => {
         /* The kit still opens; the guidelines leave out what could not be read. */
       });
     return () => controller.abort();
-  }, [account.userId, projectId]);
+  }, [account.workspaceId, projectId]);
   useEffect(() => {
     if (!client || !batchId || !client.current() || !isCurrent(account)) return;
     const controller = new AbortController();
@@ -187,7 +187,12 @@ function OwnedBrandAssets({ account, projectId }: { account: VerifiedAccount; pr
         }
       />
     );
-  if (!client || !logo.client || logo.workspace?.ownerId !== account.userId || logo.workspace.projectId !== projectId)
+  if (
+    !client ||
+    !logo.client ||
+    logo.workspace?.ownerId !== account.workspaceId ||
+    logo.workspace.projectId !== projectId
+  )
     return waiting("Checking your saved logo…");
   if (identity.strategyDirty || identity.preferencesDirty || logo.dirty || logo.pending)
     return (

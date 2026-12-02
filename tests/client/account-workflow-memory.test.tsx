@@ -7,6 +7,7 @@ import {
   useAccountSession,
   type VerifiedAccount,
 } from "@/components/workspace/account-session";
+import { sessionReply } from "../helpers/session-reply";
 
 const ownerA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   ownerB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -61,7 +62,7 @@ beforeEach(async () => {
   owner = ownerA;
   logoutStatus = 200;
   fetcher = vi.fn(async (path: string) => {
-    if (path === "/api/session") return Response.json({ user: { id: owner } });
+    if (path === "/api/session") return Response.json(sessionReply(owner));
     expect(path).toBe("/api/auth/sign-out");
     return logoutStatus === 200
       ? Response.json({ authenticated: false })

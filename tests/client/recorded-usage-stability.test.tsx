@@ -11,8 +11,12 @@ import { RECORDED_USAGE_LIMIT, type RecordedUsage } from "@/domain/recorded-usag
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const mock = vi.hoisted(() => ({
-  session: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 } as
-    VerifiedAccount | { status: "checking" | "signed_out" | "unavailable" | "error"; generation: number },
+  session: {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  } as VerifiedAccount | { status: "checking" | "signed_out" | "unavailable" | "error"; generation: number },
   current: vi.fn(),
   expire: vi.fn(),
 }));
@@ -53,7 +57,7 @@ async function loaded() {
 }
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  mock.session = { status: "ready", userId: owner, generation: 1 };
+  mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
   mock.current
     .mockReset()
     .mockImplementation(
@@ -207,7 +211,7 @@ describe("Recorded usage refresh continuity", () => {
       expect(host.textContent).not.toContain("2026-10-19");
       await settle(1);
       expect(rows()).toHaveLength(0);
-      mock.session = { status: "ready", userId: owner, generation: 2 };
+      mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 2 };
       await render();
       expect(host.querySelector(".recorded-usage-pending-frame")?.children).toHaveLength(RECORDED_USAGE_LIMIT);
       expect(live().textContent).toBe("Loading usage…");
@@ -354,7 +358,7 @@ describe("Recorded usage refresh continuity", () => {
     async (nextOwner) => {
       await loaded();
       await act(async () => refresh().click());
-      mock.session = { status: "ready", userId: nextOwner, generation: 2 };
+      mock.session = { status: "ready", userId: nextOwner, workspaceId: nextOwner, generation: 2 };
       await render();
       expect(rows()).toHaveLength(0);
       expect(requests[1]!.signal.aborted).toBe(true);

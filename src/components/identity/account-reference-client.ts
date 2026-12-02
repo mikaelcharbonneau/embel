@@ -55,7 +55,7 @@ export function createAccountReferenceClient(
   expire: (account: VerifiedAccount) => void,
 ) {
   const projectId = z.uuid().parse(routeProjectId).toLowerCase(),
-    ownerId = account.userId.toLowerCase();
+    ownerId = account.workspaceId.toLowerCase();
   const base = `/api/projects/${projectId}`,
     references = `${base}/identity/references`;
   let closed = false,

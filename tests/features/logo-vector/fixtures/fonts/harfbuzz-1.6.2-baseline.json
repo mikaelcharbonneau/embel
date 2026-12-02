@@ -24,12 +24,8 @@
           "yOffset": 0
         }
       ],
-      "outlineSha256": [
-        "d6b8adacaf50f99f31e40df0705d395d3cc0c6ea60409bbdb695ec906ce01f86"
-      ],
-      "canonicalOutlineSha256": [
-        "3ba8b95da2ec404afc15c1516fe71aae1af813b43a425c94b421e2795bcb9215"
-      ]
+      "outlineSha256": ["d6b8adacaf50f99f31e40df0705d395d3cc0c6ea60409bbdb695ec906ce01f86"],
+      "canonicalOutlineSha256": ["3ba8b95da2ec404afc15c1516fe71aae1af813b43a425c94b421e2795bcb9215"]
     },
     {
       "text": "fi",
@@ -52,12 +48,8 @@
           "yOffset": 0
         }
       ],
-      "outlineSha256": [
-        "41fe2f011d9e5aebe8f70370f4ce5d63785ff2d3f9e0edba66f7cbc58de1b50a"
-      ],
-      "canonicalOutlineSha256": [
-        "d086905c2ae8cf559cfb48952ca46dd626c1561dcd6237704001c79735adbe25"
-      ]
+      "outlineSha256": ["41fe2f011d9e5aebe8f70370f4ce5d63785ff2d3f9e0edba66f7cbc58de1b50a"],
+      "canonicalOutlineSha256": ["d086905c2ae8cf559cfb48952ca46dd626c1561dcd6237704001c79735adbe25"]
     },
     {
       "text": "Ạ́B",

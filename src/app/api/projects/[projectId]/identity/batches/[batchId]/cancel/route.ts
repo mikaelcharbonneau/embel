@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export async function POST(request: Request, context: { params: Promise<{ projectId: string; batchId: string }> }) {
   try {
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     if (new URL(request.url).search) throw new ApiError("invalid_input");
     await readJson(request, z.strictObject({}), 256);
     const { projectId, batchId } = await context.params;

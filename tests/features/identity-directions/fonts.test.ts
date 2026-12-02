@@ -9,7 +9,7 @@ import {
 import type { IdentityAssetStore } from "@/server/data/identity-asset-store";
 import type { AuthenticatedContext } from "@/server/auth/context";
 import { fontFixture, fontBytes, directionFixture, id, licenseText } from "./fixtures";
-const auth = { userId: id(1) } as AuthenticatedContext;
+const auth = { userId: id(1), workspaceId: id(1) } as AuthenticatedContext;
 function resolver(overrides: { bytes?: Uint8Array; license?: string } = {}) {
   const f = fontFixture(),
     bytes = overrides.bytes ?? fontBytes();
@@ -65,7 +65,7 @@ describe("real licensed font inspection and resolution", () => {
   });
   it("foreign or hash changed font never reaches the shaper", async () => {
     const foreign = resolver();
-    await expect(foreign.resolve({ ...auth, userId: id(99) }, id(50), "outline")).rejects.toMatchObject({
+    await expect(foreign.resolve({ ...auth, workspaceId: id(99) }, id(50), "outline")).rejects.toMatchObject({
       code: "not_found",
     });
     expect(foreign.store.readOwnedAsset).not.toHaveBeenCalled();

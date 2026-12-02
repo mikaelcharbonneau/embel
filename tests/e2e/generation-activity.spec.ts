@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { jobActivitySchema, type JobActivity, type JobActivityEntry } from "../../src/domain/job-activity";
-import { accountMenuButton, openAccountMenu, openSidebar } from "./account-check";
+import { accountMenuButton, openAccountMenu, openSidebar, signedInSession } from "./account-check";
 
 // Synthetic owned API fixtures only. Every API request is intercepted; these
 // tests never authenticate, dispatch work or mutate a live account.
@@ -93,7 +93,7 @@ async function fixtures(page: Page) {
       state.sessionRequests++;
       return reply(
         route,
-        state.sessionOwner ? { user: { id: state.sessionOwner } } : { error: { code: "unauthenticated" } },
+        state.sessionOwner ? signedInSession(state.sessionOwner) : { error: { code: "unauthenticated" } },
         state.sessionOwner ? 200 : 401,
       );
     }

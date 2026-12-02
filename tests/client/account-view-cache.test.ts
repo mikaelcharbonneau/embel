@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createAccountViewCache } from "@/components/workspace/account-view-cache";
 
-const owner = { userId: "owner-a", generation: 1 };
+const owner = { userId: "owner-a", workspaceId: "owner-a", generation: 1 };
 
 describe("the account's kept list views (D-073)", () => {
   it("returns a kept value only for the bound owner and session", () => {
@@ -9,8 +9,8 @@ describe("the account's kept list views (D-073)", () => {
     cache.bind(owner);
     cache.set(owner, "projects", ["kept"]);
     expect(cache.get(owner, "projects")).toEqual(["kept"]);
-    expect(cache.get({ userId: "owner-a", generation: 2 }, "projects")).toBeUndefined();
-    expect(cache.get({ userId: "owner-b", generation: 1 }, "projects")).toBeUndefined();
+    expect(cache.get({ userId: "owner-a", workspaceId: "owner-a", generation: 2 }, "projects")).toBeUndefined();
+    expect(cache.get({ userId: "owner-b", workspaceId: "owner-b", generation: 1 }, "projects")).toBeUndefined();
   });
 
   it("releases every held preview when the session changes or signs out", () => {
@@ -28,7 +28,7 @@ describe("the account's kept list views (D-073)", () => {
   it("never keeps a value for a session that is not bound", () => {
     const cache = createAccountViewCache();
     const release = vi.fn();
-    cache.bind({ userId: "owner-b", generation: 3 });
+    cache.bind({ userId: "owner-b", workspaceId: "owner-b", generation: 3 });
     expect(cache.set(owner, "card", { url: "blob:a" }, release)).toBe(false);
     expect(release).toHaveBeenCalledOnce();
   });
@@ -77,7 +77,9 @@ describe("the account's kept list views (D-073)", () => {
     expect(held).not.toHaveBeenCalled();
     expect(replaced).toHaveBeenCalledOnce();
     expect(cache.move(owner, "card:artwork:missing", "card:artwork:p:3", (kept) => kept)).toBeUndefined();
-    expect(cache.move({ userId: "owner-b", generation: 1 }, "card:artwork:p:2", "x", (kept) => kept)).toBeUndefined();
+    expect(
+      cache.move({ userId: "owner-b", workspaceId: "owner-b", generation: 1 }, "card:artwork:p:2", "x", (kept) => kept),
+    ).toBeUndefined();
     cache.bind(null);
     expect(held).toHaveBeenCalledOnce();
   });

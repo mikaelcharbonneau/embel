@@ -9,7 +9,7 @@ import {
 } from "../../src/domain/inspiration";
 import { DEFAULT_PROFILE_VALUES } from "../../src/domain/account-profile";
 import { contextSnapshotSchema } from "../../src/domain/projects";
-import { accountMenu, openAccountMenu } from "./account-check";
+import { accountMenu, openAccountMenu, signedInSession } from "./account-check";
 // Fixture API state only; the real admin page, gallery components and client requests.
 // The database rules are exercised in tests/database/admin-inspiration.test.ts and the
 // routes in tests/server/admin-inspiration.test.ts.
@@ -70,7 +70,7 @@ async function setup(page: Page, { admin = true, catalog = { edits: [], added: [
       method = request.method();
     const json = (body: unknown, status = 200) =>
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-    if (path === "/api/session") return json({ user: { id: ownerId } });
+    if (path === "/api/session") return json(signedInSession(ownerId));
     if (path === "/api/account/profile")
       return json({
         profile: {

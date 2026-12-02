@@ -39,7 +39,7 @@ vi.mock("@/components/workspace/project-card-preview", () => ({
   readProjectCardPreview: (...args: unknown[]) => mock.read(...args),
 }));
 
-const account: VerifiedAccount = { status: "ready", userId: id(1), generation: 1 };
+const account: VerifiedAccount = { status: "ready", userId: id(1), workspaceId: id(1), generation: 1 };
 const project = (): LifecycleProject => ({
   id: id(2),
   owner_id: id(1),

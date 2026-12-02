@@ -23,7 +23,12 @@ vi.mock("@/components/workspace/use-strategy-jobs", async () => {
   return { useStrategyJobs: () => withStrategyView(strategy) };
 });
 
-const account = { status: "ready" as const, userId: "aaaaaaaa-1111-4111-8111-111111111111", generation: 1 };
+const account = {
+  status: "ready" as const,
+  userId: "aaaaaaaa-1111-4111-8111-111111111111",
+  workspaceId: "aaaaaaaa-1111-4111-8111-111111111111",
+  generation: 1,
+};
 const when = "2026-10-19T10:00:00Z";
 let root: Root, host: HTMLDivElement, workspace: AccountWorkspace, height: number;
 const saveContext = vi.fn();

@@ -23,7 +23,9 @@ export function useInspiration(account: VerifiedAccount, projectId: string) {
     () => drafts.get(projectId),
     () => null,
   );
-  const blocked = Boolean(draft && draft.ownerId === account.userId && (draft.conflict || accountDraftChanged(draft)));
+  const blocked = Boolean(
+    draft && draft.ownerId === account.workspaceId && (draft.conflict || accountDraftChanged(draft)),
+  );
   const [overview, setOverview] = useState<InspirationOverview | null>(null),
     [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true),

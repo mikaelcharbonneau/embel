@@ -60,6 +60,7 @@ export async function createSharedLogoFixture() {
     const user = { id: owner, is_anonymous: false, email_confirmed_at: "2026-10-01T00:00:00Z" };
     return {
       userId: owner,
+      workspaceId: owner,
       client: {
         auth: {
           getSession: async () => ({ data: { session: { user, access_token: `inert.${owner}.token` } }, error: null }),

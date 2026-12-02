@@ -9,7 +9,8 @@ import type { useAssetLibrary } from "@/components/assets/use-asset-library";
 type Library = ReturnType<typeof useAssetLibrary>;
 const fixture = vi.hoisted(() => ({ library: null as unknown as Library }));
 vi.mock("@/components/workspace/account-session", () => ({
-  useAccountSession: () => sessionStandIn({ session: { status: "ready", userId: "owner-a", generation: 1 } }),
+  useAccountSession: () =>
+    sessionStandIn({ session: { status: "ready", userId: "owner-a", workspaceId: "owner-a", generation: 1 } }),
   AccountStatus: () => null,
 }));
 vi.mock("@/components/assets/use-asset-library", () => ({ useAssetLibrary: () => fixture.library }));

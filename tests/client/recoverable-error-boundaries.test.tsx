@@ -13,9 +13,11 @@ import { useAccountSession } from "@/components/workspace/account-session";
 import { accountProjectSchema } from "@/domain/project-api";
 import { accountProjectDraft } from "@/components/workspace/project-draft-adapter";
 import { reviewedStrategy } from "../fixtures/reviewed-strategy";
+import { sessionReply } from "../helpers/session-reply";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/brands",
+  useRouter: () => ({ push: () => undefined, replace: () => undefined, prefetch: () => undefined }),
   useSelectedLayoutSegment: () => null,
   useSelectedLayoutSegments: () => ["brands"],
 }));
@@ -79,7 +81,7 @@ describe("recoverable rendering errors", () => {
 
   it("survives an actual Next child boundary failure without remounting the account or losing another project's draft", async () => {
     const fetcher = vi.fn(async (path: string) =>
-      path === "/api/session" ? Response.json({ user: { id: owner } }) : new Response(null, { status: 503 }),
+      path === "/api/session" ? Response.json(sessionReply(owner)) : new Response(null, { status: 503 }),
     );
     vi.stubGlobal("fetch", fetcher);
     // React reports caught test exceptions; the fallback must not log/display them itself.

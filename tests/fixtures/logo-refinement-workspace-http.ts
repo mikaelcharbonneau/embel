@@ -26,6 +26,7 @@ import {
   type LogoStageRevision,
   type LogoMutationReceipt,
 } from "../../src/domain/logo-workspace";
+import { sessionReply } from "../helpers/session-reply";
 
 const resolved = syntheticResolvedLogoConcept(),
   foundation = syntheticLogoWorkspace(),
@@ -135,7 +136,7 @@ export async function syntheticRefinementWorkspaceHttp(preexisting = false) {
     const target = new URL(String(url), "http://127.0.0.1"),
       path = target.pathname;
     const request = { method: () => init?.method ?? "GET", postDataJSON: () => JSON.parse(String(init?.body)) };
-    if (path === "/api/session") return json({ user: { id: state.owner } });
+    if (path === "/api/session") return json(sessionReply(state.owner));
     if (state.owner !== foundation.ownerId) return json({}, 404);
     if (path === base) return json(workspace);
     // The Logo kinds are on, as in production; a test can answer this path itself to change that.

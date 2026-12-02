@@ -12,8 +12,12 @@ import type { RecordedUsage } from "@/domain/recorded-usage";
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const mock = vi.hoisted(() => ({
-  session: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 } as
-    VerifiedAccount | { status: "checking" | "signed_out" | "unavailable" | "error"; generation: number },
+  session: {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  } as VerifiedAccount | { status: "checking" | "signed_out" | "unavailable" | "error"; generation: number },
   current: vi.fn(),
   expire: vi.fn(),
 }));
@@ -89,7 +93,7 @@ function replaceClient() {
 }
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  mock.session = { status: "ready", userId: owner, generation: 1 };
+  mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
   replaceClient();
   requests = [];
   committedRowCounts = [];
@@ -344,7 +348,7 @@ describe("Settings Usage tab lifetime", () => {
   it.each([owner, other])("does not reuse a previous generation's hidden snapshot for %s", async (nextOwner) => {
     await loaded();
     await select("account");
-    mock.session = { status: "ready", userId: nextOwner, generation: 2 };
+    mock.session = { status: "ready", userId: nextOwner, workspaceId: nextOwner, generation: 2 };
     await render();
     expect(rows()).toHaveLength(0);
     expect(fetcher).toHaveBeenCalledTimes(1);
@@ -426,7 +430,7 @@ describe("Settings Usage tab lifetime", () => {
     expect(readFileSync("src/styles/settings-guided.css", "utf8")).toMatch(
       /\.settings-guided \.sg-content\[hidden\]\s*\{\s*display:\s*none;\s*\}/,
     );
-    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(2);
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(3);
     await act(async () =>
       tab("account").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })),
     );

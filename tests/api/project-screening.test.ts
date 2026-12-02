@@ -14,6 +14,7 @@ import {
   screeningProject,
   screeningRecord,
 } from "../fixtures/project-screening";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const params = () => ({ params: Promise.resolve({ projectId: screeningProject }) });
 const request = (body?: unknown, path = "", origin = "https://fluid.example") =>
   new Request(`https://fluid.example/api/projects/${screeningProject}/screening${path}`, {
@@ -29,7 +30,7 @@ const checkInput = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("APP_ORIGIN", "https://fluid.example");
-  mocks.auth.mockResolvedValue({ userId: screeningOwner, client: { rpc: mocks.rpc } });
+  mocks.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: screeningOwner, client: { rpc: mocks.rpc } });
   mocks.rpc.mockImplementation(async (name: string) => ({
     error: null,
     data: name === "get_project_screening" ? screeningPage : screeningRecord,
@@ -59,8 +60,9 @@ describe("project screening authenticated API", () => {
       result: { status: "failed", code: "unavailable" },
     });
     expect(mocks.rpc.mock.calls.map((call) => call[0])).toEqual(["get_project_screening", "get_project_screening"]);
+    // Live checks are limited per person, not per workspace.
     expect(mocks.lookup).toHaveBeenCalledExactlyOnceWith(
-      screeningOwner,
+      SIGNED_IN_PERSON,
       screeningInput.criteria,
       expect.any(AbortSignal),
     );

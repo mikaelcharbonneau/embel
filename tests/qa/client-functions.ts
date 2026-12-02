@@ -139,6 +139,19 @@ export const workspaceOverloadFunctions = [
   "public.issue_shared_account_request(text, text, jsonb, uuid)",
 ] as const;
 
+// Workspaces, part 3 (20261202110000_workspaces_switcher.sql): the signed-in person's own
+// workspaces. Each acts only for auth.uid(): lists or chooses among their memberships, creates
+// one they own (at most 5), and the owner renames or asks to delete theirs. Deletion itself and
+// account deletion's workspace steps are server-only (service_role).
+export const workspaceSwitcherFunctions = [
+  "public.list_my_workspaces()",
+  "public.current_workspace(uuid)",
+  "public.set_current_workspace(uuid)",
+  "public.create_workspace(text)",
+  "public.rename_workspace(uuid, text)",
+  "public.request_workspace_deletion(uuid)",
+] as const;
+
 // Exact reviewed signatures: a newly introduced overload must not inherit an
 // allowlist entry merely because it shares the name of a safe client RPC.
 // The two old worker identity helpers reveal only the actual session's binding
@@ -167,6 +180,7 @@ export const userFunctions = new Set([
   ...authenticatedWrapperFunctions,
   ...authenticatedPolicyFunctions,
   ...workspaceOverloadFunctions,
+  ...workspaceSwitcherFunctions,
   "public.create_project(text, text, jsonb, text)",
   "public.append_project_revision(uuid, integer, jsonb, text, text)",
   "public.request_job_cancel(uuid)",

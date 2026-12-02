@@ -34,7 +34,7 @@ const emptyWorkspace = () => null;
 type Operation = { generation: number; projectId: string; busy: boolean; task?: "save" | "load"; error?: string };
 
 export function AccountProjectEditor({ projectId, navigation }: { projectId: string; navigation?: ReactNode }) {
-  const { session, isCurrent, expire, drafts } = useAccountSession();
+  const { session, isCurrent, expire, drafts, followWorkspace } = useAccountSession();
   const readWorkspace = useCallback(() => drafts.get(projectId), [drafts, projectId]);
   const workspace = useSyncExternalStore(drafts.subscribe, readWorkspace, emptyWorkspace);
   const [readAttempt, setReadAttempt] = useState(0);
@@ -75,7 +75,8 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
     })
       .then(({ project }) => {
         if (controller.signal.aborted || !isCurrent(session)) return;
-        if (project.owner_id !== session.userId || project.id !== projectId) {
+        if (project.id === projectId && followWorkspace(project.owner_id)) return;
+        if (project.owner_id !== session.workspaceId || project.id !== projectId) {
           expire(session);
           return;
         }
@@ -88,7 +89,7 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
         else setLoadError({ generation: session.generation, text: accountErrorMessage(error) });
       });
     return () => controller.abort();
-  }, [session, projectId, validId, isCurrent, expire, setWorkspace, readAttempt]);
+  }, [session, projectId, validId, isCurrent, expire, followWorkspace, setWorkspace, readAttempt]);
   useEffect(
     () => () => {
       mutation.current?.abort();
@@ -109,7 +110,7 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
         projectId={projectId}
         reason={loadError.text}
         note={
-          dirty && workspace?.ownerId === session.userId
+          dirty && workspace?.ownerId === session.workspaceId
             ? "Unsaved account edits remain in this tab. Try again to recover them."
             : undefined
         }
@@ -120,7 +121,7 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
       />,
     );
   const current =
-    workspace?.ownerId === session.userId &&
+    workspace?.ownerId === session.workspaceId &&
     workspace.generation === session.generation &&
     workspace.saved.id === projectId
       ? workspace
@@ -133,7 +134,7 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
   function update(patch: DraftPatch) {
     if (!isCurrent(account)) return false;
     setWorkspace((previous) =>
-      previous?.ownerId === account.userId && previous.generation === account.generation
+      previous?.ownerId === account.workspaceId && previous.generation === account.generation
         ? { ...previous, draft: { ...previous.draft, ...patch } }
         : previous,
     );
@@ -143,7 +144,7 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
   function updateGuidedInput(update: (input: GuidedInterviewInput) => GuidedInterviewInput) {
     if (!isCurrent(account)) return;
     setWorkspace((previous) =>
-      previous?.ownerId === account.userId && previous.generation === account.generation
+      previous?.ownerId === account.workspaceId && previous.generation === account.generation
         ? { ...previous, guidedInput: update(previous.guidedInput ?? { prompt: "", selection: null }) }
         : previous,
     );
@@ -156,7 +157,7 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
     }
     if (error instanceof AccountRequestError && error.status === 409) {
       setWorkspace((previous) =>
-        previous?.ownerId === account.userId && previous.generation === account.generation
+        previous?.ownerId === account.workspaceId && previous.generation === account.generation
           ? { ...previous, conflict: true }
           : previous,
       );
@@ -181,7 +182,7 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
       busy ||
       mutation.current ||
       !before ||
-      before.ownerId !== account.userId ||
+      before.ownerId !== account.workspaceId ||
       before.generation !== account.generation ||
       before.conflict
     )
@@ -220,12 +221,13 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
         signal: controller.signal,
       });
       if (controller.signal.aborted || !isCurrent(account)) return null;
-      if (project.owner_id !== account.userId || project.id !== projectId) {
+      if (project.owner_id !== account.workspaceId || project.id !== projectId) {
         expire(account);
         return null;
       }
       const previous = drafts.get(projectId);
-      if (!previous || previous.ownerId !== account.userId || previous.generation !== account.generation) return null;
+      if (!previous || previous.ownerId !== account.workspaceId || previous.generation !== account.generation)
+        return null;
       const confirmed = reconcilePendingDraftSave(previous, project);
       if (confirmed) {
         setWorkspace(confirmed);
@@ -248,7 +250,7 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
         signal: controller.signal,
       });
       if (controller.signal.aborted || !isCurrent(account)) return null;
-      if (revision.owner_id !== account.userId || revision.project_id !== projectId) {
+      if (revision.owner_id !== account.workspaceId || revision.project_id !== projectId) {
         expire(account);
         return null;
       }
@@ -258,7 +260,8 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
       )
         throw new AccountRequestError(502);
       const previous = drafts.get(projectId);
-      if (!previous || previous.ownerId !== account.userId || previous.generation !== account.generation) return null;
+      if (!previous || previous.ownerId !== account.workspaceId || previous.generation !== account.generation)
+        return null;
       if (previous.saved.current_revision !== body.expectedRevision) {
         if (
           !previous.pendingDraftSave &&
@@ -324,7 +327,7 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
       busy ||
       mutation.current ||
       !before ||
-      before.ownerId !== account.userId ||
+      before.ownerId !== account.workspaceId ||
       before.generation !== account.generation ||
       before.conflict
     )
@@ -346,7 +349,7 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
         signal: controller.signal,
       });
       if (controller.signal.aborted || !isCurrent(account)) return;
-      if (project.owner_id !== account.userId || project.id !== projectId) {
+      if (project.owner_id !== account.workspaceId || project.id !== projectId) {
         expire(account);
         return;
       }
@@ -362,7 +365,7 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
       }
       setWorkspace({
         generation: account.generation,
-        ownerId: account.userId,
+        ownerId: account.workspaceId,
         saved: project,
         draft: accountProjectDraft(project),
         conflict: false,
@@ -383,7 +386,7 @@ export function AccountProjectEditor({ projectId, navigation }: { projectId: str
       : active.draft;
     const copy = copyToLocalDraft({
       ...retainedDraft,
-      ownerId: account.userId,
+      ownerId: account.workspaceId,
       accountProjectId: undefined,
       preservedContext: retainedContext,
     });

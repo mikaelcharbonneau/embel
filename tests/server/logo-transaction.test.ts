@@ -5,6 +5,7 @@ import { createLogoTransactionService } from "../../src/server/data/logo-transac
 import type { AuthenticatedContext } from "../../src/server/auth/context";
 import type { IdentityConnectionFactory } from "../../src/server/data/identity-transaction";
 import type { LogoExpectedHeads } from "../../src/domain/logo-workspace";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   projectId = randomUUID(),
   vectorId = randomUUID(),
@@ -119,20 +120,34 @@ function fixture() {
 describe("trusted fixed logo mutation transaction", () => {
   it("does byte/producer work before BEGIN and commits only exact parsed receipt", async () => {
     const f = fixture();
-    expect(await f.service.run({ userId: ownerId } as AuthenticatedContext, projectId, command)).toEqual(receipt);
+    expect(
+      await f.service.run(
+        { userId: SIGNED_IN_PERSON, workspaceId: ownerId } as AuthenticatedContext,
+        projectId,
+        command,
+      ),
+    ).toEqual(receipt);
     expect(f.events.indexOf("producer-byte-work")).toBeLessThan(f.events.indexOf("BEGIN"));
     expect(f.events).toContain("COMMIT");
   });
   it("exact durable replay skips producer work", async () => {
     const f = fixture();
     f.replay();
-    expect(await f.service.run({ userId: ownerId } as AuthenticatedContext, projectId, command)).toEqual(receipt);
+    expect(
+      await f.service.run(
+        { userId: SIGNED_IN_PERSON, workspaceId: ownerId } as AuthenticatedContext,
+        projectId,
+        command,
+      ),
+    ).toEqual(receipt);
     expect(f.producer).not.toHaveBeenCalled();
   });
   it("lost commit acknowledgement keeps exact request and discards the connection", async () => {
     const f = fixture();
     f.loseCommit();
-    await expect(f.service.run({ userId: ownerId } as AuthenticatedContext, projectId, command)).rejects.toMatchObject({
+    await expect(
+      f.service.run({ userId: SIGNED_IN_PERSON, workspaceId: ownerId } as AuthenticatedContext, projectId, command),
+    ).rejects.toMatchObject({
       name: "LogoUncertainCommitError",
       recovery: { projectId, input: command },
     });
@@ -142,7 +157,9 @@ describe("trusted fixed logo mutation transaction", () => {
   it("discards a connection after a receipt-reader transport failure", async () => {
     const f = fixture();
     f.loseRead();
-    await expect(f.service.run({ userId: ownerId } as AuthenticatedContext, projectId, command)).rejects.toMatchObject({
+    await expect(
+      f.service.run({ userId: SIGNED_IN_PERSON, workspaceId: ownerId } as AuthenticatedContext, projectId, command),
+    ).rejects.toMatchObject({
       code: "integration_unavailable",
     });
     expect(f.events).toContain("release:true");
@@ -153,7 +170,11 @@ describe("trusted fixed logo mutation transaction", () => {
   it("no producer capability never substitutes a caller proof", async () => {
     const f = fixture();
     await expect(
-      createLogoTransactionService(f.factory).run({ userId: ownerId } as AuthenticatedContext, projectId, command),
+      createLogoTransactionService(f.factory).run(
+        { userId: SIGNED_IN_PERSON, workspaceId: ownerId } as AuthenticatedContext,
+        projectId,
+        command,
+      ),
     ).rejects.toMatchObject({ code: "integration_unavailable" });
     expect(f.events).not.toContain("BEGIN");
   });

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { captureUiEvidence } from "./ui-evidence";
+import { signedInSession } from "./account-check";
 
 test.afterEach(async ({ page }, info) => {
   await captureUiEvidence(page, info);
@@ -35,7 +36,7 @@ async function install(page: Page, count = 20, longValues = false) {
     if (url.pathname === "/api/session") {
       state.sessionReads++;
       if (state.holdSession) await new Promise<void>((resolve) => releaseSession.push(resolve));
-      return route.fulfill({ json: { user: { id: ownerId } } });
+      return route.fulfill({ json: signedInSession(ownerId) });
     }
     if (url.pathname === "/api/usage") {
       state.usageReads++;

@@ -7,6 +7,7 @@ import { GET as detail } from "../../src/app/api/assets/library/[assetId]/route"
 import { PATCH as retention } from "../../src/app/api/assets/library/[assetId]/retention/route";
 import { POST as selection } from "../../src/app/api/assets/library/[assetId]/selection/route";
 import { ApiError } from "../../src/server/http/errors";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   asset = "11111111-1111-4111-8111-111111111111",
   version = "22222222-2222-4222-8222-222222222222";
@@ -30,7 +31,7 @@ describe("Assets API strict private boundaries", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.stubEnv("APP_ORIGIN", "https://fluid.example");
-    mocks.auth.mockResolvedValue({ userId: owner, client: { rpc: mocks.rpc } });
+    mocks.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: owner, client: { rpc: mocks.rpc } });
     mocks.rpc.mockResolvedValue({
       data: { ownerId: owner, query: { tab: "my_selection", limit: 40 }, items: [], nextCursor: null },
       error: null,
@@ -45,6 +46,7 @@ describe("Assets API strict private boundaries", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ownerId: owner, items: [] });
     expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("list_account_assets", {
+      p_workspace_id: owner,
       p_query: { tab: "my_selection", limit: 40 },
     });
     expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -91,6 +93,7 @@ describe("Assets API strict private boundaries", () => {
     });
     await list(request(undefined, "?" + query));
     expect(mocks.rpc).toHaveBeenLastCalledWith("list_account_assets", {
+      p_workspace_id: owner,
       p_query: {
         tab: "all_generations",
         projectId: project,

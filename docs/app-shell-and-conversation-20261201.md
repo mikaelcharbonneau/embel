@@ -25,9 +25,13 @@ right and this page says why.
   until the panel next opens or closes.
 - **Small screens (below 1024 px).** The sidebar is hidden; an "Open the menu" button at the top left
   opens it as a drawer over the page. Escape, the close button, the scrim or following a link closes it.
-- **Not built yet:** a workspace switcher (workspaces are planned as their own project, with members,
-  sharing and billing) and a Tools page (left out until there is something real behind it). The
-  sidebar has a place reserved for each, and nothing is shown for them meanwhile.
+- **Workspace switcher** (workspaces, part 3, December 2): a row under the brand with the workspace's
+  initial in a small ink square, its name and a chevron; its menu lists the person's workspaces (the
+  current one ticked), Create workspace and Workspace settings. In the icon strip only the initial
+  shows (the name is its accessible name and tooltip); the phone drawer has the same row. Code:
+  `src/components/workspaces/`, contract in [workspaces-part3-contract.md](workspaces-part3-contract.md).
+- **Not built yet:** a Tools page (left out until there is something real behind it). The sidebar has
+  a place reserved for it, and nothing is shown for it meanwhile.
 - Code: `src/components/workspace/app-shell.tsx`, `src/components/journey/app-sidebar.tsx`,
   `src/styles/concept-shell.css`.
 

@@ -185,8 +185,14 @@ function mapError(error: unknown): ApiError {
   if (["22023", "23514", "22P02"].includes(code)) return new ApiError("invalid_input");
   return new ApiError("integration_unavailable");
 }
-function verifyPrincipal(prepared: Prepared, binding: IdentityConnectionBinding, owner: string, project: string): void {
-  if (prepared.ownerId !== owner || prepared.projectId !== project || prepared.principal.boundOwnerId !== owner)
+/** The prepared state names the workspace the lane's request acts in (`identity_web_owner()`), the brand's. */
+function verifyPrincipal(
+  prepared: Prepared,
+  binding: IdentityConnectionBinding,
+  workspace: string,
+  project: string,
+): void {
+  if (prepared.ownerId !== workspace || prepared.projectId !== project || prepared.principal.boundOwnerId !== workspace)
     throw new ApiError("not_found");
   requireStored(
     prepared.principal.sessionUserName === binding.roleName && prepared.principal.sessionUserOid === binding.roleOid,
@@ -413,14 +419,17 @@ function buildProposal(prepared: Prepared, operation: Operation, request: Reques
 export function createIdentityTransactionService(factory: IdentityConnectionFactory | null) {
   async function run(
     operation: Operation,
-    auth: Pick<AuthenticatedContext, "userId">,
+    auth: Pick<AuthenticatedContext, "userId" | "workspaceId">,
     projectId: string,
     value: unknown,
     signal?: AbortSignal,
   ): Promise<SelectIdentitySystemResponse | IdentityRefinementResponse> {
-    if (!z.uuid().safeParse(auth.userId).success) throw new ApiError("unauthenticated");
+    if (!z.uuid().safeParse(auth.userId).success || !z.uuid().safeParse(auth.workspaceId).success)
+      throw new ApiError("unauthenticated");
     if (!z.uuid().safeParse(projectId).success) throw new ApiError("not_found");
+    // The connection and its claim belong to the person; the prepared rows belong to the brand's workspace.
     const owner = auth.userId.toLowerCase(),
+      workspace = auth.workspaceId.toLowerCase(),
       project = projectId.toLowerCase(),
       request = canonicalRequest(operation, value);
     aborted(signal);
@@ -461,7 +470,7 @@ export function createIdentityTransactionService(factory: IdentityConnectionFact
       requireStored(new TextEncoder().encode(JSON.stringify(preparedResult.rows)).length <= 16 * 1024 * 1024);
       const preparedRow = parseStored(z.strictObject({ value: z.unknown() }), preparedResult.rows[0]);
       const prepared = parseStored(preparedSchema, preparedRow.value);
-      verifyPrincipal(prepared, binding, owner, project);
+      verifyPrincipal(prepared, binding, workspace, project);
       aborted(signal);
       const built = buildProposal(prepared, operation, request);
       aborted(signal);
@@ -519,10 +528,18 @@ export function createIdentityTransactionService(factory: IdentityConnectionFact
     return result;
   }
   return {
-    select: (auth: Pick<AuthenticatedContext, "userId">, projectId: string, value: unknown, signal?: AbortSignal) =>
-      run("selection", auth, projectId, value, signal) as Promise<SelectIdentitySystemResponse>,
-    refine: (auth: Pick<AuthenticatedContext, "userId">, projectId: string, value: unknown, signal?: AbortSignal) =>
-      run("refinement", auth, projectId, value, signal) as Promise<IdentityRefinementResponse>,
+    select: (
+      auth: Pick<AuthenticatedContext, "userId" | "workspaceId">,
+      projectId: string,
+      value: unknown,
+      signal?: AbortSignal,
+    ) => run("selection", auth, projectId, value, signal) as Promise<SelectIdentitySystemResponse>,
+    refine: (
+      auth: Pick<AuthenticatedContext, "userId" | "workspaceId">,
+      projectId: string,
+      value: unknown,
+      signal?: AbortSignal,
+    ) => run("refinement", auth, projectId, value, signal) as Promise<IdentityRefinementResponse>,
   };
 }
 /** Production has no approved connection capability. No env lookup or worker reuse. */

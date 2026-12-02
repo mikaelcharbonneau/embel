@@ -12,6 +12,7 @@ import {
   getLocalDraft,
   type LocalDraft,
 } from "@/components/workspace/local-drafts";
+import { sessionReply } from "../helpers/session-reply";
 
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   projectId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -20,7 +21,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mock.push }) }));
 vi.mock("@/components/workspace/account-session", () => ({
   useAccountSession: () =>
     sessionStandIn({
-      session: { status: "ready", userId: owner, generation: 1 },
+      session: { status: "ready", userId: owner, workspaceId: owner, generation: 1 },
       isCurrent: mock.current,
       expire: mock.expire,
     }),
@@ -83,7 +84,7 @@ it("requires explicit ownership confirmation before recovering the preserved str
     "fetch",
     vi.fn(async (path: string, init: RequestInit) => {
       requests.push({ path, init });
-      if (path === "/api/session") return Response.json({ user: { id: owner } });
+      if (path === "/api/session") return Response.json(sessionReply(owner));
       expect(path).toBe("/api/projects");
       expect(init.method).toBe("POST");
       return Response.json({

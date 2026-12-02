@@ -34,10 +34,15 @@ export function useLogoRefinementHistory(
     if (!client || !projectId || !isCurrent(account) || !isAccountLogoClientCurrent(client, account, projectId)) return;
     let closed = false;
     const current = () => !closed && isCurrent(account) && isAccountLogoClientCurrent(client, account, projectId);
-    const controller = createLogoRefinementHistory({ client, ownerId: account.userId, projectId, isCurrent: current });
+    const controller = createLogoRefinementHistory({
+      client,
+      ownerId: account.workspaceId,
+      projectId,
+      isCurrent: current,
+    });
     queueMicrotask(() => {
       if (current()) {
-        setEntry({ client, ownerId: account.userId, projectId, generation: account.generation, controller });
+        setEntry({ client, ownerId: account.workspaceId, projectId, generation: account.generation, controller });
         void controller.refresh();
       }
     });
@@ -49,7 +54,7 @@ export function useLogoRefinementHistory(
   const controller =
     entry &&
     entry.client === client &&
-    entry.ownerId === account.userId &&
+    entry.ownerId === account.workspaceId &&
     entry.projectId === projectId &&
     entry.generation === account.generation &&
     isCurrent(account) &&

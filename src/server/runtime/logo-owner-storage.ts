@@ -41,7 +41,7 @@ export async function createLogoOwnerStorageTransport(
       verified.error ||
       !verified.data.user ||
       verified.data.user.is_anonymous ||
-      verified.data.user.id.toLowerCase() !== owner ||
+      verified.data.user.id.toLowerCase() !== auth.userId.toLowerCase() ||
       (dependencies.sharedSupabaseOrigin !== undefined && !verified.data.user.email_confirmed_at)
     )
       throw new ApiError("unauthenticated");

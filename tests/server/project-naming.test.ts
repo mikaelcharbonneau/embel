@@ -21,6 +21,7 @@ import {
   type TestDatabase,
 } from "../database/local-supabase";
 import { reviewedStrategy } from "../fixtures/reviewed-strategy";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 const at = "2026-10-04T12:00:00Z";
 const context = reviewedStrategy({ description: "Explicit local server Naming fixture" });
@@ -45,7 +46,8 @@ describe("Naming DAL with real local ownership and provenance rows", () => {
   const run = <T>(fn: () => Promise<T>, owner = OWNER_A) => asRole(db, "authenticated", owner, fn);
   function client(owner = OWNER_A): AuthenticatedContext {
     return {
-      userId: owner,
+      userId: SIGNED_IN_PERSON,
+      workspaceId: owner,
       client: {
         rpc: async (name: string, args: Record<string, unknown>) => {
           try {

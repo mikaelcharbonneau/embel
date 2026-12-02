@@ -89,3 +89,15 @@ export async function refocusWindow(page: Page) {
     window.dispatchEvent(new Event("focus"));
   });
 }
+
+/** A signed-in `GET /api/session` answer: the person, the workspace the tab works in and their workspaces. Without
+ * `workspaceId`, an account from before part 3 of workspaces, whose first workspace has its id. */
+export function signedInSession(
+  userId: string,
+  workspaceId = userId,
+  workspaces: { id: string; name: string; role: "owner" | "member"; first: boolean; memberCount: number }[] = [
+    { id: workspaceId, name: "My workspace", role: "owner", first: true, memberCount: 1 },
+  ],
+) {
+  return { user: { id: userId }, workspaceId, workspaces };
+}

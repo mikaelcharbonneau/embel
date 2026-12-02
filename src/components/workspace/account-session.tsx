@@ -7,7 +7,8 @@ import { createProjectScreeningMemory } from "@/components/naming/project-screen
 import { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState } from "react";
 import { z } from "zod";
 import { accountSessionSchema } from "@/domain/project-api";
-import { accountRequest, AccountRequestError } from "./account-api";
+import { workspacesResponseSchema, type WorkspaceSummary } from "@/domain/workspaces";
+import { accountRequest, AccountRequestError, bindRequestWorkspace, workspaceHeaders } from "./account-api";
 import { SESSION_STATE_HEADER } from "@/components/auth/session-state";
 import { SignedOutActions } from "@/components/auth/signed-out-actions";
 import { createAccountDraftMemory } from "./account-draft-memory";
@@ -34,8 +35,25 @@ import {
 
 type Session =
   | { status: "checking" | "signed_out" | "unavailable" | "error"; generation: number }
-  | { status: "ready"; userId: string; generation: number };
+  | {
+      status: "ready";
+      userId: string;
+      /** The workspace this tab works in: it owns the brands, files and credits shown (`owner_id`). Changing it
+       * starts a new generation. */
+      workspaceId: string;
+      generation: number;
+    };
 export type VerifiedAccount = Extract<Session, { status: "ready" }>;
+/** What `isCurrent` and `expire` compare: the person and the session generation (a workspace switch starts a new one). */
+export type AccountFence = Pick<VerifiedAccount, "userId" | "generation">;
+/** The workspace a verified session works in, from the person's list (null while the list doesn't hold it). */
+export function currentWorkspace(
+  account: Pick<VerifiedAccount, "workspaceId">,
+  workspaces: readonly WorkspaceSummary[],
+) {
+  return workspaces.find((workspace) => workspace.id === account.workspaceId) ?? null;
+}
+type SwitchResult = { ok: true } | { ok: false; reason: "unknown" | "pending" };
 type SignOutResult = { ok: true } | { ok: false; reason: "confirmation_required" | "pending" | "failed" };
 type SignInResult =
   | { ok: true; confirmationRequired?: true }
@@ -43,9 +61,21 @@ type SignInResult =
   | { ok: false; reason: "failed"; error: unknown };
 type AccountSession = {
   session: Session;
+  /** The signed-in person's workspaces, their first workspace first; empty while nobody is verified. Kept beside the
+   * session so a renamed or added workspace doesn't start a new generation. */
+  workspaces: readonly WorkspaceSummary[];
   refresh: () => void;
-  expire: (account: VerifiedAccount) => void;
-  isCurrent: (account: VerifiedAccount) => boolean;
+  expire: (account: AccountFence) => void;
+  isCurrent: (account: AccountFence) => boolean;
+  /** Works in another of the person's workspaces from now on: publishes a new generation at once (responses that
+   * started in the previous workspace are dropped, per-account caches emptied) and saves the choice for next time. */
+  switchWorkspace: (workspaceId: string) => SwitchResult;
+  /** A brand opened from a link belongs to another of the person's workspaces (the server answered it with its
+   * owner): the tab moves there and the page reads again. Returns false when `workspaceId` is already the tab's or
+   * is not one of the person's workspaces. */
+  followWorkspace: (workspaceId: string) => boolean;
+  /** Replaces the list after a create, rename or delete; with `workspaceId`, also moves to that workspace. */
+  updateWorkspaces: (workspaces: readonly WorkspaceSummary[], workspaceId?: string) => void;
   drafts: ReturnType<typeof createAccountDraftMemory>;
   profileDrafts: ReturnType<typeof createAccountProfileMemory>;
   inspirationDrafts: ReturnType<typeof createInspirationMemory>;
@@ -74,6 +104,7 @@ type AccountSession = {
   signingUp: boolean;
 };
 const initialSession: Session = { status: "checking", generation: 0 };
+const NO_WORKSPACES: readonly WorkspaceSummary[] = Object.freeze([]);
 const SessionContext = createContext<AccountSession | null>(null);
 const signedOutSchema = z.strictObject({ authenticated: z.literal(false) });
 const sessionStateSchema = z.union([accountSessionSchema, signedOutSchema]);
@@ -108,7 +139,8 @@ function readSessionState(signal: AbortSignal): Promise<SessionState> {
       mode: "same-origin",
       cache: "no-store",
       signal: controller.signal,
-      headers: { Accept: "application/json", [SESSION_STATE_HEADER]: "1" },
+      // The tab's workspace: the server keeps it while the person still belongs to it.
+      headers: { Accept: "application/json", [SESSION_STATE_HEADER]: "1", ...workspaceHeaders() },
     })
       .then(async (response) => {
         if (!response.ok) throw new AccountRequestError(response.status);
@@ -131,6 +163,13 @@ const failureStatus = (error: unknown): "signed_out" | "unavailable" | "error" =
 
 export function AccountSessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session>(initialSession);
+  const [workspaces, setWorkspacesState] = useState<readonly WorkspaceSummary[]>([]);
+  const workspacesRef = useRef<readonly WorkspaceSummary[]>([]);
+  const setWorkspaces = useCallback((next: readonly WorkspaceSummary[]) => {
+    if (JSON.stringify(next) === JSON.stringify(workspacesRef.current)) return;
+    workspacesRef.current = next;
+    setWorkspacesState(next);
+  }, []);
   const current = useRef<Session>(initialSession);
   const request = useRef<AbortController | null>(null);
   const signOutRequest = useRef<AbortController | null>(null);
@@ -140,6 +179,9 @@ export function AccountSessionProvider({ children }: { children: React.ReactNode
    * confirmed sign-out or a sign-in that was plainly refused resumes them. */
   const suppressAutomaticRefresh = useRef(false);
   const previousOwner = useRef<string | null>(null);
+  /** Set below: the server refused the tab's workspace, so the session checks again (see `revalidate`). */
+  const workspaceRefused = useRef<() => void>(() => undefined);
+  const saveChoice = useRef<AbortController | null>(null);
   const [drafts] = useState(createAccountDraftMemory);
   const [profileDrafts] = useState(createAccountProfileMemory);
   const [inspirationDrafts] = useState(createInspirationMemory);
@@ -156,6 +198,10 @@ export function AccountSessionProvider({ children }: { children: React.ReactNode
     (next: Session) => {
       // Fence the previous account before notifying private-memory subscribers.
       current.current = next;
+      // Requests started from now on name this workspace.
+      bindRequestWorkspace(
+        next.status === "ready" ? { id: next.workspaceId, onUnavailable: () => workspaceRefused.current() } : null,
+      );
       // Hide retained edits before any subscribers run. Reverification of the same
       // owner restores the buffer; binding a confirmed different owner clears it.
       inspirationDrafts.bind(next.status === "ready" ? next : null);
@@ -164,7 +210,11 @@ export function AccountSessionProvider({ children }: { children: React.ReactNode
       profileDrafts.bind(next.status === "ready" ? next : null);
       homeInputSession.bind(next.status === "ready" ? next : null);
       logoInputSession.bind(next.status === "ready" ? next : null);
-      logoDrafts.bind(next.status === "ready" ? { ownerId: next.userId, generation: next.generation } : null);
+      logoDrafts.bind(
+        next.status === "ready"
+          ? { ownerId: next.workspaceId, generation: next.generation, personId: next.userId }
+          : null,
+      );
       viewCache.bind(next.status === "ready" ? next : null);
       if (next.status === "ready") {
         if (previousOwner.current && previousOwner.current !== next.userId) {
@@ -189,7 +239,7 @@ export function AccountSessionProvider({ children }: { children: React.ReactNode
     ],
   );
   const isCurrent = useCallback(
-    (account: VerifiedAccount) =>
+    (account: AccountFence) =>
       current.current.status === "ready" &&
       current.current.userId === account.userId &&
       current.current.generation === account.generation,
@@ -212,7 +262,8 @@ export function AccountSessionProvider({ children }: { children: React.ReactNode
           return;
         }
         dispatch({ type: "account_verified" });
-        publish({ status: "ready", userId: state.user.id, generation });
+        setWorkspaces(state.workspaces);
+        publish({ status: "ready", userId: state.user.id, workspaceId: state.workspaceId, generation });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || current.current.generation !== generation) return;
@@ -221,7 +272,7 @@ export function AccountSessionProvider({ children }: { children: React.ReactNode
       .finally(() => {
         if (request.current === controller) request.current = null;
       });
-  }, [publish]);
+  }, [publish, setWorkspaces]);
   // A routine focus check must not tear down an already verified workspace.
   // Every API still authenticates its own request and checks the expected owner.
   // Explicit authentication changes retain the hard privacy fence in refresh/signIn/signOut.
@@ -242,9 +293,11 @@ export function AccountSessionProvider({ children }: { children: React.ReactNode
           publish({ status: "signed_out", generation: before.generation + 1 });
           return;
         }
-        const { user } = state;
-        if (user.id !== before.userId) publish({ status: "ready", userId: user.id, generation: before.generation + 1 });
-        // Same owner: preserve the object, generation, drafts, focus and scroll.
+        const { user, workspaceId, workspaces } = state;
+        setWorkspaces(workspaces);
+        if (user.id !== before.userId || workspaceId !== before.workspaceId)
+          publish({ status: "ready", userId: user.id, workspaceId, generation: before.generation + 1 });
+        // Same owner and workspace: preserve the object, generation, drafts, focus and scroll.
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || request.current !== controller || current.current !== before) return;
@@ -253,9 +306,9 @@ export function AccountSessionProvider({ children }: { children: React.ReactNode
       .finally(() => {
         if (request.current === controller) request.current = null;
       });
-  }, [publish, refresh]);
+  }, [publish, refresh, setWorkspaces]);
   const expire = useCallback(
-    (account: VerifiedAccount) => {
+    (account: AccountFence) => {
       if (!isCurrent(account)) return;
       request.current?.abort();
       publish({ status: "signed_out", generation: current.current.generation + 1 });
@@ -264,7 +317,83 @@ export function AccountSessionProvider({ children }: { children: React.ReactNode
   );
 
   useEffect(() => {
-    namingBrainDrafts.setUnauthorized((account) => expire({ ...account, status: "ready" }));
+    workspaceRefused.current = revalidate;
+  }, [revalidate]);
+
+  const switchWorkspace = useCallback(
+    (workspaceId: string): SwitchResult => {
+      const before = current.current;
+      if (before.status !== "ready" || signOutRequest.current || signInPending.current)
+        return { ok: false, reason: "pending" };
+      const id = workspaceId.toLowerCase();
+      if (!workspacesRef.current.some((workspace) => workspace.id === id)) return { ok: false, reason: "unknown" };
+      if (id === before.workspaceId) return { ok: true };
+      // A pending check answered for the previous workspace must not move the tab back.
+      request.current?.abort();
+      publish({ ...before, workspaceId: id, generation: before.generation + 1 });
+      // Saved for the next visit and for tabs that name no workspace. The tab already works in the chosen workspace
+      // (every request names it), so a lost save changes nothing here; a refusal means it is gone: check again.
+      saveChoice.current?.abort();
+      const controller = new AbortController();
+      saveChoice.current = controller;
+      const timeout = window.setTimeout(() => controller.abort(), 30_000);
+      void accountRequest("/api/workspaces/current", workspacesResponseSchema, {
+        method: "PUT",
+        body: { workspaceId: id },
+        expectedOwnerId: before.userId,
+        workspaceId: id,
+        signal: controller.signal,
+      })
+        .then((reply) => {
+          const now = current.current;
+          if (now.status === "ready" && now.userId === before.userId && now.workspaceId === id)
+            setWorkspaces(reply.workspaces);
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) return;
+          if (error instanceof AccountRequestError && (error.status === 404 || error.status === 409)) revalidate();
+        })
+        .finally(() => {
+          window.clearTimeout(timeout);
+          if (saveChoice.current === controller) saveChoice.current = null;
+        });
+      return { ok: true };
+    },
+    [publish, revalidate, setWorkspaces],
+  );
+
+  const followWorkspace = useCallback(
+    (workspaceId: string) => {
+      const before = current.current;
+      if (before.status !== "ready" || before.workspaceId === workspaceId.toLowerCase()) return false;
+      // Only one of the person's known workspaces is followed. Any other owner is a mismatch the caller treats as
+      // before (the account is checked again), never a loop of session checks.
+      return switchWorkspace(workspaceId).ok;
+    },
+    [switchWorkspace],
+  );
+
+  const updateWorkspaces = useCallback(
+    (workspaces: readonly WorkspaceSummary[], workspaceId?: string) => {
+      const before = current.current;
+      if (before.status !== "ready") return;
+      const id = (workspaceId ?? before.workspaceId).toLowerCase();
+      if (!workspaces.some((workspace) => workspace.id === id)) {
+        // The tab's workspace is gone from the list (deleted): the server says where the person is now.
+        revalidate();
+        return;
+      }
+      setWorkspaces(workspaces);
+      if (id !== before.workspaceId) {
+        request.current?.abort();
+        publish({ ...before, workspaceId: id, generation: before.generation + 1 });
+      }
+    },
+    [publish, revalidate, setWorkspaces],
+  );
+
+  useEffect(() => {
+    namingBrainDrafts.setUnauthorized((account) => expire(account));
   }, [namingBrainDrafts, expire]);
 
   const signIn = useCallback(
@@ -451,6 +580,8 @@ export function AccountSessionProvider({ children }: { children: React.ReactNode
       document.removeEventListener("visibilitychange", onVisible);
       namingBrainDrafts.bind(null);
       viewCache.clear();
+      bindRequestWorkspace(null);
+      saveChoice.current?.abort();
       request.current?.abort();
       signOutRequest.current?.abort();
       signOutRequest.current = null;
@@ -474,9 +605,13 @@ export function AccountSessionProvider({ children }: { children: React.ReactNode
     <SessionContext.Provider
       value={{
         session,
+        workspaces: session.status === "ready" ? workspaces : NO_WORKSPACES,
         refresh,
         expire,
         isCurrent,
+        switchWorkspace,
+        followWorkspace,
+        updateWorkspaces,
         drafts,
         profileDrafts,
         inspirationDrafts,

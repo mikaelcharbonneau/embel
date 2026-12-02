@@ -7,7 +7,7 @@ import { readLogoPageQuery } from "@/server/http/logo-query";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request, context: { params: Promise<{ projectId: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const { projectId } = await context.params;
     const query = readLogoPageQuery(request);
     return privateJson(await getIdentityDirections(auth, projectId, query));

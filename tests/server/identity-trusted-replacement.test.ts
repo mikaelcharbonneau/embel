@@ -207,7 +207,7 @@ describe("new restricted Identity SQL replacement", () => {
   });
   it("commits one real selection and its exact usages through restricted helpers", async () => {
     const result = await createIdentityTransactionService(fixture.factory).select(
-      { userId: OWNER_A },
+      { userId: OWNER_A, workspaceId: OWNER_A },
       project,
       request(),
     );
@@ -233,8 +233,8 @@ describe("new restricted Identity SQL replacement", () => {
       idempotencyKey: "replacement-refine-first",
     };
     const service = createIdentityTransactionService(fixture.factory);
-    const first = await service.refine({ userId: OWNER_A }, project, edit);
-    expect(await service.refine({ userId: OWNER_A }, project, edit)).toEqual(first);
+    const first = await service.refine({ userId: OWNER_A, workspaceId: OWNER_A }, project, edit);
+    expect(await service.refine({ userId: OWNER_A, workspaceId: OWNER_A }, project, edit)).toEqual(first);
     expect(first.system.input).toEqual(root.input);
     expect(first.system.board.staleComponents).toEqual(["colors"]);
     expect(first.system.productionFiles).toEqual([]);
@@ -252,7 +252,7 @@ describe("new restricted Identity SQL replacement", () => {
     const body = request(),
       before = await snapshot(db);
     await expect(
-      createIdentityTransactionService(fixture.factory).select({ userId: OWNER_A }, project, {
+      createIdentityTransactionService(fixture.factory).select({ userId: OWNER_A, workspaceId: OWNER_A }, project, {
         ...body,
         [key]: body[key] + 1,
       }),
@@ -263,11 +263,13 @@ describe("new restricted Identity SQL replacement", () => {
     expect(await snapshot(db)).toEqual(before);
   });
   it("keeps production unavailable and rejects caller identity before acquisition", async () => {
-    await expect(productionIdentityTransactions.select({ userId: OWNER_A }, project, request())).rejects.toMatchObject({
+    await expect(
+      productionIdentityTransactions.select({ userId: OWNER_A, workspaceId: OWNER_A }, project, request()),
+    ).rejects.toMatchObject({
       code: "integration_unavailable",
     });
     await expect(
-      createIdentityTransactionService(fixture.factory).select({ userId: OWNER_A }, project, {
+      createIdentityTransactionService(fixture.factory).select({ userId: OWNER_A, workspaceId: OWNER_A }, project, {
         ...request(),
         ownerId: OWNER_B,
       }),
@@ -281,10 +283,14 @@ describe("new restricted Identity SQL replacement", () => {
     await seedIdentityRoot(db, ownOther);
     const before = await snapshot(db),
       service = createIdentityTransactionService(fixture.factory);
-    await expect(service.select({ userId: OWNER_B }, project, request())).rejects.toMatchObject({ code: "not_found" });
-    await expect(service.select({ userId: OWNER_A }, ownOther, request())).rejects.toMatchObject({ code: "not_found" });
+    await expect(service.select({ userId: OWNER_B, workspaceId: OWNER_B }, project, request())).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(service.select({ userId: OWNER_A, workspaceId: OWNER_A }, ownOther, request())).rejects.toMatchObject({
+      code: "not_found",
+    });
     expect(await snapshot(db)).toEqual(before);
-    const result = await service.select({ userId: OWNER_B }, otherProject, {
+    const result = await service.select({ userId: OWNER_B, workspaceId: OWNER_B }, otherProject, {
       ...request(),
       systemVersionId: otherRoot.system.id,
     });
@@ -346,8 +352,8 @@ describe("new restricted Identity SQL replacement", () => {
   });
   it("retains two immutable edits, restores earlier history and replays the original intent after invalid current context", async () => {
     const service = createIdentityTransactionService(fixture.factory),
-      first = await service.refine({ userId: OWNER_A }, project, edit());
-    const second = await service.refine({ userId: OWNER_A }, project, {
+      first = await service.refine({ userId: OWNER_A, workspaceId: OWNER_A }, project, edit());
+    const second = await service.refine({ userId: OWNER_A, workspaceId: OWNER_A }, project, {
       ...edit(),
       baseSystemVersionId: first.system.id,
       expectedIdentityRevision: 1,
@@ -361,7 +367,7 @@ describe("new restricted Identity SQL replacement", () => {
     expect(second.system.input).toEqual(root.input);
     expect(second.system.board.staleComponents).toEqual(["colors", "typography"]);
     expect(second.system.productionFiles).toEqual([]);
-    const restored = await service.select({ userId: OWNER_A }, project, {
+    const restored = await service.select({ userId: OWNER_A, workspaceId: OWNER_A }, project, {
       ...request(),
       systemVersionId: first.system.id,
       expectedIdentityRevision: 2,
@@ -384,9 +390,9 @@ describe("new restricted Identity SQL replacement", () => {
     });
     const before = await snapshot(db),
       writes = fixture.events.filter((e) => e.kind === "commit_helper").length;
-    expect(await service.refine({ userId: OWNER_A }, project, edit())).toEqual(first);
+    expect(await service.refine({ userId: OWNER_A, workspaceId: OWNER_A }, project, edit())).toEqual(first);
     await expect(
-      service.refine({ userId: OWNER_A }, project, { ...edit(), acceptEarlierBasis: true }),
+      service.refine({ userId: OWNER_A, workspaceId: OWNER_A }, project, { ...edit(), acceptEarlierBasis: true }),
     ).rejects.toMatchObject({ code: "conflict" });
     expect(await snapshot(db)).toEqual(before);
     expect(fixture.events.filter((e) => e.kind === "commit_helper")).toHaveLength(writes);
@@ -399,10 +405,14 @@ describe("new restricted Identity SQL replacement", () => {
     const sparse = await seedIdentityRoot(db, sparseProject, {
       rawContext: { description: "Sparse local source", selectedName: "Cedar", intake: { suppliedName: "Cedar" } },
     });
-    const result = await createIdentityTransactionService(fixture.factory).select({ userId: OWNER_A }, sparseProject, {
-      ...request(),
-      systemVersionId: sparse.system.id,
-    });
+    const result = await createIdentityTransactionService(fixture.factory).select(
+      { userId: OWNER_A, workspaceId: OWNER_A },
+      sparseProject,
+      {
+        ...request(),
+        systemVersionId: sparse.system.id,
+      },
+    );
     expect(result.currentSelection.system).toEqual(sparse.system);
   });
   it.each(["valid WHATWG", "invalid URL", "valid Naming", "invalid Naming"])(
@@ -446,11 +456,15 @@ describe("new restricted Identity SQL replacement", () => {
         };
       await saveContext(context);
       const before = await snapshot(db);
-      const result = createIdentityTransactionService(fixture.factory).select({ userId: OWNER_A }, project, {
-        ...request(),
-        expectedProjectRevision: root.input.projectRevision + 1,
-        acceptEarlierBasis: true,
-      });
+      const result = createIdentityTransactionService(fixture.factory).select(
+        { userId: OWNER_A, workspaceId: OWNER_A },
+        project,
+        {
+          ...request(),
+          expectedProjectRevision: root.input.projectRevision + 1,
+          acceptEarlierBasis: true,
+        },
+      );
       if (scenario.startsWith("invalid")) {
         await expect(result).rejects.toMatchObject({ code: "integration_unavailable" });
         expect(await snapshot(db)).toEqual(before);
@@ -648,7 +662,11 @@ describe("new restricted Identity SQL replacement", () => {
     }
     const before = await snapshot(db);
     await expect(
-      createIdentityTransactionService(fixture.factory).select({ userId: OWNER_A }, project, request()),
+      createIdentityTransactionService(fixture.factory).select(
+        { userId: OWNER_A, workspaceId: OWNER_A },
+        project,
+        request(),
+      ),
     ).rejects.toMatchObject({ code: "integration_unavailable" });
     expect(fixture.failures).toContainEqual(expect.objectContaining({ code: "55000" }));
     expect(await snapshot(db)).toEqual(before);
@@ -660,10 +678,13 @@ describe("new restricted Identity SQL replacement", () => {
       await seedSibling(true, true);
       const service = createIdentityTransactionService(fixture.factory);
       if (operation === "selection")
-        expect((await service.select({ userId: OWNER_A }, project, request())).currentSelection.system).toEqual(
-          root.system,
+        expect(
+          (await service.select({ userId: OWNER_A, workspaceId: OWNER_A }, project, request())).currentSelection.system,
+        ).toEqual(root.system);
+      else
+        expect((await service.refine({ userId: OWNER_A, workspaceId: OWNER_A }, project, edit())).system.input).toEqual(
+          root.input,
         );
-      else expect((await service.refine({ userId: OWNER_A }, project, edit())).system.input).toEqual(root.input);
     },
   );
   it.each(["selection", "refinement"] as const)(
@@ -672,10 +693,14 @@ describe("new restricted Identity SQL replacement", () => {
       await seedSibling(false, false);
       const service = createIdentityTransactionService(fixture.factory);
       if (operation === "selection")
-        expect((await service.select({ userId: OWNER_A }, project, request())).currentSelection.system.id).toBe(
-          root.system.id,
+        expect(
+          (await service.select({ userId: OWNER_A, workspaceId: OWNER_A }, project, request())).currentSelection.system
+            .id,
+        ).toBe(root.system.id);
+      else
+        expect((await service.refine({ userId: OWNER_A, workspaceId: OWNER_A }, project, edit())).system.input).toEqual(
+          root.input,
         );
-      else expect((await service.refine({ userId: OWNER_A }, project, edit())).system.input).toEqual(root.input);
     },
   );
   it.each(["selection", "refinement"] as const)(
@@ -686,8 +711,8 @@ describe("new restricted Identity SQL replacement", () => {
         service = createIdentityTransactionService(fixture.factory);
       const result =
         operation === "selection"
-          ? service.select({ userId: OWNER_A }, project, request())
-          : service.refine({ userId: OWNER_A }, project, edit());
+          ? service.select({ userId: OWNER_A, workspaceId: OWNER_A }, project, request())
+          : service.refine({ userId: OWNER_A, workspaceId: OWNER_A }, project, edit());
       await expect(result).rejects.toMatchObject({ code: "integration_unavailable" });
       expect(await snapshot(db)).toEqual(before);
       expect(fixture.failures).toContainEqual(expect.objectContaining({ code: "55000" }));
@@ -724,7 +749,11 @@ describe("new restricted Identity SQL replacement", () => {
       ]);
       const before = await snapshot(db);
       await expect(
-        createIdentityTransactionService(fixture.factory).select({ userId: OWNER_A }, project, request()),
+        createIdentityTransactionService(fixture.factory).select(
+          { userId: OWNER_A, workspaceId: OWNER_A },
+          project,
+          request(),
+        ),
       ).rejects.toMatchObject({ code: "integration_unavailable" });
       expect(await snapshot(db)).toEqual(before);
       expect(fixture.events.filter((e) => e.kind === "commit_helper")).toEqual([]);
@@ -733,7 +762,7 @@ describe("new restricted Identity SQL replacement", () => {
   it("accepts a succeeded source step when the job later failed", async () => {
     await db.query("update public.jobs set state='failed' where id=$1", [root.jobId]);
     const result = await createIdentityTransactionService(fixture.factory).select(
-      { userId: OWNER_A },
+      { userId: OWNER_A, workspaceId: OWNER_A },
       project,
       request(),
     );
@@ -785,8 +814,8 @@ describe("new restricted Identity SQL replacement", () => {
         const service = createIdentityTransactionService(fixture.factory);
         await expect(
           action === "selection"
-            ? service.select({ userId: OWNER_A }, project, body)
-            : service.refine({ userId: OWNER_A }, project, body),
+            ? service.select({ userId: OWNER_A, workspaceId: OWNER_A }, project, body)
+            : service.refine({ userId: OWNER_A, workspaceId: OWNER_A }, project, body),
         ).rejects.toMatchObject({ code: "integration_unavailable" });
         expect(fixture.failures).toContainEqual(
           expect.objectContaining({ code: "PT599", message: `fixture_write_failure:${stage}` }),
@@ -861,8 +890,8 @@ describe.each(["selection", "refinement"] as const)("actual SQL %s connection li
     }
     return (
       operation === "selection"
-        ? service.select({ userId: OWNER_A }, project, supplied, signal)
-        : service.refine({ userId: OWNER_A }, project, supplied, signal)
+        ? service.select({ userId: OWNER_A, workspaceId: OWNER_A }, project, supplied, signal)
+        : service.refine({ userId: OWNER_A, workspaceId: OWNER_A }, project, supplied, signal)
     ).then(
       (value) => ({ value, error: undefined }),
       (error) => ({ value: undefined, error: error as Error }),

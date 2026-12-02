@@ -30,7 +30,11 @@ describe("font resolver byte ownership", () => {
       loadRecord: async () => record,
       loadRightsEvidence: async () => ({ licenseText: licenseText(), sourceUrl: record.rights.sourceUrl! }),
     });
-    const font = await resolve({ userId: record.asset.ownerId } as AuthenticatedContext, record.id, "render");
+    const font = await resolve(
+      { userId: record.asset.ownerId, workspaceId: record.asset.ownerId } as AuthenticatedContext,
+      record.id,
+      "render",
+    );
     supplied.fill(0);
     expect(createHash("sha256").update(font.bytes).digest("hex")).toBe(record.asset.contentHash);
   });

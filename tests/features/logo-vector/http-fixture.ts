@@ -16,6 +16,7 @@ import type {
 } from "../../../src/domain/logo-workspace";
 import type { LogoManualEdit, LogoVectorDocument } from "../../../src/domain/logo-vector";
 import type { LogoVectorDetail } from "../../../src/domain/logo-deliverables";
+import { sessionReply } from "../../helpers/session-reply";
 export const source = syntheticResolvedLogoConcept(),
   ownerId = source.input.ownerId,
   projectId = source.input.projectId,
@@ -143,7 +144,7 @@ export function createVectorHttpFixture(
     const request = new Request(new URL(String(input), "http://127.0.0.1:3117"), options);
     const path = new URL(request.url).pathname;
     if (!path.startsWith("/api/")) return new Response(null, { status: 404 });
-    if (path === "/api/session") return json({ user: { id: state.owner } });
+    if (path === "/api/session") return json(sessionReply(state.owner));
     if (state.owner !== ownerId) return json({}, 404);
     if (path === `${base}/capabilities` && request.method === "GET")
       return json({

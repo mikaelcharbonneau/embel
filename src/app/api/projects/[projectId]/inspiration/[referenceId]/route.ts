@@ -10,7 +10,7 @@ export async function PATCH(
 ) {
   try {
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext(),
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId }),
       { projectId, referenceId } = await context.params;
     return privateJson(
       await setProjectInspiration(

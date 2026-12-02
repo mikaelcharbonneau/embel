@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { asRole, createTestDatabase, OWNER_A, OWNER_B, type TestDatabase } from "./local-supabase";
+import {
+  asRole,
+  createTestDatabase,
+  insertExistingAccounts,
+  OWNER_A,
+  OWNER_B,
+  type TestDatabase,
+} from "./local-supabase";
 import { brainPreferences, brainRpc } from "./naming-brain-fixture";
 import { namingGenerationFeedSchema } from "../../src/domain/naming-generation";
 import {
@@ -46,10 +53,7 @@ async function project(db: TestDatabase, owner = OWNER_A) {
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 async function fixture() {
   const db = await createTestDatabase();
-  await db.query(
-    "insert into auth.users(id, email_confirmed_at) values ($1, clock_timestamp()), ($2, clock_timestamp())",
-    [OWNER_A, OWNER_B],
-  );
+  await insertExistingAccounts(db, [OWNER_A, OWNER_B]);
   await db.exec("update fluid_private.generation_kinds set enabled = true where kind = 'naming.generate'");
   const engineInput = (kind = "initial") => ({
     version: 1,

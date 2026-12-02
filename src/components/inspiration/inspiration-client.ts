@@ -75,7 +75,7 @@ export function createInspirationClient(
       }
       const value = inspirationOverviewSchema.safeParse(raw);
       if (!value.success) throw new AccountRequestError(502);
-      if (value.data.ownerId !== account.userId || value.data.projectId !== projectId) {
+      if (value.data.ownerId !== account.workspaceId || value.data.projectId !== projectId) {
         expire(account);
         return null;
       }

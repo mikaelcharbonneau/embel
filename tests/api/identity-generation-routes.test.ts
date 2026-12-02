@@ -28,6 +28,7 @@ import { POST as close } from "@/app/api/projects/[projectId]/identity/batches/r
 import { ApiError } from "@/server/http/errors";
 import { IMAGE_MODEL } from "@/domain/providers";
 import { batchState, generationIntent, ownerId, projectId, batchId } from "../fixtures/identity-generation";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const context = { params: Promise.resolve({ projectId, batchId, requestKey: generationIntent.idempotencyKey }) };
 function request(suffix = "", body?: unknown, query = "") {
   return new Request(`https://fixture.test/api/projects/${projectId}/identity/batches${suffix}${query}`, {
@@ -39,7 +40,7 @@ function request(suffix = "", body?: unknown, query = "") {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("APP_ORIGIN", "https://fixture.test");
-  mocks.auth.mockResolvedValue({ userId: ownerId });
+  mocks.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: ownerId });
   mocks.availability.mockResolvedValue({
     ownerId,
     projectId,
@@ -68,7 +69,11 @@ describe("Identity read/admit/recovery/Stop HTTP routes", () => {
   });
   it("explicitly admits the exact uncapped four-head request", async () => {
     expect((await POST(request("", generationIntent), context)).status).toBe(201);
-    expect(mocks.enqueue).toHaveBeenCalledExactlyOnceWith({ userId: ownerId }, projectId, generationIntent);
+    expect(mocks.enqueue).toHaveBeenCalledExactlyOnceWith(
+      { userId: SIGNED_IN_PERSON, workspaceId: ownerId },
+      projectId,
+      generationIntent,
+    );
   });
   it("keeps original-key lookup read-only, including honest not-found", async () => {
     expect(await (await lookup(request(), context)).json()).toEqual({ status: "not_found" });
@@ -82,7 +87,11 @@ describe("Identity read/admit/recovery/Stop HTTP routes", () => {
       status: "cancel_requested",
       terminal: false,
     });
-    expect(mocks.cancel).toHaveBeenCalledExactlyOnceWith({ userId: ownerId }, projectId, batchId);
+    expect(mocks.cancel).toHaveBeenCalledExactlyOnceWith(
+      { userId: SIGNED_IN_PERSON, workspaceId: ownerId },
+      projectId,
+      batchId,
+    );
   });
   it("returns404 for a missing owned batch without fabricating an empty result", async () => {
     mocks.batch.mockResolvedValue(null);
@@ -124,7 +133,11 @@ describe("Identity read/admit/recovery/Stop HTTP routes", () => {
       projectId,
       intent: generationIntent,
     });
-    expect(mocks.close).toHaveBeenCalledExactlyOnceWith({ userId: ownerId }, projectId, generationIntent);
+    expect(mocks.close).toHaveBeenCalledExactlyOnceWith(
+      { userId: SIGNED_IN_PERSON, workspaceId: ownerId },
+      projectId,
+      generationIntent,
+    );
     expect(mocks.enqueue).not.toHaveBeenCalled();
     expect(
       (await close(request("", { ...generationIntent, idempotencyKey: "different-original-key" }), context)).status,

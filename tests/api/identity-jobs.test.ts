@@ -12,6 +12,7 @@ import { POST } from "../../src/app/api/projects/[projectId]/identity/batches/ro
 import { getIdentityAvailability } from "../../src/server/data/identity-jobs";
 import { ApiError } from "../../src/server/http/errors";
 import { IMAGE_MODEL } from "../../src/domain/providers";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
@@ -49,7 +50,11 @@ describe("Identity unavailable admission boundary — local fixtures", () => {
       maybeSingle: async () => ({ data, error }),
     };
     mocks.from.mockReturnValue(query);
-    mocks.auth.mockResolvedValue({ userId: owner, client: { from: mocks.from, rpc: mocks.rpc } });
+    mocks.auth.mockResolvedValue({
+      userId: SIGNED_IN_PERSON,
+      workspaceId: owner,
+      client: { from: mocks.from, rpc: mocks.rpc },
+    });
     // No round was ever saved under the request's key.
     mocks.rpc.mockResolvedValue({ data: null, error: null });
   });

@@ -16,7 +16,7 @@ async function getId(context: RouteContext) {
 export async function GET(_request: Request, context: RouteContext) {
   try {
     const auth = await getAuthenticatedContext();
-    const { client, userId } = auth;
+    const { client, workspaceId } = auth;
     const id = await getId(context);
     const { data, error } = await client
       .from("jobs")
@@ -24,7 +24,7 @@ export async function GET(_request: Request, context: RouteContext) {
         "id,project_id,operation,billing_mode,input_revision,state,progress,reserved_cost_microusd,actual_cost_microusd,error_code,created_at,finished_at",
       )
       .eq("id", id)
-      .eq("owner_id", userId)
+      .eq("owner_id", workspaceId)
       .single();
     throwDatabaseError(error);
     if (!data) throw new ApiError("not_found");

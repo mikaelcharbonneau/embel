@@ -79,7 +79,7 @@ export function useIdentityReferences(account: VerifiedAccount, projectId: strin
     () => drafts.get(projectId),
     () => null,
   );
-  const blocked = !!draft && draft.ownerId === account.userId && (draft.conflict || accountDraftChanged(draft));
+  const blocked = !!draft && draft.ownerId === account.workspaceId && (draft.conflict || accountDraftChanged(draft));
   const [project, setProject] = useState<AccountProject | null>(null);
   const [page, setPage] = useState<IdentityReferencesOverview | null>(null);
   const [filterMetadata, setFilterMetadata] = useState<Pick<

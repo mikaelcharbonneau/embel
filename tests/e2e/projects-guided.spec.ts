@@ -6,6 +6,7 @@ import {
   refocusWindow,
   sidebar,
   signedOutInvite,
+  signedInSession,
 } from "./account-check";
 
 // Read-only synthetic fixtures. Reference names are never seeded into application data.
@@ -57,7 +58,7 @@ async function fixture(page: Page) {
     if (path === "/api/session")
       return reply(
         route,
-        state.sessionStatus === 200 ? { user: { id: state.owner } } : { error: "Synthetic signed-out fixture" },
+        state.sessionStatus === 200 ? signedInSession(state.owner) : { error: "Synthetic signed-out fixture" },
         state.sessionStatus,
       );
     if (path === "/api/projects/page")

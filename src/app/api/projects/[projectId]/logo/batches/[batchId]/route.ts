@@ -6,7 +6,7 @@ import { readLogoConceptBatch } from "@/server/data/logo-workspace";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request, context: { params: Promise<{ projectId: string; batchId: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const { projectId, batchId } = await context.params;
     return privateJson(await readLogoConceptBatch(auth, projectId, batchId));
   } catch (error) {

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AccountSessionProvider, useAccountSession } from "@/components/workspace/account-session";
 import { AccountProjectEditor } from "@/components/workspace/account-project-editor";
 import { accountProjectSchema, type AccountProject } from "@/domain/project-api";
+import { sessionReply } from "../helpers/session-reply";
 
 // This suite checks the Strategy handoff, not Naming's independent API loader.
 vi.mock("@/components/naming/project-naming-workspace", () => ({
@@ -93,7 +94,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (path: string, init: RequestInit) => {
       requests.push({ path, init });
-      if (path === "/api/session") return Response.json({ user: { id: id(1) } });
+      if (path === "/api/session") return Response.json(sessionReply(id(1)));
       if (path === `/api/projects/${id(2)}` && init.method === "GET") return Response.json({ project });
       if (path === `/api/projects/${id(2)}/expand` && init.method === "POST") {
         expect(JSON.parse(String(init.body))).toEqual({ expectedRevision: 1 });

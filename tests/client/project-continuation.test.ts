@@ -20,7 +20,7 @@ const directions = `${base}/logo/directions`;
 function setup() {
   const journey = createVisualJourneyFixture();
   const project = accountProjectSchema.parse(journey.project);
-  const account = { status: "ready" as const, userId: ownerId, generation: 1 };
+  const account = { status: "ready" as const, userId: ownerId, workspaceId: ownerId, generation: 1 };
   const logo = vi.mockObject(createAccountLogoClient(account, projectId, () => true, vi.fn()));
   const identity = vi.mockObject(createAccountIdentityClient(account, projectId, () => true, vi.fn()));
   logo.getLogoWorkspace.mockResolvedValue(journey.workspace);

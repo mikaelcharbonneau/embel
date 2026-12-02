@@ -34,7 +34,7 @@ export async function listProjects(auth: AuthenticatedContext) {
   const { data, error } = await auth.client
     .from("projects")
     .select(projectColumns)
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .is("deleted_at", null)
     .is("deletion_requested_at", null)
     .order("created_at", { ascending: false })
@@ -55,7 +55,7 @@ export async function getProject(auth: AuthenticatedContext, projectId: string) 
     .from("projects")
     .select(projectColumns)
     .eq("id", projectId)
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .is("deleted_at", null)
     .is("deletion_requested_at", null)
     .maybeSingle();
@@ -66,7 +66,7 @@ export async function getProject(auth: AuthenticatedContext, projectId: string) 
     .from("project_revisions")
     .select("project_id,owner_id,revision,context,input_hash,created_at")
     .eq("project_id", project.id)
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("revision", project.current_revision)
     .maybeSingle();
   databaseError(revisionResult.error);
@@ -84,6 +84,7 @@ export async function createProject(auth: AuthenticatedContext, input: unknown) 
       p_title: title,
       p_context: context,
       p_input_hash: contextHash(context),
+      p_workspace_id: auth.workspaceId,
       ...(requestKey ? { p_request_key: requestKey } : {}),
     })
     .single();
@@ -92,7 +93,7 @@ export async function createProject(auth: AuthenticatedContext, input: unknown) 
   // and revision are read together by the RPC, never reconstructed from input.
   if (requestKey) {
     const project = accountProjectSchema.parse(data);
-    if (project.owner_id !== auth.userId) throw new ApiError("not_found");
+    if (project.owner_id !== auth.workspaceId) throw new ApiError("not_found");
     return project;
   }
   return { ...storedProjectSchema.parse(data), context };

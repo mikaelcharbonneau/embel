@@ -17,13 +17,15 @@ const renewalDate = creditsRenewDate;
 export function PlanCreditsCard() {
   const { session } = useAccountSession();
   const userId = session.status === "ready" ? session.userId : null;
+  // Credits and plan belong to the workspace: another workspace reads them again.
+  const workspaceId = session.status === "ready" ? session.workspaceId : undefined;
   const [summary, setSummary] = useState<BillingSummary | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!userId) return;
     const controller = new AbortController();
-    accountRequest("/api/billing", billingSummaryResponseSchema, { signal: controller.signal }).then(
+    accountRequest("/api/billing", billingSummaryResponseSchema, { signal: controller.signal, workspaceId }).then(
       ({ billing }) => {
         setSummary(billing);
         setFailed(false);
@@ -33,7 +35,7 @@ export function PlanCreditsCard() {
       },
     );
     return () => controller.abort();
-  }, [userId, attempt]);
+  }, [userId, workspaceId, attempt]);
   if (!userId) return null;
   const plan = summary ? (PLAN_CATALOG[summary.planId as PlanId]?.name ?? summary.planId) : null;
   const monthly = summary?.plans.find((entry) => entry.id === summary.planId)?.monthlyCredits ?? null;

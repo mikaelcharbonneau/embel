@@ -20,7 +20,7 @@ import {
   type SetAssetRetention,
 } from "@/domain/asset-library";
 import { accountProjectListSchema } from "@/domain/project-api";
-import { AccountRequestError } from "@/components/workspace/account-api";
+import { AccountRequestError, workspaceHeaders } from "@/components/workspace/account-api";
 import type { VerifiedAccount } from "@/components/workspace/account-session";
 
 const downloadSchema = z.strictObject({
@@ -109,7 +109,7 @@ export function createAccountAssetsClient(
   const uncertainWrites = new Map<string, { asset: AssetRecord; token: symbol }>();
   const writing = new Set<string>();
   const current = () => !closed && isCurrent(account);
-  const owned = (row: { ownerId: string }) => row.ownerId === account.userId;
+  const owned = (row: { ownerId: string }) => row.ownerId === account.workspaceId;
   function controller(external?: AbortSignal) {
     const value = new AbortController();
     const abort = () => value.abort();
@@ -159,7 +159,11 @@ export function createAccountAssetsClient(
           cache: "no-store",
           redirect: "error",
           signal,
-          headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
+          headers: {
+            Accept: "application/json",
+            ...(body ? { "Content-Type": "application/json" } : {}),
+            ...workspaceHeaders(account),
+          },
           ...(body ? { body } : {}),
         }).then((response) => {
           if (signal.aborted || !current()) void response.body?.cancel().catch(() => undefined);
@@ -444,7 +448,7 @@ export function createAccountAssetsClient(
       return request(
         "/api/projects",
         accountProjectListSchema,
-        (value) => value.projects.every((project) => project.owner_id === account.userId),
+        (value) => value.projects.every((project) => project.owner_id === account.workspaceId),
         { signal },
       );
     },
