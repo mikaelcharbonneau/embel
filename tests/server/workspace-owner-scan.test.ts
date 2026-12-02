@@ -16,7 +16,15 @@ const patterns: { name: string; pattern: RegExp }[] = [
   { name: "storage prefix under the person's id", pattern: /\$\{(?:auth\.)?userId\}\/(?:home|\$\{)/u },
   { name: "owner_id compared with the person", pattern: /\bowner_id\s*[!=]==\s*(?:auth|this\.auth)\.userId\b/u },
   { name: "ownerId compared with the person", pattern: /\.ownerId\s*[!=]==\s*(?:auth|this\.auth)\.userId\b/u },
+  // An answer naming the person as the owner: the browser checks workspace data against the workspace.
+  { name: "ownerId answered as the person", pattern: /\bownerId\s*:\s*(?:auth|this\.auth|context)\.userId\b/u },
 ];
+
+/** Reviewed lines where an answer's ownerId really is the person (checked against the person in the browser). */
+const personAnswers: Record<string, string> = {
+  "src/app/api/standalone-checks/route.ts": "name checks are bound to the person (use-live-checks.ts)",
+  "src/server/shared-account/runtime.ts": "a shared-lane delegation is signed for the person",
+};
 
 /** Reviewed places where owner_id really is the person: tables about a person (their profile). */
 const personOwned = new Set(["src/server/data/account-profile.ts"]);
@@ -42,7 +50,8 @@ describe("workspace owner scan", () => {
       const lines = (await readFile(file, "utf8")).split("\n");
       lines.forEach((line, index) => {
         for (const { name, pattern } of patterns)
-          if (pattern.test(line)) findings.push(`${relative}:${index + 1} ${name}: ${line.trim()}`);
+          if (pattern.test(line) && !(name === "ownerId answered as the person" && relative in personAnswers))
+            findings.push(`${relative}:${index + 1} ${name}: ${line.trim()}`);
       });
     }
     expect(findings).toEqual([]);
@@ -56,6 +65,7 @@ describe("workspace owner scan", () => {
       "const prefix = `${origin}/fluid-assets/${userId}/home/`;",
       "if (row.owner_id !== auth.userId) throw",
       "if (value.ownerId !== auth.userId) throw",
+      "return privateJson({ ownerId: auth.userId.toLowerCase(), policy });",
     ];
     for (const sample of samples)
       expect(

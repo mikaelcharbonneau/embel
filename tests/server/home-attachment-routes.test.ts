@@ -51,7 +51,8 @@ const saveRequest = () =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("APP_ORIGIN", "https://fluid.invalid");
-  f.auth.mockResolvedValue({ userId: id(1), client: {} });
+  // An account from before workspaces: its first workspace has the account's id.
+  f.auth.mockResolvedValue({ userId: id(1), workspaceId: id(1), client: {} });
   f.capability.mockReturnValue(policy);
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -60,6 +61,12 @@ it("reports actual capability privately and identifies unavailable configuration
   const r = await capability();
   expect(await r.json()).toMatchObject({ ownerId: id(1), policy: null, reason: expect.any(String) });
   expect(r.headers.get("cache-control")).toBe("private, no-store");
+});
+it("names the workspace, not the person, as the owner of the capability", async () => {
+  // A new account's first workspace has its own id; the browser checks the answer against it.
+  f.auth.mockResolvedValue({ userId: id(1), workspaceId: id(7), client: {} });
+  const r = await capability();
+  expect(await r.json()).toMatchObject({ ownerId: id(7), policy });
 });
 it("passes raw bounded bytes and exact decoded metadata without creating a project", async () => {
   f.stage.mockResolvedValue({ fixture: "verified" });
@@ -139,7 +146,7 @@ it("creates an attached project only for the captured authenticated account", as
   f.save.mockResolvedValue({ fixture: "receipt" });
   const req = saveRequest();
   expect((await save(req)).status).toBe(200);
-  expect(f.save).toHaveBeenCalledWith({ userId: id(1), client: {} }, projectInput, req.signal);
+  expect(f.save).toHaveBeenCalledWith({ userId: id(1), workspaceId: id(1), client: {} }, projectInput, req.signal);
 });
 it.each([undefined, "invalid", id(9)])(
   "rejects missing or mismatched accounts before upload or project creation: %s",

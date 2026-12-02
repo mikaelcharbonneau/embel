@@ -61,9 +61,9 @@ technical dependencies when changing them.
   Projects and Library, with Settings, the credits left and the account menu at
   the bottom. It collapses to icons, narrows by itself while the conversation's
   side panel is open, and is a drawer on small screens. There is no step bar and
-  no Saved indicator; a pending or failed save shows by the reply box. No Tools
-  link and no workspace switcher until those exist (workspaces are planned as
-  their own project).
+  no Saved indicator; a pending or failed save shows by the reply box. A
+  workspace switcher sits under the Embel mark (December 2; `docs/workspaces.md`).
+  No Tools link until it exists.
 - Brand conversation (December 1): one conversation at every width. A question's
   options attach to the reply box and appear only when they are ready;
   single-choice questions answer in one click and multi-choice questions use
