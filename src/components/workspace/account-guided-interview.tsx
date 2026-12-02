@@ -179,7 +179,7 @@ export function AccountGuidedInterview({
   const requestBlocked =
     availability?.status === "unavailable" &&
     (availability.reason === "request_unresolved" || availability.reason === "request_active");
-  const bound = turn ? guidedTurnResult(jobs, turn, account.userId, saved.id) : null;
+  const bound = turn ? guidedTurnResult(jobs, turn, account.workspaceId, saved.id) : null;
   const reply = bound?.reply ?? null;
   const active = jobs.some(strategyJobActive);
   const dirty = accountDraftChanged(workspace);
@@ -213,7 +213,7 @@ export function AccountGuidedInterview({
           .find(
             (item) =>
               item.stage === state?.stage &&
-              guidedTurnResult(jobs, item, account.userId, saved.id)?.reply?.kind === "choices",
+              guidedTurnResult(jobs, item, account.workspaceId, saved.id)?.reply?.kind === "choices",
           )
       : null;
 
@@ -516,7 +516,7 @@ export function AccountGuidedInterview({
     const previous = (state?.turns ?? [])
       .filter((turn) => turn.stage === "competitors" && turn.id !== answer.turnId)
       .flatMap((turn) => {
-        const prior = guidedTurnResult(jobs, turn, account.userId, saved.id)?.reply;
+        const prior = guidedTurnResult(jobs, turn, account.workspaceId, saved.id)?.reply;
         return prior?.kind === "choices" ? prior.options.filter((option) => option.stage === "competitors") : [];
       })
       .reverse();
@@ -945,7 +945,7 @@ export function AccountGuidedInterview({
   );
   function replyOf(turnId: string) {
     const answeredTurn = state?.turns.find((item) => item.id === turnId);
-    return answeredTurn ? guidedTurnResult(jobs, answeredTurn, account.userId, saved.id)?.reply : null;
+    return answeredTurn ? guidedTurnResult(jobs, answeredTurn, account.workspaceId, saved.id)?.reply : null;
   }
   function answerLabels(answer: NonNullable<typeof state>["answers"][number]): string[] {
     const answeredReply = replyOf(answer.turnId);
@@ -971,7 +971,7 @@ export function AccountGuidedInterview({
   const liveItems = timeline.slice(cut + 1).filter((item) => {
     if (item === firstMessage) return false;
     if (item.kind === "user") return !choiceEchoes.has(item.event.text.trim());
-    const output = guidedTurnResult(jobs, item.turn, account.userId, saved.id)?.reply;
+    const output = guidedTurnResult(jobs, item.turn, account.workspaceId, saved.id)?.reply;
     if (!output || output.kind === "accepted" || output.kind === "redirect") return false;
     // Options that were replaced by newer ones are not offered again.
     return output.kind !== "choices" || item.turn.id === choiceTurn?.id;
@@ -1205,7 +1205,7 @@ export function AccountGuidedInterview({
   );
   const liveMessages = liveItems.map((item) => {
     if (item.kind === "user") return userMessage(item.event.text, item.event.id);
-    const output = guidedTurnResult(jobs, item.turn, account.userId, saved.id)?.reply;
+    const output = guidedTurnResult(jobs, item.turn, account.workspaceId, saved.id)?.reply;
     if (!output || output.kind === "accepted" || output.kind === "redirect") return null;
     return (
       <article
@@ -1324,10 +1324,10 @@ export function AccountGuidedInterview({
     </InlineMessage>
   );
   const sloganTurn = choiceTurn?.stage === "slogan" ? choiceTurn : null;
-  const sloganReply = sloganTurn ? guidedTurnResult(jobs, sloganTurn, account.userId, saved.id)?.reply : null;
+  const sloganReply = sloganTurn ? guidedTurnResult(jobs, sloganTurn, account.workspaceId, saved.id)?.reply : null;
   const choiceReply =
     choiceTurn && choiceTurn.stage !== "slogan"
-      ? guidedTurnResult(jobs, choiceTurn, account.userId, saved.id)?.reply
+      ? guidedTurnResult(jobs, choiceTurn, account.workspaceId, saved.id)?.reply
       : null;
 
   const identityCopy: Record<"inspiration" | "logo" | "directions" | "finished", string> = {

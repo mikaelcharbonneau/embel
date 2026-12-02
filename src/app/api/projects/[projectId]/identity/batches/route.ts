@@ -17,7 +17,7 @@ function noQuery(request: Request) {
 }
 export async function GET(request: Request, context: { params: Promise<{ projectId: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     noQuery(request);
     const { projectId } = await context.params,
       availability = await getIdentityAvailability(auth, projectId);
@@ -27,7 +27,7 @@ export async function GET(request: Request, context: { params: Promise<{ project
         : await getLatestIdentityBatch(auth, projectId);
     return privateJson(
       identityBatchOverviewSchema.parse({
-        ownerId: auth.userId,
+        ownerId: auth.workspaceId,
         projectId: availability.projectId,
         availability,
         latest,
@@ -42,7 +42,7 @@ export async function POST(request: Request, context: { params: Promise<{ projec
   try {
     await assertNotBot();
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     noQuery(request);
     const input = await readJson(request, identityGenerationIntentSchema, IDENTITY_JOB_MUTATION_MAX_BYTES);
     return privateJson(await enqueueIdentityBatch(auth, (await context.params).projectId, input), 201);

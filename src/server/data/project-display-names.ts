@@ -32,7 +32,7 @@ async function readChunk(
     const { data, error } = await auth.client
       .from("project_revisions")
       .select("project_id,owner_id,revision,selected_name:context->>selectedName,display_name:context->>displayName")
-      .eq("owner_id", auth.userId)
+      .eq("owner_id", auth.workspaceId)
       .or(pairs.map(([id, revision]) => `and(project_id.eq.${id},revision.eq.${revision})`).join(","))
       .limit(pairs.length);
     if (error) return null;
@@ -59,7 +59,7 @@ export async function readProjectDisplayNames(
   const replies = await Promise.all(chunks.map((chunk) => readChunk(auth, chunk)));
   const names = new Map<string, string>();
   for (const row of replies.flatMap((rows) => rows ?? [])) {
-    if (row.owner_id !== auth.userId) throw new ApiError("integration_unavailable");
+    if (row.owner_id !== auth.workspaceId) throw new ApiError("integration_unavailable");
     const id = row.project_id.toLowerCase(),
       name = contextDisplayName({ displayName: row.display_name, selectedName: row.selected_name });
     if (wanted.get(id) === row.revision && name) names.set(id, name);

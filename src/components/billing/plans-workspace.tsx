@@ -20,7 +20,7 @@ import { InlineMessage } from "@/components/ui/message";
 import { creditsRenewDate } from "@/components/workspace/credits-message";
 import { accountRequest, AccountRequestError } from "@/components/workspace/account-api";
 import { useAccountSession, type VerifiedAccount } from "@/components/workspace/account-session";
-import { readBillingSummary, sessionWorkspace } from "./billing-workspace";
+import { readBillingSummary, useSessionWorkspace, type SessionWorkspace } from "./billing-workspace";
 import {
   initialPlansMode,
   plansModeReducer,
@@ -87,12 +87,14 @@ function retryable(error: unknown) {
 
 export function PlansWorkspace({ returnState = null }: { returnState?: PlansReturnState }) {
   const { session } = useAccountSession();
+  const workspace = useSessionWorkspace();
   let body: ReactNode;
-  if (session.status === "ready")
+  if (session.status === "ready" && workspace)
     body = (
       <OwnedPlans
-        key={`${sessionWorkspace(session).id}:${session.generation}`}
+        key={`${workspace.id}:${session.generation}`}
         account={session}
+        workspace={workspace}
         returnState={returnState}
       />
     );
@@ -151,7 +153,16 @@ type Attempt = PlanAttempt;
 /** How many times the page looks for the subscription after Checkout, 2 seconds apart. */
 const CONFIRMATION_CHECKS = 15;
 
-function OwnedPlans({ account, returnState }: { account: VerifiedAccount; returnState: PlansReturnState }) {
+function OwnedPlans({
+  account,
+  workspace: current,
+  returnState,
+}: {
+  account: VerifiedAccount;
+  /** The workspace the page shows (the one the browser acts in) and the person's role in it. */
+  workspace: SessionWorkspace;
+  returnState: PlansReturnState;
+}) {
   const [summary, setSummary] = useState<BillingSummary | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -174,7 +185,7 @@ function OwnedPlans({ account, returnState }: { account: VerifiedAccount; return
     let attempts = 0;
     const check = async () => {
       try {
-        const billing = await readBillingSummary(controller.signal);
+        const billing = await readBillingSummary(controller.signal, current.id);
         if (controller.signal.aborted) return;
         setSummary(billing);
         setLoadError(false);
@@ -198,7 +209,7 @@ function OwnedPlans({ account, returnState }: { account: VerifiedAccount; return
       controller.abort();
       clearTimeout(timer);
     };
-  }, [returnState, reload, dispatch]);
+  }, [returnState, reload, dispatch, current.id]);
 
   useEffect(() => {
     // Back from Stripe, a browser may show this page exactly as it was left, with the pressed button
@@ -227,7 +238,13 @@ function OwnedPlans({ account, returnState }: { account: VerifiedAccount; return
         const { url } = await accountRequest(
           action === "checkout" ? "/api/billing/checkout" : "/api/billing/portal",
           billingRedirectResponseSchema,
-          { method: "POST", body, expectedOwnerId: account.userId, signal: new AbortController().signal },
+          {
+            method: "POST",
+            body,
+            expectedOwnerId: account.userId,
+            workspaceId: current.id,
+            signal: new AbortController().signal,
+          },
         );
         window.location.assign(url);
       } catch (cause) {
@@ -244,13 +261,13 @@ function OwnedPlans({ account, returnState }: { account: VerifiedAccount; return
           });
       }
     },
-    [account.userId, currentPlan, dispatch],
+    [account.userId, current.id, currentPlan, dispatch],
   );
 
   const plan = summary ? planOf(summary) : null;
   const workspace = summary ? summaryWorkspace(summary) : null;
   // Only the owner changes the plan; a member sees the same page read-only (the server refuses a member either way).
-  const manage = sessionWorkspace(account).role !== "member";
+  const manage = current.role !== "member";
   const monthly = summary && plan ? workspaceMonthlyCredits(summary, plan) : null;
   const outOfCredits = summary !== null && summary.balance <= 0;
   const nextStep = plan && manage ? upgradeFrom(plan, Boolean(summary?.subscription)) : null;

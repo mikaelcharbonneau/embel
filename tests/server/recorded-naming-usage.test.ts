@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { listRecordedUsage } from "../../src/server/data/recorded-usage";
 import type { AuthenticatedContext } from "../../src/server/auth/context";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   project = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -55,7 +56,7 @@ function auth(usage: unknown, error: unknown = null) {
       return query;
     },
   };
-  return { auth: { userId: owner, client } as unknown as AuthenticatedContext, rpc };
+  return { auth: { userId: SIGNED_IN_PERSON, workspaceId: owner, client } as unknown as AuthenticatedContext, rpc };
 }
 
 it("shows naming token counts from get_naming_usage and keeps runs without saved rounds unrecorded", async () => {

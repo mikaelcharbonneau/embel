@@ -20,7 +20,7 @@ describe("Identity preference API boundaries", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.stubEnv("APP_ORIGIN", "https://fluid.example");
-    mocks.auth.mockResolvedValue({ userId: owner, client: { rpc: mocks.rpc } });
+    mocks.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: owner, client: { rpc: mocks.rpc } });
     mocks.rpc.mockResolvedValue({ data: null, error: { code: "PT409" } });
   });
   afterEach(() => {
@@ -78,6 +78,7 @@ import { beforeAll, afterAll } from "vitest";
 import { POST as select } from "../../src/app/api/projects/[projectId]/identity/selection/route";
 import { POST as refine } from "../../src/app/api/projects/[projectId]/identity/refinements/route";
 import { GET as overview } from "../../src/app/api/projects/[projectId]/identity/route";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 import { GET as detail } from "../../src/app/api/projects/[projectId]/identity/systems/[systemVersionId]/route";
 import {
   selectIdentitySystemResponseSchema,

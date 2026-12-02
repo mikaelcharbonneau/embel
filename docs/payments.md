@@ -140,7 +140,7 @@ and no exception for it).
 - Functions callable by the server only (`service_role`): `billing_link_customer`, `billing_owner_state`,
   `billing_owner_for_customer`, `billing_event_seen`, `billing_record_event`, `billing_apply_subscription`,
   `billing_apply_invoice`, `billing_claim_checkout`, `billing_release_checkout`,
-  `billing_live_subscription_count`, `billing_owned_customers`. For a signed-in member:
+  `billing_live_subscription_count`. For a signed-in member:
   `get_billing_summary(p_workspace_id)` (plan, balance, period end, subscription state, plans with their
   member limits, and the workspace: id, name, member count and limit, whether it has the Free allowance, its
   monthly credits; the same for every member; no payment detail). For the owner only: `authorize_workspace_billing`
@@ -148,15 +148,13 @@ and no exception for it).
 
 ## Account and workspace deletion
 
-Before the purge, `deleteSignedInAccount` cancels at once the Stripe subscriptions of every workspace the
-person owns alone (`cancelSubscriptionsForDeletion`, best effort, logged as `account_deletion_billing_cancel`
-on failure). A workspace that still has other members is left alone and logged as
-`account_deletion_billing_shared_workspace`: its plan is theirs too, and deleting the account is refused while
-the person owns one. Deleting a workspace on its own calls `cancelSubscriptionsForWorkspace(workspaceId)`
-first (logged as `workspace_deletion_billing_cancel`), both in `src/server/billing/account-deletion.ts`. As a
-safety net, a webhook for a subscription whose Stripe customer is ours (`metadata.embel_owner_id` or
-`embel_workspace_id`) but whose workspace no longer exists cancels that subscription. The Stripe customer and
-its invoices stay with Stripe, the merchant of record.
+Before a workspace's data is purged, its Stripe subscriptions are cancelled at once
+(`cancelSubscriptionsForDeletion(admin, workspaceId)` in `src/server/billing/account-deletion.ts`, best effort,
+logged as `deletion_billing_cancel` on failure). Deleting a workspace calls it for that workspace; deleting an
+account calls it for each workspace the person owns, after refusing the deletion while one of them still has other
+members (`cancelSubscriptionsForWorkspace(workspaceId)` does the same with the server's own key). As a safety net, a
+webhook for a subscription whose Stripe customer is ours (`metadata.embel_owner_id` or `embel_workspace_id`) but
+whose workspace no longer exists cancels that subscription. The Stripe customer and its invoices stay with Stripe, the merchant of record.
 
 ## Tax code and tax behavior
 

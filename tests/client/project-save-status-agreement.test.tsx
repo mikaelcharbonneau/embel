@@ -13,7 +13,7 @@ import type { VerifiedAccount } from "@/components/workspace/account-session";
 
 const projectId = "bbbbbbbb-2222-4222-8222-222222222222",
   owner = "bbbbbbbb-2222-4222-8222-222222222221";
-const account: VerifiedAccount = { status: "ready", userId: owner, generation: 1 };
+const account: VerifiedAccount = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
 const mock = vi.hoisted(() => ({
   memory: null as ReturnType<typeof createAccountDraftMemory> | null,
   editor: null as ComponentProps<typeof AccountGuidedInterview> | null,

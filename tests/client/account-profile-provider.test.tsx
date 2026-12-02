@@ -11,6 +11,7 @@ import { AccountProfileProvider, useAccountProfile } from "@/components/workspac
 import { AccountProfileEditor } from "@/components/workspace/account-profile-editor";
 import { BrowserLocalDate } from "@/components/workspace/browser-local-date";
 import { DEFAULT_PROFILE_VALUES, type AccountProfile } from "@/domain/account-profile";
+import { sessionReply } from "../helpers/session-reply";
 
 const ownerA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   ownerB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -101,7 +102,7 @@ beforeEach(async () => {
   readOverride = null;
   saveOverride = null;
   fetcher = vi.fn(async (path: string, init: RequestInit) => {
-    if (path === "/api/session") return Response.json({ user: { id: ownerId } });
+    if (path === "/api/session") return Response.json(sessionReply(ownerId));
     if (path === "/api/auth/sign-out")
       return logoutStatus === 200
         ? Response.json({ authenticated: false })

@@ -8,7 +8,7 @@ type RouteContext = { params: Promise<{ projectId: string }> };
 /** Availability and earlier requests. New Strategy requests start through /generations. */
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     return privateJson(await getStrategyOverview(auth, (await context.params).projectId));
   } catch (error) {
     return errorResponse(error);

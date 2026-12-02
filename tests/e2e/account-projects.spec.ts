@@ -1,5 +1,12 @@
 import { expectProjectCanvas } from "./project-canvas-contract";
-import { closeAccountMenu, openSidebar, refocusWindow, sidebar, signedOutInvite } from "./account-check";
+import {
+  closeAccountMenu,
+  openSidebar,
+  refocusWindow,
+  sidebar,
+  signedOutInvite,
+  signedInSession,
+} from "./account-check";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { accountProjectSchema, accountProjectSummarySchema, type AccountProject } from "../../src/domain/project-api";
 import { accountProjectDraft } from "../../src/components/workspace/project-draft-adapter";
@@ -97,7 +104,7 @@ async function accountFixtures(page: Page, initial: AccountProject[] = []) {
     if (path === "/api/session")
       return reply(
         route,
-        state.sessionStatus === 200 ? { user: { id: state.owner } } : { error: "Synthetic session fixture" },
+        state.sessionStatus === 200 ? signedInSession(state.owner) : { error: "Synthetic session fixture" },
         state.sessionStatus,
       );
     if (state.sessionStatus !== 200) return reply(route, { error: "Synthetic signed-out fixture" }, 401);

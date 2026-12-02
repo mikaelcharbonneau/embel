@@ -8,7 +8,7 @@ import { LogoDownloadControls } from "../../src/components/logo-creation/logo-do
 import { createAccountLogoClient } from "../../src/components/identity/account-logo-client";
 import { createVectorHttpFixture, ownerId, projectId } from "../features/logo-vector/http-fixture";
 
-const account = { status: "ready" as const, userId: ownerId, generation: 1 };
+const account = { status: "ready" as const, userId: ownerId, workspaceId: ownerId, generation: 1 };
 let root: Root | null = null;
 afterEach(async () => {
   if (root) await act(async () => root!.unmount());

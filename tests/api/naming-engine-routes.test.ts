@@ -17,6 +17,7 @@ import { POST as steeringRoute } from "../../src/app/api/projects/[projectId]/na
 import { NAMING_GENERATION_CAUTION, namingGenerationFeedSchema } from "../../src/domain/naming-generation";
 import { nameIdentityKey, namingStrategyBasis } from "../../src/domain/project-naming";
 import { contextSnapshotSchema } from "../../src/domain/projects";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 // The Naming routes while naming.generate is enabled. Synthetic rows only; no workflow runs.
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -118,7 +119,11 @@ const params = () => ({ params: Promise.resolve({ projectId: project }) });
 function request(body?: unknown, method = "POST") {
   return new Request(`https://fluid.example/api/projects/${project}/naming`, {
     method,
-    headers: { origin: "https://fluid.example", "content-type": "application/json", "x-embel-account": owner },
+    headers: {
+      origin: "https://fluid.example",
+      "content-type": "application/json",
+      "x-embel-account": SIGNED_IN_PERSON,
+    },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }
@@ -139,7 +144,11 @@ beforeEach(() => {
   vi.stubEnv("APP_ORIGIN", "https://fluid.example");
   rows = {};
   failure = null;
-  mocks.auth.mockResolvedValue({ userId: owner, client: { rpc: mocks.rpc, from: mocks.from } });
+  mocks.auth.mockResolvedValue({
+    userId: SIGNED_IN_PERSON,
+    workspaceId: owner,
+    client: { rpc: mocks.rpc, from: mocks.from },
+  });
   mocks.from.mockImplementation(table);
   mocks.start.mockResolvedValue({ runId: "wrun_fixture" });
   mocks.buildInput.mockResolvedValue({ version: 1, kind: "initial", revision: 3 });
@@ -208,7 +217,7 @@ describe("the Naming routes on the generation engine", () => {
       reused: false,
       feed: { engine: true },
     });
-    expect(mocks.buildInput).toHaveBeenCalledWith(expect.objectContaining({ userId: owner }), project, {
+    expect(mocks.buildInput).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: owner }), project, {
       kind: "initial",
       expectedProjectRevision: 3,
       expectedPreferencesVersion: 2,

@@ -40,7 +40,7 @@ export function useNamingFeed({
         account,
         projectId,
         memory,
-        expire: (value) => expire({ ...value, status: "ready" }),
+        expire: (value) => expire(value),
       }),
     [account, projectId, memory, expire],
   );

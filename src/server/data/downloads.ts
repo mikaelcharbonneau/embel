@@ -36,19 +36,25 @@ export async function readVerifiedPrivateAsset(
   allowedMimeTypes?: readonly string[],
 ) {
   if (!z.uuid().safeParse(versionId).success) throw new ApiError("not_found");
+  // A file belongs to the workspace of its row: row security only shows the versions of the person's workspaces,
+  // and the Storage policy checks the same membership when the bytes are read. The page the request came from may
+  // show another of their workspaces for a moment (a brand opened from a link), so the header is not used here.
   const { data, error } = await auth.client
     .from("asset_versions")
     .select("id,owner_id,project_id,asset_id,storage_path,content_hash,mime_type")
     .eq("id", versionId)
-    .eq("owner_id", auth.userId)
     .maybeSingle();
   if (error) throw new ApiError("integration_unavailable");
   if (!data || !data.storage_path) throw new ApiError("not_found");
-  if (!z.uuid().safeParse(data.project_id).success || !z.uuid().safeParse(data.asset_id).success)
+  if (
+    !z.uuid().safeParse(data.owner_id).success ||
+    !z.uuid().safeParse(data.project_id).success ||
+    !z.uuid().safeParse(data.asset_id).success
+  )
     throw new ApiError("not_found");
-  const expectedPath = `${auth.userId}/${data.project_id}/${data.asset_id}/${versionId}`;
-  if (data.owner_id !== auth.userId || data.id !== versionId || data.storage_path !== expectedPath)
-    throw new ApiError("not_found");
+  const workspaceId = String(data.owner_id).toLowerCase();
+  const expectedPath = `${workspaceId}/${data.project_id}/${data.asset_id}/${versionId}`;
+  if (data.id !== versionId || data.storage_path !== expectedPath) throw new ApiError("not_found");
   if (!/^[0-9a-f]{64}$/.test(data.content_hash) || typeof data.mime_type !== "string") throw new ApiError("not_found");
   const mimeType = baseMime(data.mime_type);
   if (allowedMimeTypes && !allowedMimeTypes.includes(mimeType)) throw new ApiError("not_found");

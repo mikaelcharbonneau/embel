@@ -401,7 +401,7 @@ import type { OwnedAttachmentRef } from "@/domain/attachments";
 const homeOwner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   homeProject = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const homeId = (n: number) => `dddddddd-dddd-4ddd-8ddd-${String(n).padStart(12, "0")}`;
-const homeAccount: VerifiedAccount = { status: "ready", userId: homeOwner, generation: 1 };
+const homeAccount: VerifiedAccount = { status: "ready", userId: homeOwner, workspaceId: homeOwner, generation: 1 };
 function pendingFile(n: number) {
   const file = new NodeFile(["brief"], `${n}.txt`, { type: "text/plain" }) as unknown as File;
   return {

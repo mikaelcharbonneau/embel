@@ -13,9 +13,8 @@
 --      from a paid plan starts its Free period with 0 (ensure_credit_period, which
 --      billing_apply_subscription calls when a plan ends). A workspace with the allowance is
 --      treated exactly as every account was before.
---   2. billing_link_customer records a Stripe customer for a workspace. It checked
---      auth.users, which holds only first workspaces' ids; a workspace being deleted is
---      refused.
+--   2. billing_link_customer (part 3 made it accept any workspace) also refuses a workspace
+--      being deleted.
 --   3. public.authorize_workspace_billing(p_workspace_id): Checkout and the customer portal
 --      are the owner's. Anyone else, member or not, gets the usual "not found"
 --      (require_member(..., true)); the server, which has already checked that the person
@@ -27,19 +26,16 @@
 --      says how many people it allows. Every member reads the same answer (the reader's role
 --      is in the browser's session). The overload without arguments (the previous app
 --      release) is unchanged.
---   5. public.billing_owned_customers(p_person), server only: the Stripe customers of the
---      workspaces a person owns, with their member counts, so account deletion can cancel the
---      plans that go with the account (src/server/billing/account-deletion.ts).
 --
--- No data changes. Production has no billing rows yet, and every existing workspace is a
--- first workspace with the allowance, so no balance changes either.
+-- No data changes. Production has no billing rows yet. A workspace without the allowance
+-- (only part 3 creates those) keeps what the current month already granted it and receives 0
+-- from its next period on.
 --
 -- Rollback (deploy the previous app release first): re-run ensure_credit_period from
--- 20261111100000_stripe_billing.sql, billing_link_customer from the same file (with its
--- revoke and grant), get_billing_summary(uuid) from
+-- 20261111100000_stripe_billing.sql, billing_link_customer from
+-- 20261202110000_workspaces_switcher.sql (with its revoke and grant), get_billing_summary(uuid) from
 -- 20261202100100_workspace_access_functions.sql, then drop
--- public.authorize_workspace_billing(uuid), public.billing_owned_customers(uuid),
--- fluid_private.workspace_free_allowance(uuid) and
+-- public.authorize_workspace_billing(uuid), fluid_private.workspace_free_allowance(uuid) and
 -- fluid_private.workspace_monthly_credits(uuid, text).
 
 begin;
@@ -115,7 +111,7 @@ begin
   if p_owner is null or p_customer is null or p_customer !~ '^cus_[A-Za-z0-9]{1,250}$' then
     raise exception 'invalid_input' using errcode = '22023';
   end if;
-  -- Changed: the owner is a workspace that is not being deleted (it was an account).
+  -- Changed: the workspace must exist (part 3) and not be being deleted.
   if not exists (select 1 from public.workspaces w where w.id = p_owner and w.deletion_requested_at is null) then
     raise exception 'not_found' using errcode = 'P0002';
   end if;
@@ -187,23 +183,5 @@ begin
 end $$;
 revoke all on function public.get_billing_summary(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.get_billing_summary(uuid) to authenticated;
-
--- 5. Account deletion: the plans of the workspaces a person owns ------------------------------
-
--- Server only. The Stripe customers of the workspaces the person owns, with each workspace's
--- member count (a workspace shared with others keeps its plan; deleting the account is
--- refused while the person owns one).
-create function public.billing_owned_customers(p_person uuid) returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object(
-           'workspaceId', c.owner_id, 'customerId', c.stripe_customer_id,
-           'memberCount', (select count(*)::integer from public.workspace_members x where x.workspace_id = c.owner_id))
-           order by c.owner_id), '[]'::jsonb)
-    from public.workspace_members m
-    join fluid_private.billing_customers c on c.owner_id = m.workspace_id
-   where m.user_id = p_person and m.role = 'owner';
-$$;
-revoke all on function public.billing_owned_customers(uuid) from public, anon, authenticated;
-grant execute on function public.billing_owned_customers(uuid) to service_role;
 
 commit;

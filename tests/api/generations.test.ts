@@ -25,6 +25,7 @@ vi.mock("../../src/server/engine/naming", async (importOriginal) => ({
 import { GET as listRoute, POST as startRoute } from "../../src/app/api/projects/[projectId]/generations/route";
 import { POST as cancelRoute } from "../../src/app/api/projects/[projectId]/generations/[runId]/cancel/route";
 import { GET as creditsRoute } from "../../src/app/api/credits/route";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 const origin = "https://fluid.example";
 const owner = "aaaaaaaa-1111-4111-8111-111111111111";
@@ -71,7 +72,11 @@ function query(rows: unknown, calls: unknown[][] = []) {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("APP_ORIGIN", origin);
-  doubles.auth.mockResolvedValue({ userId: owner, client: { rpc: doubles.rpc, from: doubles.from } });
+  doubles.auth.mockResolvedValue({
+    userId: SIGNED_IN_PERSON,
+    workspaceId: owner,
+    client: { rpc: doubles.rpc, from: doubles.from },
+  });
   doubles.rpc.mockResolvedValue({ data: row(), error: null });
   doubles.start.mockResolvedValue({ runId: "wrun_fixture" });
 });
@@ -189,7 +194,7 @@ describe("Strategy runs", () => {
     expect(response.status).toBe(202);
     expect((await response.json()).run).toMatchObject({ kind: "strategy.competitors", inputRevision: 2, credits: 1 });
     expect(doubles.buildInput).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: owner }),
+      expect.objectContaining({ workspaceId: owner }),
       project,
       "strategy.competitors",
       { expectedRevision: 2 },
@@ -310,7 +315,7 @@ describe("Naming runs", () => {
     expect(response.status).toBe(202);
     expect((await response.json()).run).toMatchObject({ kind: "naming.generate", inputRevision: 2, credits: 1 });
     expect(doubles.buildNamingInput).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: owner }),
+      expect.objectContaining({ workspaceId: owner }),
       project,
       namingBody.input,
     );

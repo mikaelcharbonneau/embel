@@ -24,7 +24,7 @@ vi.mock("@/components/workspace/account-session", () => ({
     }),
 }));
 const id = (n: number) => `40000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const account: VerifiedAccount = { status: "ready", userId: id(1), generation: 1 },
+const account: VerifiedAccount = { status: "ready", userId: id(1), workspaceId: id(1), generation: 1 },
   projectId = id(2);
 const project = accountProjectSchema.parse({
   id: projectId,

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { VerifiedAccount } from "./account-session";
-import { AccountRequestError } from "./account-api";
+import { AccountRequestError, workspaceHeaders } from "./account-api";
 import {
   attachmentPolicySchema,
   attachedProjectDraftInputSchema,
@@ -98,6 +98,7 @@ export function createAccountLifecycleClient(
         headers: {
           Accept: "application/json",
           ...(body === undefined ? {} : { "Content-Type": "application/json", "X-Embel-Account": account.userId }),
+          ...workspaceHeaders(account),
         },
         ...(serialized === undefined ? {} : { body: serialized }),
       });
@@ -117,7 +118,7 @@ export function createAccountLifecycleClient(
       signal?.removeEventListener("abort", abort);
     }
   }
-  const owned = (value: { ownerId: string }) => value.ownerId === account.userId.toLowerCase();
+  const owned = (value: { ownerId: string }) => value.ownerId === account.workspaceId.toLowerCase();
   function read<T extends { ownerId: string; requestKey?: string }>(
     path: string,
     key: string,
@@ -153,7 +154,8 @@ export function createAccountLifecycleClient(
         `/api/projects/${projectId}`,
         accountProjectResponseSchema,
         (v) =>
-          v.project.id.toLowerCase() === projectId && v.project.owner_id.toLowerCase() === account.userId.toLowerCase(),
+          v.project.id.toLowerCase() === projectId &&
+          v.project.owner_id.toLowerCase() === account.workspaceId.toLowerCase(),
         signal,
         undefined,
         262_144,
@@ -188,6 +190,7 @@ export function createAccountLifecycleClient(
             Accept: "application/json",
             "Content-Type": input.mimeType,
             "X-Embel-Account": account.userId,
+            ...workspaceHeaders(account),
             "X-Fluid-Request-Key": input.requestKey,
             "X-Fluid-Attachment-Name": encodeURIComponent(input.name),
             "X-Fluid-Content-Hash": input.contentHash,

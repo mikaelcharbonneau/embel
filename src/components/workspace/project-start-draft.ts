@@ -41,7 +41,8 @@ export function prepareProjectStart(
   account: VerifiedAccount,
   drafts: ReturnType<typeof createAccountDraftMemory>,
 ) {
-  if (!created || created.id !== projectId || created.owner_id !== account.userId) return projectStartHref(projectId);
+  if (!created || created.id !== projectId || created.owner_id !== account.workspaceId)
+    return projectStartHref(projectId);
   drafts.set(reconcileAccountWorkspace(drafts.get(projectId), created, account.generation));
   return projectStrategyHref(projectId);
 }

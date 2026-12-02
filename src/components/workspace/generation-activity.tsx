@@ -75,7 +75,7 @@ function OwnedActivityDialog({ account, onClose }: { account: VerifiedAccount; o
       try {
         const reply = await accountRequest("/api/jobs", jobActivitySchema, { signal: read.signal });
         if (controller.signal.aborted || read.signal.aborted || !isCurrent(account)) return;
-        if (reply.ownerId !== account.userId) {
+        if (reply.ownerId !== account.workspaceId) {
           expire(account);
           return;
         }

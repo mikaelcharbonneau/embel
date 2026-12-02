@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { createAccountProfileMemory, receiveAccountProfile } from "@/components/workspace/account-profile-memory";
 import { DEFAULT_PROFILE_VALUES, type AccountProfile } from "@/domain/account-profile";
-const a = { userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 };
-const b = { userId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", generation: 2 };
+const a = {
+  userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  generation: 1,
+};
+const b = {
+  userId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  workspaceId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  generation: 2,
+};
 const saved: AccountProfile = {
   ownerId: a.userId,
   email: "a@example.invalid",

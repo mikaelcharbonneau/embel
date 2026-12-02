@@ -4,12 +4,13 @@ import { accountProjectDraft } from "@/components/workspace/project-draft-adapte
 import { contextSnapshotSchema } from "@/domain/projects";
 import { saveLocalDraftToAccount } from "@/components/workspace/save-local-draft-to-account";
 import type { VerifiedAccount } from "@/components/workspace/account-session";
+import { sessionReply } from "../helpers/session-reply";
 let account: VerifiedAccount;
 const when = "2026-10-15T00:00:00Z";
 const draft = () => ({
   ...accountProjectDraft({
     id: crypto.randomUUID(),
-    owner_id: account.userId,
+    owner_id: account.workspaceId,
     title: "Stable source",
     scope: "complete_brand",
     current_revision: 1,
@@ -21,7 +22,7 @@ const draft = () => ({
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
-  account = { status: "ready", userId: crypto.randomUUID(), generation: 1 };
+  account = { status: "ready", userId: crypto.randomUUID(), workspaceId: crypto.randomUUID(), generation: 1 };
 });
 afterEach(() => vi.unstubAllGlobals());
 it("retains a confirmed source destination after its full ephemeral receipt is retired", async () => {
@@ -30,14 +31,14 @@ it("retains a confirmed source destination after its full ephemeral receipt is r
   vi.stubGlobal(
     "fetch",
     vi.fn(async (path: string, init: RequestInit) => {
-      if (path === "/api/session") return Response.json({ user: { id: account.userId } });
+      if (path === "/api/session") return Response.json(sessionReply(account.userId));
       const body = JSON.parse(String(init.body));
       requests.push(body);
       if (!projects.has(body.requestKey))
         projects.set(body.requestKey, {
           ...body,
           id: crypto.randomUUID(),
-          owner_id: account.userId,
+          owner_id: account.workspaceId,
           current_revision: 1,
           created_at: when,
         });
@@ -65,12 +66,12 @@ it("saves a new account source when local writes fail and no durable source exis
   const original = draft();
   const fetcher = vi.fn(async (path: string, init: RequestInit) =>
     path === "/api/session"
-      ? Response.json({ user: { id: account.userId } })
+      ? Response.json(sessionReply(account.userId))
       : Response.json({
           project: {
             ...JSON.parse(String(init.body)),
             id: original.id,
-            owner_id: account.userId,
+            owner_id: account.workspaceId,
             current_revision: 1,
             created_at: when,
           },
@@ -99,7 +100,7 @@ it("saves a new account source when local writes fail and no durable source exis
 it("does not admit a previously durable source when its shared creation guard cannot be written", async () => {
   const original = draft();
   window.localStorage.setItem("fluid.local-drafts.v1", JSON.stringify({ version: 1, drafts: [original] }));
-  const fetcher = vi.fn(async () => Response.json({ user: { id: account.userId } }));
+  const fetcher = vi.fn(async () => Response.json(sessionReply(account.userId)));
   vi.stubGlobal("fetch", fetcher);
   const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
     throw new Error("Quota exceeded");
@@ -125,14 +126,14 @@ it("accepts the current saved head on exact replay without overwriting it", asyn
   vi.stubGlobal(
     "fetch",
     vi.fn(async (path: string, init: RequestInit) => {
-      if (path === "/api/session") return Response.json({ user: { id: account.userId } });
+      if (path === "/api/session") return Response.json(sessionReply(account.userId));
       if (++attempts === 1) throw new TypeError("Lost response");
       const body = JSON.parse(String(init.body));
       return Response.json({
         project: {
           ...body,
           id: original.id,
-          owner_id: account.userId,
+          owner_id: account.workspaceId,
           title: "Later saved title",
           current_revision: 4,
           context: contextSnapshotSchema.parse({ description: "Later saved context" }),

@@ -100,7 +100,7 @@ async function saveUnderLock({
     throw cause;
   }
   if (!current()) return null;
-  if (project.owner_id !== account.userId) {
+  if (project.owner_id !== account.workspaceId) {
     expire(account);
     return null;
   }

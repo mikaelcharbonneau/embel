@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accountMenuButton, openSidebar, sidebar } from "./account-check";
+import { accountMenuButton, openSidebar, sidebar, signedInSession } from "./account-check";
 
 // Every API and external destination is intercepted. No account or email is created.
 const owner = "aaaaaaaa-2222-4222-8222-222222222222";
@@ -31,7 +31,7 @@ async function fixtures(page: Page) {
     const reply = (json: unknown, status = 200) => route.fulfill({ json, status });
     if (url.pathname === "/api/session") {
       state.sessionReads++;
-      return state.authenticated ? reply({ user: { id: owner } }) : reply({}, 401);
+      return state.authenticated ? reply(signedInSession(owner)) : reply({}, 401);
     }
     if (url.pathname === "/api/auth/sign-up") {
       state.signupCount++;

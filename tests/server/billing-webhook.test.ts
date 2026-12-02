@@ -69,7 +69,6 @@ function fakeStore(): { [K in keyof BillingStore]: ReturnType<typeof vi.fn> } {
     claimCheckout: vi.fn(),
     releaseCheckout: vi.fn(),
     liveSubscriptionCount: vi.fn(async () => 1),
-    ownedCustomers: vi.fn(async () => []),
   };
 }
 

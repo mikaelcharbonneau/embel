@@ -37,7 +37,7 @@ export function useLogoCandidate(
       !controller.signal.aborted && isCurrent(account) && isAccountLogoClientCurrent(client, account, projectId);
     void readLogoCandidate({
       client,
-      ownerId: account.userId,
+      ownerId: account.workspaceId,
       projectId,
       source: JSON.parse(request),
       signal: controller.signal,

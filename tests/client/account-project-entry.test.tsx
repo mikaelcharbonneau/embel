@@ -12,7 +12,7 @@ import { syntheticLogoWorkspace, logoFixtureId as id } from "../fixtures/logo-cr
 const owner = id(1),
   projectId = id(2),
   base = `/api/projects/${projectId}`;
-const account: VerifiedAccount = { status: "ready", userId: owner, generation: 1 };
+const account: VerifiedAccount = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
 const replace = vi.fn(),
   router = { replace },
   expire = vi.fn();

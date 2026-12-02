@@ -64,7 +64,7 @@ beforeEach(() => {
       disconnect() {}
     },
   );
-  mock.session = { status: "ready", userId: owner, generation: 1 };
+  mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
   mock.viewCache = createAccountViewCache();
   mock.viewCache.bind(mock.session);
   fetcher = vi.fn(async (path: string) =>
@@ -124,7 +124,7 @@ it("shows the kept list at once on return and refreshes it quietly", async () =>
 it("drops the kept list when the session changes", async () => {
   await act(async () => root.render(<ProjectsWorkspace />));
   await act(async () => root.render(<p>Library</p>));
-  mock.session = { status: "ready", userId: owner, generation: 2 };
+  mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 2 };
   mock.viewCache.bind(mock.session);
   await act(async () => root.render(<ProjectsWorkspace />));
   expect(reads("/api/projects/page")).toBe(2);

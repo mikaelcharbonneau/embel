@@ -25,14 +25,7 @@ export interface BillingStore {
     periodStart: Date;
     periodEnd: Date;
   }): Promise<void>;
-  /** The Stripe customers of the workspaces a person owns, with each workspace's member count. */
-  ownedCustomers(personId: string): Promise<OwnedCustomer[]>;
 }
-
-export type OwnedCustomer = { workspaceId: string; customerId: string; memberCount: number };
-const ownedCustomersSchema = z.array(
-  z.object({ workspaceId: z.uuid(), customerId: z.string().min(1), memberCount: z.number().int().min(0) }),
-);
 
 export type SubscriptionState = {
   ownerId: string;
@@ -143,11 +136,6 @@ export function supabaseBillingStore(admin: SupabaseClient): BillingStore {
         p_period_end: input.periodEnd.toISOString(),
       });
       failure("apply_invoice", error);
-    },
-    async ownedCustomers(personId) {
-      const { data, error } = await admin.rpc("billing_owned_customers", { p_person: personId });
-      failure("owned_customers", error);
-      return ownedCustomersSchema.parse(data ?? []);
     },
   };
 }

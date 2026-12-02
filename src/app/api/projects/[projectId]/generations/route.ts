@@ -10,7 +10,7 @@ type RouteContext = { params: Promise<{ projectId: string }> };
 
 export async function GET(request: Request, context: RouteContext) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const params = new URL(request.url).searchParams;
     const filter = { kind: params.get("kind") ?? undefined, step: params.get("step") ?? undefined };
     const runs = await listGenerations(auth, (await context.params).projectId, filter, (rows) =>
@@ -26,7 +26,7 @@ export async function POST(request: Request, context: RouteContext) {
   try {
     await assertNotBot();
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const body = await readJson(request, startGenerationSchema, 32_768);
     const { run } = await startGeneration(auth, (await context.params).projectId, body);
     return privateJson({ run: publicRun(run) }, 202);

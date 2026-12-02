@@ -29,6 +29,8 @@ const deletionMessages: Record<string, string> = {
     "For your security, sign in again before deleting your account. Then come back to Settings.",
   deletion_incomplete: "Deletion didn’t finish. Some of your data may already be deleted. Try again to finish it.",
   unauthenticated: "Your session has ended. Sign in again to delete your account.",
+  workspace_has_members:
+    "You own a workspace that other people use. Transfer it or remove them in Workspace settings first.",
 };
 /** The same comparison the server makes; the server still checks it. */
 const sameEmail = (typed: string, email: string) => typed.trim().toLowerCase() === email.trim().toLowerCase();
@@ -197,8 +199,8 @@ function DeleteAccountDialog({ account, onClose }: { account: VerifiedAccount; o
     >
       <form id={ids.form} className="e-stack" onSubmit={(event) => void submit(event)}>
         <p>
-          Your account, every project, and every file you made or uploaded will be deleted for good. This can’t be
-          undone.
+          Your account, the workspaces you own with every project in them, and every file you made or uploaded will be
+          deleted for good. This can’t be undone.
         </p>
         <p>
           Any work in progress is stopped. A record of the credits you used is kept for our accounts, without your name

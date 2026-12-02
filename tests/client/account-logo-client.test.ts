@@ -4,7 +4,7 @@ import { createAccountLogoClient } from "../../src/components/identity/account-l
 import { logoWorkspaceV2Schema } from "../../src/domain/logo-workspace";
 
 const id = (n: number) => `60000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const account = { status: "ready" as const, userId: id(1), generation: 1 },
+const account = { status: "ready" as const, userId: id(1), workspaceId: id(1), generation: 1 },
   projectId = id(2),
   requestKey = id(3);
 const brief = {

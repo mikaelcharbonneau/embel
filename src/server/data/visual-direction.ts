@@ -40,7 +40,7 @@ async function call(
   }
   const parsed = visualDirectionOverviewSchema.safeParse(withCatalog(result.data, catalog));
   if (!parsed.success) throw new ApiError("integration_unavailable");
-  if (parsed.data.inspiration.ownerId !== auth.userId || parsed.data.inspiration.projectId !== id)
+  if (parsed.data.inspiration.ownerId !== auth.workspaceId || parsed.data.inspiration.projectId !== id)
     throw new ApiError("not_found");
   return parsed.data;
 }

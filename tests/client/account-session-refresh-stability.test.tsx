@@ -7,6 +7,7 @@ import {
   useAccountSession,
   type VerifiedAccount,
 } from "@/components/workspace/account-session";
+import { sessionReply } from "../helpers/session-reply";
 
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -20,7 +21,7 @@ function Probe() {
   return <p>{value.session.status === "ready" ? `Private ${value.session.userId}` : "Account hidden"}</p>;
 }
 async function resolveRead(index: number, ownerId = owner) {
-  await act(async () => reads[index]!.resolve(Response.json({ user: { id: ownerId } })));
+  await act(async () => reads[index]!.resolve(Response.json(sessionReply(ownerId))));
 }
 async function focusAndVisible() {
   await act(async () => {
@@ -85,7 +86,7 @@ describe("automatic account verification without remounting", () => {
     await focusAndVisible();
     await resolveRead(1, other);
     expect(account.isCurrent(before)).toBe(false);
-    expect(account.session).toMatchObject({ userId: other, generation: 2 });
+    expect(account.session).toMatchObject({ userId: other, workspaceId: other, generation: 2 });
     expect(host.textContent).not.toContain(owner);
   });
   it("explicit account refresh still hides private content and rejects stale responses", async () => {
@@ -97,7 +98,7 @@ describe("automatic account verification without remounting", () => {
     await resolveRead(1, other);
     expect(account.session.status).toBe("checking");
     await resolveRead(2);
-    expect(account.session).toMatchObject({ userId: owner, generation: 2 });
+    expect(account.session).toMatchObject({ userId: owner, workspaceId: owner, generation: 2 });
   });
   it.each(["blur", "hidden"] as const)(
     "invalidates a pending background read on %s and checks again on return",

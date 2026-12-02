@@ -31,6 +31,7 @@ export const emptyLogoInputDraft = (): LogoInputDraft => ({
 const accountSchema = z.strictObject({
   status: z.literal("ready"),
   userId: logoUuidSchema,
+  workspaceId: logoUuidSchema,
   generation: z.number().int().nonnegative(),
 });
 const draftMetadata = z.strictObject({
@@ -100,7 +101,7 @@ export function createLogoInputSession() {
     ): LogoInputsController | null {
       if (!isCurrent(account)) return null;
       const workspace = freezeLogoRecord(logoWorkspaceV2Schema.parse(rawWorkspace));
-      if (workspace.ownerId !== account.userId) return null;
+      if (workspace.ownerId !== account.workspaceId) return null;
       let entry = entries.get(workspace.projectId);
       if (entry) {
         const switched = entry.generation !== account.generation || entry.client !== client;
@@ -135,7 +136,8 @@ export function createLogoInputSession() {
         previewLogoReference: (...args) => target()?.previewLogoReference(...args) ?? Promise.resolve(null),
       };
       slot.controller = createLogoInputsController({
-        ownerId: account.userId,
+        // The brand's workspace owns its logo inputs; the slot itself belongs to the person (visible()).
+        ownerId: account.workspaceId,
         projectId: workspace.projectId,
         client: forwarding,
         getWorkspace: () => slot.workspace,

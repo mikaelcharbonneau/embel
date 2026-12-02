@@ -1,17 +1,15 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { getVerifiedAccountContext } from "../auth/context";
+import { getAuthenticatedContext } from "../auth/context";
 import { ApiError } from "../http/errors";
 
 /**
- * The person and the workspace a billing request acts in. Until part 3's workspace context is merged, the
- * workspace is the person's first one (its id is the account's id); afterwards this is
- * `getAuthenticatedContext({ signal })`, which reads the `X-Embel-Workspace` header and checks membership.
+ * The person and the workspace a billing request acts in: the workspace the browser names in `X-Embel-Workspace`,
+ * refused unless the person belongs to it (docs/workspaces-part3-contract.md).
  */
 export async function billingContext(request: Request) {
-  const { client, user } = await getVerifiedAccountContext(request.signal);
-  return { client, userId: user.id, workspaceId: user.id };
+  return getAuthenticatedContext({ signal: request.signal });
 }
 
 const authorizationSchema = z.strictObject({ workspaceId: z.uuid(), email: z.string().max(320).nullable() });

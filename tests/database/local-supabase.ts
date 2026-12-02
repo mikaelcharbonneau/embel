@@ -113,10 +113,7 @@ export async function resetFixture(db: TestDatabase) {
   await db.exec(`begin; set local session_replication_role = replica;
     truncate public.projects, public.project_revisions, public.assets, public.asset_versions, public.asset_selections, public.jobs, public.job_steps, public.usage_reservations, public.usage_accounts, storage.objects, auth.users cascade;
     commit`);
-  await db.query(
-    "insert into auth.users(id, email_confirmed_at) values ($1, clock_timestamp()),($2, clock_timestamp())",
-    [OWNER_A, OWNER_B],
-  );
+  await insertExistingAccounts(db, [OWNER_A, OWNER_B]);
   await db.query("insert into auth.sessions(id, user_id) values ($1,$2),($3,$4)", [
     sessionIdFor(OWNER_A),
     OWNER_A,
@@ -127,6 +124,24 @@ export async function resetFixture(db: TestDatabase) {
     OWNER_A,
     OWNER_B,
   ]);
+}
+
+/** Accounts as they were before part 3 of workspaces: their first workspace has the account's own id (part 1 gave
+ * every existing account one). A new account's first workspace gets a random id from the sign-up trigger; this
+ * fixture replaces it with one that has the account's id, as part 1 wrote them, so the many tests that use OWNER_A
+ * and OWNER_B as owners keep testing those accounts. Tests of new accounts insert into auth.users themselves. */
+export async function insertExistingAccounts(db: TestDatabase, ids: readonly string[]) {
+  for (const id of ids) {
+    await db.query("insert into auth.users(id, email_confirmed_at) values ($1, clock_timestamp())", [id]);
+    await db.query("delete from public.workspaces where created_by = $1 and id <> $1", [id]);
+    await db.query("delete from fluid_private.free_allowance_claims where user_id = $1", [id]);
+    await db.query(
+      "insert into public.workspaces(id, name, created_by, free_allowance) values ($1, 'My workspace', $1, true)",
+      [id],
+    );
+    await db.query("insert into public.workspace_members(workspace_id, user_id, role) values ($1, $1, 'owner')", [id]);
+    await db.query("insert into fluid_private.free_allowance_claims(user_id, workspace_id) values ($1, $1)", [id]);
+  }
 }
 
 export async function seedProject(db: TestDatabase, owner = OWNER_A) {

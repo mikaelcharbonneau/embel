@@ -11,7 +11,7 @@ import type { VerifiedAccount } from "@/components/workspace/account-session";
 
 const owner = "d0000000-0000-4000-8000-000000000001",
   projectId = "d0000000-0000-4000-8000-000000000002";
-const account: VerifiedAccount = { status: "ready", userId: owner, generation: 1 };
+const account: VerifiedAccount = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
 let drafts: ReturnType<typeof createAccountDraftMemory>,
   pathname: string,
   session: VerifiedAccount | { status: "checking" | "error" | "unavailable" | "signed_out"; generation: number };

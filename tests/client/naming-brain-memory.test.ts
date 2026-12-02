@@ -7,7 +7,7 @@ import { AccountRequestError } from "@/components/workspace/account-api";
 
 const owner = "a0000000-0000-4000-8000-000000000001",
   projectId = "b0000000-0000-4000-8000-000000000001";
-const account = { userId: owner, generation: 1 };
+const account = { userId: owner, workspaceId: owner, generation: 1 };
 const context = contextSnapshotSchema.parse({ description: "A synthetic coffee project" });
 const initial = initialNamingPreferencesV2(context);
 const saved = (version: number, preferences = initial): NamingPreferenceRevision => ({
@@ -127,7 +127,11 @@ describe("Naming preference acknowledgement", () => {
     expect(memory.get(again, projectId)?.preferences?.draft.notes).toBe("Private");
     expect(memory.hasUnsaved()).toBe(true);
     expect(memory.get(again, projectId)?.preferences?.status).toBe("error");
-    const other = { userId: "a0000000-0000-4000-8000-000000000002", generation: 3 };
+    const other = {
+      userId: "a0000000-0000-4000-8000-000000000002",
+      workspaceId: "a0000000-0000-4000-8000-000000000002",
+      generation: 3,
+    };
     memory.bind(other);
     late.resolve({ preferences: saved(2, { ...initial, notes: "Private" }), session: { ownerId: owner, projectId } });
     await vi.advanceTimersByTimeAsync(100);
@@ -161,7 +165,11 @@ describe("Naming preference acknowledgement", () => {
     expect(request).toHaveBeenCalledTimes(1);
     after.recover({ ...account, generation: 2 });
     expect(after.get({ ...account, generation: 2 }, projectId)?.preferences?.pending).toEqual(pending);
-    after.bind({ userId: "a0000000-0000-4000-8000-000000000002", generation: 3 });
+    after.bind({
+      userId: "a0000000-0000-4000-8000-000000000002",
+      workspaceId: "a0000000-0000-4000-8000-000000000002",
+      generation: 3,
+    });
     expect(after.hasUnsaved()).toBe(false);
   });
   it("only resolves an uncertain save from the exact next version and content", async () => {
@@ -314,7 +322,11 @@ it("keeps question progress owner-fenced in memory and does not turn it into bro
   expect(memory.get(again, projectId)?.chatProgress).toEqual(progress);
   memory.setChatProgress(account, projectId, { ...progress, activeStep: "review" });
   expect(memory.get(again, projectId)?.chatProgress?.activeStep).toBe("length");
-  const other = { userId: "a0000000-0000-4000-8000-000000000002", generation: 3 };
+  const other = {
+    userId: "a0000000-0000-4000-8000-000000000002",
+    workspaceId: "a0000000-0000-4000-8000-000000000002",
+    generation: 3,
+  };
   memory.bind(other);
   expect(memory.get(other, projectId)).toBeNull();
   expect(memory.hasUnsaved()).toBe(false);

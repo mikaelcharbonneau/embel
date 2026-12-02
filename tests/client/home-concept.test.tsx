@@ -7,8 +7,12 @@ import { HomeRecentBrands } from "@/components/workspace/home-recent-brands";
 import type { VerifiedAccount } from "@/components/workspace/account-session";
 
 const mock = vi.hoisted(() => ({
-  session: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 } as
-    VerifiedAccount | { status: "checking" | "signed_out"; generation: number },
+  session: {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  } as VerifiedAccount | { status: "checking" | "signed_out"; generation: number },
   current: vi.fn(),
   expire: vi.fn(),
 }));
@@ -26,7 +30,12 @@ vi.mock("@/components/workspace/local-drafts", async (original) => ({
 let root: Root, host: HTMLDivElement;
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  mock.session = { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 };
+  mock.session = {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  };
   mock.current.mockImplementation(
     (account: VerifiedAccount) =>
       mock.session.status === "ready" &&
@@ -173,7 +182,12 @@ describe("home account cards", () => {
     );
     const firstOwner = mock.session.status === "ready" ? mock.session.userId : "";
     await act(async () => root.render(createElement(HomeRecentBrands)));
-    mock.session = { status: "ready", userId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", generation: 2 };
+    mock.session = {
+      status: "ready",
+      userId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      workspaceId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      generation: 2,
+    };
     await act(async () => root.render(createElement(HomeRecentBrands)));
     await act(async () => requests[0]!(Response.json(page(firstOwner, "Old account private brand"))));
     expect(host.textContent).not.toContain("Old account private brand");

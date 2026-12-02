@@ -11,6 +11,7 @@ import {
   resetFixture,
   sessionIdFor,
   type TestDatabase,
+  insertExistingAccounts,
 } from "./local-supabase";
 import { seedLibraryAsset, seedLibraryVersion } from "./asset-library-fixture";
 import { reviewedStrategy } from "../fixtures/reviewed-strategy";
@@ -81,8 +82,10 @@ describe("a shared workspace: members reach its data, nobody else does", () => {
     return { code: outcome.code, message: outcome.message };
   };
 
+  /** An account from before part 3 (its first workspace has its id), so the old signatures' first workspace and the
+   * runs from before workspaces can be tested; new accounts are tested in workspaces-switcher.test.ts. */
   async function addPerson(id: string) {
-    await db.query("insert into auth.users(id, email_confirmed_at) values ($1, clock_timestamp())", [id]);
+    await insertExistingAccounts(db, [id]);
     await db.query("insert into auth.sessions(id, user_id) values ($1, $2)", [sessionIdFor(id), id]);
   }
 

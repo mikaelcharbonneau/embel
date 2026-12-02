@@ -119,7 +119,7 @@ beforeEach(() => {
   journey.complete();
   journey.choose();
   saved = journey.readBatch()!;
-  state.session = { status: "ready", userId: ownerId, generation: 1 };
+  state.session = { status: "ready", userId: ownerId, workspaceId: ownerId, generation: 1 };
   state.isCurrent
     .mockReset()
     .mockImplementation(

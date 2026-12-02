@@ -101,7 +101,12 @@ vi.mock("@/components/visual-directions/visual-directions-page", async () => {
   };
 });
 
-const account = { status: "ready" as const, userId: "aaaaaaaa-2222-4222-8222-222222222222", generation: 1 };
+const account = {
+  status: "ready" as const,
+  userId: "aaaaaaaa-2222-4222-8222-222222222222",
+  workspaceId: "aaaaaaaa-2222-4222-8222-222222222222",
+  generation: 1,
+};
 const projectId = "bbbbbbbb-2222-4222-8222-222222222222",
   when = "2026-11-07T10:00:00Z";
 let root: Root, host: HTMLDivElement, workspace: AccountWorkspace;

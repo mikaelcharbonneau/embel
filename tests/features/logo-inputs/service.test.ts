@@ -79,6 +79,7 @@ describe("owned reference and font registrations with actual bytes", () => {
   function auth(owner = OWNER_A): AuthenticatedContext {
     return {
       userId: owner,
+      workspaceId: owner,
       client: {
         rpc(name: string, args: Record<string, unknown>) {
           const run = async () => {

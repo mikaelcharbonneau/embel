@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export async function GET(request: Request, context: { params: Promise<{ projectId: string; requestKey: string }> }) {
   try {
-    const auth = await getAuthenticatedContext(),
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId }),
       params = await context.params;
     const projectId = logoInputId(params.projectId),
       key = logoInputId(params.requestKey);

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { PLAN_CATALOG, type BillingSummary, type PlanId } from "@/domain/billing";
 import { useAccountSession } from "@/components/workspace/account-session";
 import { creditsRenewDate } from "@/components/workspace/credits-message";
-import { readBillingSummary, sessionWorkspace } from "./billing-workspace";
+import { readBillingSummary, useSessionWorkspace } from "./billing-workspace";
 
 export type BillingState =
   { status: "signed_out" | "loading" | "failed"; summary: null } | { status: "ready"; summary: BillingSummary };
@@ -25,8 +25,8 @@ export function notifyCreditsChanged() {
  */
 export function useBillingSummary(refreshKey = 0, workspaceId?: string): BillingState {
   const { session } = useAccountSession();
-  const account = session.status === "ready" ? session : null;
-  const workspace = account ? (workspaceId ?? sessionWorkspace(account).id) : null;
+  const current = useSessionWorkspace();
+  const workspace = current ? (workspaceId ?? current.id) : null;
   const [loaded, setLoaded] = useState<{ key: string; state: BillingState } | null>(null);
   const [reads, setReads] = useState(0);
   useEffect(() => {
@@ -47,7 +47,7 @@ export function useBillingSummary(refreshKey = 0, workspaceId?: string): Billing
   useEffect(() => {
     if (!workspace) return;
     const controller = new AbortController();
-    readBillingSummary(controller.signal, workspaceId).then(
+    readBillingSummary(controller.signal, workspace).then(
       (summary) => setLoaded({ key, state: { status: "ready", summary } }),
       () => {
         if (controller.signal.aborted) return;
@@ -59,7 +59,7 @@ export function useBillingSummary(refreshKey = 0, workspaceId?: string): Billing
       },
     );
     return () => controller.abort();
-  }, [workspace, workspaceId, key, reads]);
+  }, [workspace, key, reads]);
   if (!workspace) return { status: session.status === "checking" ? "loading" : "signed_out", summary: null };
   return loaded?.key === key ? loaded.state : { status: "loading", summary: null };
 }

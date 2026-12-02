@@ -9,19 +9,8 @@
     "width": 1600,
     "height": 900,
     "contentHash": "cded98446fc0d4e561acd0e0326e372ec1f9675ee93445fb39e7ef194e08a533",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "construction",
-      "industrial",
-      "orange",
-      "extended-sans"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["construction", "industrial", "orange", "extended-sans"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -83,19 +72,8 @@
     "width": 971,
     "height": 403,
     "contentHash": "8ff60897e0e5b933b9a9764c4a72fcf6a7324f44ce50c22b7c4b02e63b014936",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "playful",
-      "rounded",
-      "art-studio",
-      "colorful"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["playful", "rounded", "art-studio", "colorful"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -157,19 +135,8 @@
     "width": 1600,
     "height": 967,
     "contentHash": "3a15e1bccbfe24c16a11805990fba23cfee94e511b815e41c7694fb59b62a7b2",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "construction",
-      "modern",
-      "orange",
-      "navy"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["construction", "modern", "orange", "navy"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -231,19 +198,8 @@
     "width": 1600,
     "height": 998,
     "contentHash": "a48a04365f386746dafed1a37b1bebb7dd7acdd8c0b2bb3bc15000a6469441c8",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "elegant",
-      "dusty-rose",
-      "luxury",
-      "beauty"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["elegant", "dusty-rose", "luxury", "beauty"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -304,19 +260,8 @@
     "width": 1065,
     "height": 406,
     "contentHash": "1b76511b42c3ea8ccbfba8fa76db4158e89b2d4987b823728de46a68b2307d19",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "ecommerce",
-      "orange",
-      "geometric",
-      "energetic"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["ecommerce", "orange", "geometric", "energetic"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -378,19 +323,8 @@
     "width": 845,
     "height": 259,
     "contentHash": "1d6e36f60e1166d83eea3da74cadf4e94deb43b18d8644663a9b3c8527eae251",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "automotive",
-      "dark",
-      "red",
-      "italic"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["automotive", "dark", "red", "italic"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -454,19 +388,8 @@
     "width": 1056,
     "height": 355,
     "contentHash": "7685ec320fcb44a7aea6182ff268cecab8a9eabacf1b49ff76d280114a574216",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "travel",
-      "blue",
-      "techno",
-      "geometric"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["travel", "blue", "techno", "geometric"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -528,19 +451,8 @@
     "width": 960,
     "height": 995,
     "contentHash": "d83b70ba9565348d2b82c508f913fd47911014b3dc2a1056ca3fc5d6ce1af295",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "electric-vehicles",
-      "red",
-      "navy",
-      "dynamic"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["electric-vehicles", "red", "navy", "dynamic"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -601,19 +513,8 @@
     "width": 892,
     "height": 267,
     "contentHash": "2b562ec32fc893138ec19d46e5032ab9d733e7dfc2bdcc332055a9a72b3d7afe",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "logistics",
-      "orange",
-      "navy",
-      "bold"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["logistics", "orange", "navy", "bold"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -675,19 +576,8 @@
     "width": 845,
     "height": 259,
     "contentHash": "95e0680dcdddf8d5ceffb0391f231bb365ee70ed83573e22b9431095e9fa270a",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "electric-vehicles",
-      "blue",
-      "tech",
-      "minimal"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["electric-vehicles", "blue", "tech", "minimal"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -751,19 +641,8 @@
     "width": 679,
     "height": 379,
     "contentHash": "c6c9d9a8fdf6bb51224912b0f5836fcfe3ceb7701d955ced232bc9219f652d99",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "construction",
-      "blue",
-      "lime",
-      "grotesque"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["construction", "blue", "lime", "grotesque"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -826,19 +705,8 @@
     "width": 1600,
     "height": 449,
     "contentHash": "4865f72d969dbfa4342f669a0f69b5c172d5035dc7b96d4aed1628dd8cbe9263",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "fintech",
-      "mint",
-      "navy",
-      "friendly"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["fintech", "mint", "navy", "friendly"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -901,19 +769,8 @@
     "width": 845,
     "height": 259,
     "contentHash": "55fc7e670e82912aa37c14399063ce484c7ab8022b706be901ed44a27541c18e",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "automotive",
-      "gold",
-      "dark",
-      "premium"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["automotive", "gold", "dark", "premium"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -977,19 +834,8 @@
     "width": 845,
     "height": 259,
     "contentHash": "b047175108a378e4f880890aaf828597e076505da743521c7d0b95bfc331a091",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "automotive",
-      "lime",
-      "green",
-      "clean"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["automotive", "lime", "green", "clean"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -1053,19 +899,8 @@
     "width": 775,
     "height": 289,
     "contentHash": "b6ed7d0c821cc113b70f75feb4a974484aac091031fe044a7e5a473c6e9bcdec",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "gaming",
-      "lime",
-      "dark",
-      "bold"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["gaming", "lime", "dark", "bold"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -1127,19 +962,8 @@
     "width": 892,
     "height": 264,
     "contentHash": "26a954bf4d781a28fd2d1150e3e6019df66cb4e4c4604b7cc56e0626d14b47bc",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "edtech",
-      "pixel",
-      "royal-blue",
-      "playful"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["edtech", "pixel", "royal-blue", "playful"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -1202,19 +1026,8 @@
     "width": 922,
     "height": 513,
     "contentHash": "2ae481771322c717c9d6026ba9d13ecbc4290b45f22a8abf202da4078c4b87eb",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "saas",
-      "fleet-management",
-      "violet",
-      "geometric"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["saas", "fleet-management", "violet", "geometric"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -1277,19 +1090,8 @@
     "width": 845,
     "height": 259,
     "contentHash": "7f0b30442e315c59a89393059a5e1a0670f5e3da7ae7b17c7c022a57e0fbaf6a",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "electric-vehicles",
-      "green",
-      "dark",
-      "bold"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["electric-vehicles", "green", "dark", "bold"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -1353,19 +1155,8 @@
     "width": 1600,
     "height": 914,
     "contentHash": "93d33153796d929c12637a1e4207c91d4bca536940cc589c292f1cf5eb442bbc",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "fintech",
-      "emerald",
-      "dark",
-      "minimal"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["fintech", "emerald", "dark", "minimal"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -1427,19 +1218,8 @@
     "width": 1344,
     "height": 1082,
     "contentHash": "613566e57dfb900b4b8f708536b98da85996f3593d2b071ecfe8f4f9d63ed03f",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "fashion",
-      "serif",
-      "burgundy",
-      "editorial"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["fashion", "serif", "burgundy", "editorial"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -1500,19 +1280,8 @@
     "width": 1600,
     "height": 900,
     "contentHash": "06f8ce18413cc06186c5502b755243588b4a2f0456cc6753793d00b62ff5f411",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "beauty",
-      "elegant",
-      "plum",
-      "minimal"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["beauty", "elegant", "plum", "minimal"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -1575,19 +1344,8 @@
     "width": 1600,
     "height": 900,
     "contentHash": "50976d8f96d1d722759b45b21c5e84d39668dd9d171008bf86271eff4159104c",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "architecture",
-      "earthy",
-      "rust",
-      "warm"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["architecture", "earthy", "rust", "warm"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -1650,19 +1408,8 @@
     "width": 1501,
     "height": 559,
     "contentHash": "c20c0280c2babf8a4f5bf76b0e4c7347592b67516cfe16c06caa0c81a991ebc6",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "services",
-      "green",
-      "friendly",
-      "grotesk"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["services", "green", "friendly", "grotesk"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -1725,19 +1472,8 @@
     "width": 912,
     "height": 701,
     "contentHash": "9e8131093683fb260f89d433ff0107a049e4f9b7f08f9349679bd6249d13e4f9",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "healthtech",
-      "green",
-      "lime",
-      "clean"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["healthtech", "green", "lime", "clean"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -1800,19 +1536,8 @@
     "width": 1600,
     "height": 955,
     "contentHash": "2390ca97f75fff16ba9c83ca579bb81790e01ccbfaf4171962f1a89ac124dd1e",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "real-estate",
-      "orange",
-      "navy",
-      "bold"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["real-estate", "orange", "navy", "bold"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -1873,19 +1598,8 @@
     "width": 1600,
     "height": 944,
     "contentHash": "c8ad975bf4a946f62f147b57a07b94ec2eba49e68ed4c673c3c21c7452f3b0ac",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "furniture",
-      "earthy",
-      "brown",
-      "warm"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["furniture", "earthy", "brown", "warm"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -1947,19 +1661,8 @@
     "width": 1600,
     "height": 905,
     "contentHash": "ff04b242187c1f5943c4cb122fb6241e88d0e0855f0dbe7dbbf26b437f7dd628",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "crypto",
-      "purple",
-      "dark",
-      "futuristic"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["crypto", "purple", "dark", "futuristic"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2023,19 +1726,8 @@
     "width": 1600,
     "height": 896,
     "contentHash": "e9f6eecd14b0f52f49ef2111926d690a3114a0346c3bb2cec607ea0396282f14",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "consumer",
-      "playful",
-      "cobalt",
-      "colorful"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["consumer", "playful", "cobalt", "colorful"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2097,19 +1789,8 @@
     "width": 912,
     "height": 785,
     "contentHash": "c0482853bb84d19d2959efe1c350b1bb506a0ba7677ce7ba56d1e0fdd58e0b26",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "real-estate",
-      "teal",
-      "green",
-      "modern"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["real-estate", "teal", "green", "modern"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2171,19 +1852,8 @@
     "width": 1600,
     "height": 900,
     "contentHash": "711afdc3f6eab537ac305c0295bb49a4d81cd6c00aec579c0b723688a29548cf",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "skincare",
-      "dusty-rose",
-      "minimal",
-      "serif"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["skincare", "dusty-rose", "minimal", "serif"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2246,19 +1916,8 @@
     "width": 1600,
     "height": 1008,
     "contentHash": "465822850d75a92b2c1b503fd490d78aa58de3011ab9aef98dc6c05ee49bd9db",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "real-estate",
-      "burgundy",
-      "editorial",
-      "serif"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["real-estate", "burgundy", "editorial", "serif"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2320,19 +1979,8 @@
     "width": 1600,
     "height": 708,
     "contentHash": "1168e5f4fbc70d6f6f14d5e006ba0fd0ab26123baa018a8c28a0d1429fc6a398",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "golf",
-      "heritage",
-      "green",
-      "serif"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["golf", "heritage", "green", "serif"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2395,19 +2043,8 @@
     "width": 758,
     "height": 270,
     "contentHash": "628c2d3c779ea8706d4be2f2e00697a785c9be0c422e443cba57e6c518e17761",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "automotive",
-      "orange",
-      "bold",
-      "dark"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["automotive", "orange", "bold", "dark"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2470,19 +2107,8 @@
     "width": 1600,
     "height": 1341,
     "contentHash": "7ba65b63fcf52a8dd8cee06793d3fa975dd8c8ac4ab6d818506039946d053d47",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "dental",
-      "teal",
-      "orange",
-      "clean"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["dental", "teal", "orange", "clean"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2543,19 +2169,8 @@
     "width": 1600,
     "height": 945,
     "contentHash": "b0bfd88b8d1ed0569bc1f23a2751283fe66038e3bf861b5004cb57eab0dae6ad",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "community",
-      "green",
-      "yellow",
-      "vibrant"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["community", "green", "yellow", "vibrant"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2619,19 +2234,8 @@
     "width": 1400,
     "height": 787,
     "contentHash": "5569bd74f7b0cb990db8660b31ab2846592dd699e4a96dcc4af3257abeb2366c",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "web3",
-      "dark",
-      "cyan",
-      "futuristic"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["web3", "dark", "cyan", "futuristic"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2692,19 +2296,8 @@
     "width": 902,
     "height": 320,
     "contentHash": "15560f3f28761c84b940230cd798c40829861d473de31d54d76ba9c8de0a810d",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "supplements",
-      "cobalt",
-      "lime",
-      "vivid"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["supplements", "cobalt", "lime", "vivid"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2766,19 +2359,8 @@
     "width": 432,
     "height": 253,
     "contentHash": "7cc9fd4d48ee3acc39916b91c90532411405da0ba2c203ecacbf2ea707998f23",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "coffee",
-      "cobalt",
-      "retro",
-      "display-serif"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["coffee", "cobalt", "retro", "display-serif"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2840,19 +2422,8 @@
     "width": 1600,
     "height": 1357,
     "contentHash": "532df252a0eccab0f2c85ca7c47ab88298b56c4696a2bf887d33273411f1d32f",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "skincare",
-      "terracotta",
-      "olive",
-      "natural"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["skincare", "terracotta", "olive", "natural"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2913,19 +2484,8 @@
     "width": 864,
     "height": 252,
     "contentHash": "a65a96c4226c0bf76a7d8599d566fce5dac58aae0a6ea073f99a7cb5e635d473",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "fintech",
-      "violet",
-      "modern",
-      "payments"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["fintech", "violet", "modern", "payments"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -2987,19 +2547,8 @@
     "width": 1400,
     "height": 788,
     "contentHash": "bee8919759820f38c3a6566ffb8eb289d31008421893ee1632f5aecd4e378722",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "security",
-      "crimson",
-      "wide-sans",
-      "corporate"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["security", "crimson", "wide-sans", "corporate"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -3060,19 +2609,8 @@
     "width": 1600,
     "height": 900,
     "contentHash": "323db13984748f80d70f1208c6e63c34fd4f3bc1bace6f63c3257840b5556e0e",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "travel",
-      "steel-blue",
-      "calm",
-      "rounded"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["travel", "steel-blue", "calm", "rounded"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -3135,19 +2673,8 @@
     "width": 845,
     "height": 259,
     "contentHash": "3942fcf62148b5b25233ad69a128c7a4a3145f72c04786bb8fd09530613e053c",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "automotive",
-      "indigo",
-      "dark",
-      "clean"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["automotive", "indigo", "dark", "clean"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -3211,19 +2738,8 @@
     "width": 1600,
     "height": 912,
     "contentHash": "fe85214e1d14d38ceee6af2eaf766de6ecf4498f9f08281c3e5db3624ce5d097",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "ev-charging",
-      "lime",
-      "green",
-      "friendly"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["ev-charging", "lime", "green", "friendly"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -3286,19 +2802,8 @@
     "width": 1600,
     "height": 559,
     "contentHash": "b7a51e097d7d3bb13449ea626217d669d9540523549a1547ce05c65ae81f94f0",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "campaign",
-      "speech-bubble",
-      "sky-blue",
-      "pink"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["campaign", "speech-bubble", "sky-blue", "pink"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -3360,19 +2865,8 @@
     "width": 884,
     "height": 356,
     "contentHash": "f4e061555eacc5d29ad82b53271e4a92b83189b7beb4b770669a603889a3743b",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "sports-betting",
-      "orange",
-      "yellow",
-      "energetic"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["sports-betting", "orange", "yellow", "energetic"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -3432,19 +2926,8 @@
     "width": 980,
     "height": 374,
     "contentHash": "a2bf0e7892cbd4a0cf64a64bb956aa9134862c9c7f8b898f01f3e6cfbdbe3f9d",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "food",
-      "red",
-      "yellow",
-      "street-food"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["food", "red", "yellow", "street-food"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -3506,19 +2989,8 @@
     "width": 808,
     "height": 632,
     "contentHash": "039cacbb764a40cb4da6eb28d19bb880fa391c25993e3f9bd21ae94c60b16df4",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "ai",
-      "techy",
-      "orange",
-      "monospace"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["ai", "techy", "orange", "monospace"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -3578,19 +3050,8 @@
     "width": 980,
     "height": 444,
     "contentHash": "18ef292c43cda29f6a9d6e0433c259798c75ab52aa7fd84d13a3174812517079",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "travel",
-      "green",
-      "dark",
-      "bold"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["travel", "green", "dark", "bold"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -3653,19 +3114,8 @@
     "width": 1600,
     "height": 999,
     "contentHash": "543f01fbbef99e59990db0cdbf2e1a9a8e8e2d7200dc36549f887505c0206e69",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "minimal",
-      "video",
-      "gradient",
-      "pastel"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["minimal", "video", "gradient", "pastel"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -3728,19 +3178,8 @@
     "width": 1600,
     "height": 1067,
     "contentHash": "b6382077d62407a94705a3f54b32a9fcf39042bfdc24198f0bb78fc94f6d14a0",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "fintech",
-      "lime",
-      "violet",
-      "geometric"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["fintech", "lime", "violet", "geometric"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -3803,19 +3242,8 @@
     "width": 940,
     "height": 556,
     "contentHash": "d05b31f13194f582cded49fe0c30d1fb709d0765b7282c195fb0b74338e2644d",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "ai",
-      "saas",
-      "electric-blue",
-      "vivid"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["ai", "saas", "electric-blue", "vivid"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -3877,19 +3305,8 @@
     "width": 1600,
     "height": 900,
     "contentHash": "7365299ea8a9deeb739e6630cee5f14168509811aa814ad26bea9e7e731926af",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "nanotech",
-      "violet",
-      "futuristic",
-      "wide-sans"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["nanotech", "violet", "futuristic", "wide-sans"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -3951,19 +3368,8 @@
     "width": 1065,
     "height": 383,
     "contentHash": "1a9dd3781cfcc54f914f552d4c23ab313b33016883710c67dbce8ce1e3f66524",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "pet-food",
-      "purple",
-      "playful",
-      "rounded"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["pet-food", "purple", "playful", "rounded"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -4025,19 +3431,8 @@
     "width": 1018,
     "height": 330,
     "contentHash": "f5a14660c7d5f5b41d751ea2999a8680aadbd7bdaba80cf7e90b036a619f90e7",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "wellness",
-      "teal",
-      "olive",
-      "rounded"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["wellness", "teal", "olive", "rounded"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {
@@ -4100,19 +3495,8 @@
     "width": 449,
     "height": 236,
     "contentHash": "6037be8a494b4bffe908b919f9e30185222e0be72dc36686feb27ba018244f44",
-    "elements": [
-      "logo",
-      "typography",
-      "colors",
-      "images",
-      "composition"
-    ],
-    "tags": [
-      "app",
-      "lime",
-      "navy",
-      "friendly"
-    ],
+    "elements": ["logo", "typography", "colors", "images", "composition"],
+    "tags": ["app", "lime", "navy", "friendly"],
     "availableSince": "2026-11-08.1",
     "parts": [
       {

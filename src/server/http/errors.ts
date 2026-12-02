@@ -37,7 +37,12 @@ export type ApiErrorCode =
   | "workspace_owner_required"
   | "billing_pending"
   | "checkout_opening"
-  | "invalid_signature";
+  | "invalid_signature"
+  | "workspace_unavailable"
+  | "workspace_limit"
+  | "first_workspace"
+  | "workspace_deletion_incomplete"
+  | "workspace_has_members";
 
 const failures = {
   unauthenticated: [401, "Sign in to continue."],
@@ -86,6 +91,18 @@ const failures = {
   billing_pending: [409, "A plan payment is still being confirmed. Check again in a few minutes."],
   checkout_opening: [409, "Checkout is already opening for this workspace. Try again in a moment."],
   invalid_signature: [400, "The request signature could not be verified."],
+  // The browser named a workspace the person no longer belongs to (removed, or deleted in another tab).
+  workspace_unavailable: [409, "This workspace isn’t available to you anymore."],
+  workspace_limit: [409, "You can own up to 5 workspaces."],
+  first_workspace: [409, "Your first workspace can only be deleted together with your account."],
+  workspace_deletion_incomplete: [
+    503,
+    "The workspace wasn’t fully deleted. Some of its brands may already be gone. Try again to finish it.",
+  ],
+  workspace_has_members: [
+    409,
+    "You own a workspace that other people use. Transfer it or remove them before deleting your account.",
+  ],
 } as const;
 
 export class ApiError extends Error {

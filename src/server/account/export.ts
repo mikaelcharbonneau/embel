@@ -10,9 +10,12 @@ import { accountAdminClient } from "./admin";
  * "Download my data": one ZIP, streamed while it is built, with
  *   README.txt         what the files are
  *   account.json       the account and profile
- *   data/<table>.json  every row the person owns in each app table, read with
- *                      their own login (row security decides what is included)
- *   files/…            the generated and uploaded files under their Storage prefix
+ *   data/<table>.json  every row of the person, and of each workspace they own, in
+ *                      each app table, read with their own login (row security
+ *                      decides what is included)
+ *   files/…            the generated and uploaded files under those Storage prefixes
+ *                      (a workspace whose id is not the account's own under
+ *                      files/workspaces/<id>/)
  *   files.json         every file, and for any not included, why
  *
  * Why a streamed ZIP and not JSON plus signed links: links to private files
@@ -36,9 +39,14 @@ const INTERNAL_FIELD =
 
 type ExportTable = { table: string; keyColumns: string[] };
 export interface AccountExportSource {
+  /** Whose rows and files are included: the person, then each workspace they own ("Download my data" covers the
+   * profile and the workspaces you own, docs/workspaces.md). Without it, the person alone. */
+  owners?(): Promise<string[]>;
+  /** Rows of the given owners (the person and their workspaces). */
   tables(): Promise<ExportTable[]>;
   rows(table: ExportTable, offset: number, limit: number): Promise<Record<string, unknown>[]>;
-  listFiles(after: string | null): Promise<string[]>;
+  /** One page of the Storage objects under `<owner>/`. */
+  listFiles(after: string | null, owner: string): Promise<string[]>;
   downloadFile(path: string): Promise<{ bytes: Uint8Array; mimeType: string }>;
 }
 
@@ -64,15 +72,16 @@ const extensions: Record<string, string> = {
   "font/ttf": "ttf",
   "font/otf": "otf",
 };
-/** ZIP path for one Storage object: the path after the owner prefix, plus an extension. */
-export function exportFileName(ownerId: string, path: string, mimeType: string) {
+/** ZIP path for one Storage object: the path after the owner prefix, plus an extension. Files of a workspace other
+ * than the account's own id go under `workspaces/<id>/` (`folder`). */
+export function exportFileName(ownerId: string, path: string, mimeType: string, folder = "") {
   const relative = path
     .slice(ownerId.length + 1)
     .split("/")
     .filter((part) => part && part !== "." && part !== "..")
     .join("/");
   const extension = extensions[mimeType.split(";", 1)[0]!.trim().toLowerCase()];
-  return `files/${relative}${extension ? `.${extension}` : ""}`;
+  return `files/${folder}${relative}${extension ? `.${extension}` : ""}`;
 }
 
 const encoder = new TextEncoder();
@@ -81,10 +90,12 @@ const json = (value: unknown) => encoder.encode(JSON.stringify(value, null, 2));
 const README = `Your Embel data
 
 account.json      Your account and profile settings.
-data/*.json       Everything Embel stores for you, one file per kind of record:
-                  projects and their saved versions, Strategy, Voice and Identity
-                  work, generated names, logos and directions, and your requests.
-files/            Logos, images and files you generated or uploaded.
+data/*.json       Everything Embel stores for you and for the workspaces you own,
+                  one file per kind of record: projects and their saved versions,
+                  Strategy, Voice and Identity work, generated names, logos and
+                  directions, and your requests.
+files/            Logos, images and files you generated or uploaded. Files of a
+                  workspace you created later are under files/workspaces/<id>/.
 files.json        Every file, and for any file not in this download, why.
 
 Internal costs and processing details are left out.
@@ -192,35 +203,39 @@ export function buildAccountExport(
 
     const files: { path: string; included: boolean; zipPath?: string; bytes?: number; reason?: string }[] = [];
     let total = 0;
-    let after: string | null = null;
-    while (files.length < MAX_FILES) {
-      const page = await source.listFiles(after);
-      if (!page.length) break;
-      for (const path of page) {
-        if (!path.startsWith(`${ownerId}/`)) throw new Error("account_export_file_outside_prefix");
-        const relative = path.slice(ownerId.length + 1);
-        if (total >= cap) {
-          files.push({
-            path: relative,
-            included: false,
-            reason: "This download reached its size limit. The file is still in your Embel account.",
-          });
-          continue;
+    const owners = source.owners ? await source.owners() : [ownerId];
+    for (const owner of owners) {
+      const folder = owner === ownerId ? "" : `workspaces/${owner}/`;
+      let after: string | null = null;
+      while (files.length < MAX_FILES) {
+        const page = await source.listFiles(after, owner);
+        if (!page.length) break;
+        for (const path of page) {
+          if (!path.startsWith(`${owner}/`)) throw new Error("account_export_file_outside_prefix");
+          const relative = folder + path.slice(owner.length + 1);
+          if (total >= cap) {
+            files.push({
+              path: relative,
+              included: false,
+              reason: "This download reached its size limit. The file is still in your Embel account.",
+            });
+            continue;
+          }
+          await room();
+          try {
+            const file = await source.downloadFile(path);
+            total += file.bytes.byteLength;
+            const zipPath = exportFileName(owner, path, file.mimeType, folder);
+            addWhole(zipPath, file.bytes, false);
+            files.push({ path: relative, included: true, zipPath, bytes: file.bytes.byteLength });
+          } catch (error) {
+            logServerError("account_export_file", error);
+            files.push({ path: relative, included: false, reason: "This file couldn’t be read for the download." });
+          }
         }
-        await room();
-        try {
-          const file = await source.downloadFile(path);
-          total += file.bytes.byteLength;
-          const zipPath = exportFileName(ownerId, path, file.mimeType);
-          addWhole(zipPath, file.bytes, false);
-          files.push({ path: relative, included: true, zipPath, bytes: file.bytes.byteLength });
-        } catch (error) {
-          logServerError("account_export_file", error);
-          files.push({ path: relative, included: false, reason: "This file couldn’t be read for the download." });
-        }
+        after = page.at(-1)!;
+        if (page.length < FILE_PAGE) break;
       }
-      after = page.at(-1)!;
-      if (page.length < FILE_PAGE) break;
     }
     addWhole("files.json", json({ includedBytes: total, files }));
     zip.end();
@@ -228,20 +243,36 @@ export function buildAccountExport(
   });
 }
 
-/** The person's own data through their own login, and their files through the
- * server key, limited to their own Storage prefix. */
+/** The person's own data and that of the workspaces they own, through their own login, and the files through the
+ * server key, limited to those Storage prefixes. */
 function supabaseExportSource(auth: ProfileContext, admin: SupabaseClient): AccountExportSource {
   const tableSchema = z.array(
     z.object({ table_name: z.string().regex(/^[a-z_][a-z0-9_]{0,62}$/u), key_columns: z.array(z.string()).nullable() }),
   );
+  let owners: Promise<string[]> | undefined;
+  const readOwners = () =>
+    (owners ??= (async () => {
+      const { data, error } = await auth.client.rpc("list_my_workspaces");
+      if (error) throw Object.assign(new Error("account_export_workspaces"), { code: error.code });
+      const owned = z
+        .array(z.object({ id: z.uuid(), role: z.string() }))
+        .parse(data ?? [])
+        .filter((row) => row.role === "owner")
+        .map((row) => row.id.toLowerCase());
+      return [...new Set([auth.userId.toLowerCase(), ...owned])];
+    })());
   return {
+    owners: readOwners,
     async tables() {
       const { data, error } = await auth.client.rpc("account_export_tables");
       if (error) throw Object.assign(new Error("account_export_tables"), { code: error.code });
       return tableSchema.parse(data ?? []).map((row) => ({ table: row.table_name, keyColumns: row.key_columns ?? [] }));
     },
     async rows(table, offset, limit) {
-      let query = auth.client.from(table.table).select("*").eq("owner_id", auth.userId);
+      let query = auth.client
+        .from(table.table)
+        .select("*")
+        .in("owner_id", await readOwners());
       for (const column of table.keyColumns) query = query.order(column, { ascending: true });
       const { data, error } = await query.range(offset, offset + limit - 1);
       // A table the person cannot read through the API is simply not part of their export.
@@ -251,9 +282,10 @@ function supabaseExportSource(auth: ProfileContext, admin: SupabaseClient): Acco
       }
       return z.array(z.record(z.string(), z.unknown())).parse(data ?? []);
     },
-    async listFiles(after) {
+    async listFiles(after, owner) {
+      if (!(await readOwners()).includes(owner)) throw new Error("account_export_file_outside_prefix");
       const { data, error } = await admin.rpc("account_storage_objects", {
-        p_owner: auth.userId,
+        p_owner: owner,
         p_after: after,
         p_limit: FILE_PAGE,
       });
@@ -261,7 +293,8 @@ function supabaseExportSource(auth: ProfileContext, admin: SupabaseClient): Acco
       return z.array(z.string()).parse(data ?? []);
     },
     async downloadFile(path) {
-      if (!path.startsWith(`${auth.userId}/`)) throw new Error("account_export_file_outside_prefix");
+      if (!(await readOwners()).some((owner) => path.startsWith(`${owner}/`)))
+        throw new Error("account_export_file_outside_prefix");
       const { data, error } = await admin.storage.from("fluid-assets").download(path);
       if (error || !data) throw new Error("account_export_download");
       return { bytes: new Uint8Array(await data.arrayBuffer()), mimeType: data.type || "application/octet-stream" };

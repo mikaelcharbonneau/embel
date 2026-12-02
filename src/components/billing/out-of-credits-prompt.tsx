@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useAccountSession } from "@/components/workspace/account-session";
-import { sessionWorkspace } from "./billing-workspace";
+import { useSessionWorkspace } from "./billing-workspace";
 import { onOutOfCredits } from "./out-of-credits";
 import "@/styles/plans.css";
 
@@ -11,8 +10,7 @@ import "@/styles/plans.css";
  * it. The step's own message still says when the credits renew and what is kept; this offers the plans. Never a
  * cost estimate. */
 export function OutOfCreditsPrompt({ pathname }: { pathname: string }) {
-  const { session } = useAccountSession();
-  const workspaceName = session.status === "ready" ? sessionWorkspace(session).name : null;
+  const workspaceName = useSessionWorkspace()?.name ?? null;
   const [open, setOpen] = useState(false);
   useEffect(() => onOutOfCredits(() => setOpen(true)), []);
   // Reaching the Plans page answers the prompt.

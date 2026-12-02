@@ -298,6 +298,7 @@ describe("Home pre-project SQL ownership, CAS and recovery (local fixtures)", ()
     };
     const auth = {
       userId: OWNER_A,
+      workspaceId: OWNER_A,
       client: {
         async rpc(name: string, args: Record<string, unknown>) {
           try {

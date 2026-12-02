@@ -81,7 +81,6 @@ function fakeStore(state: BillingOwnerState): BillingStore & {
     claimCheckout: vi.fn(async () => true),
     releaseCheckout: vi.fn(async () => undefined),
     liveSubscriptionCount: vi.fn(async () => 1),
-    ownedCustomers: vi.fn(async () => []),
   };
 }
 /** The database's answer to authorize_workspace_billing for the signed-in person. */

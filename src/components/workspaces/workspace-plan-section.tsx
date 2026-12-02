@@ -7,6 +7,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/feedback";
 import { InlineMessage } from "@/components/ui/message";
 import { creditsRenewDate } from "@/components/workspace/credits-message";
+import type { WorkspaceSectionProps } from "./workspace-settings-panel";
 import "@/styles/plans.css";
 
 const count = (value: number) => Math.max(value, 0).toLocaleString("en-US");
@@ -24,14 +25,15 @@ function renewalSentence(summary: BillingSummary) {
 }
 
 /**
- * Workspace settings: the workspace's plan, the credits left this month, its people against the plan's limit and
- * when the credits renew, with the way to the Plans page. Every member sees it; only the owner changes the plan
- * (on the Plans page). Credits only, never money.
+ * Workspace settings, Plan and credits (the panel's `plan` section): the workspace's plan, the credits left this
+ * month, its people against the plan's limit and when the credits renew, with the way to the Plans page. Every member
+ * sees it; only the owner changes the plan (on the Plans page). Credits only, never money.
  */
-export function WorkspacePlanSection({ workspaceId, role }: { workspaceId: string; role: "owner" | "member" }) {
+export function WorkspacePlanSection({ workspace: shown }: Pick<WorkspaceSectionProps, "workspace">) {
   const titleId = useId();
   const [attempt, setAttempt] = useState(0);
-  const billing = useBillingSummary(attempt, workspaceId);
+  const billing = useBillingSummary(attempt, shown.id);
+  const role = shown.role;
   const summary = billing.status === "ready" ? billing.summary : null;
   const workspace = summary ? summaryWorkspace(summary) : null;
   const planId = summary ? (summary.subscription?.planId ?? summary.planId) : null;

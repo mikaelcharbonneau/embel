@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export async function GET(request: Request, context: { params: Promise<{ projectId: string; requestKey: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     if (new URL(request.url).search) throw new ApiError("invalid_input");
     const { projectId, requestKey } = await context.params,
       batch = await readIdentityBatchRequest(auth, projectId, requestKey);

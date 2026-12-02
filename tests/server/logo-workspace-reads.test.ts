@@ -5,6 +5,7 @@ import { createLogoWorkspaceService } from "../../src/server/data/logo-workspace
 import type { AuthenticatedContext } from "../../src/server/auth/context";
 import type { IdentityAssetStore } from "../../src/server/data/identity-asset-store";
 import type { LogoVectorDocument } from "../../src/domain/logo-vector";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   projectId = randomUUID(),
   hash = "a".repeat(64),
@@ -89,7 +90,7 @@ function fixture() {
     };
     return request;
   });
-  const auth = { userId: ownerId, client: { rpc } } as unknown as AuthenticatedContext;
+  const auth = { userId: SIGNED_IN_PERSON, workspaceId: ownerId, client: { rpc } } as unknown as AuthenticatedContext;
   const bytes = new TextEncoder().encode(JSON.stringify(document));
   const read = vi.fn(async (_auth: AuthenticatedContext, r: ReturnType<typeof ref>) => ({
     reference: r,

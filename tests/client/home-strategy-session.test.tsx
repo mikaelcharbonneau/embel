@@ -9,9 +9,14 @@ import { clearLocalDrafts, createLocalDraft, DRAFT_STORAGE_KEY } from "@/compone
 import { createHomeInputSession, type HomeInputSession } from "@/features/home-inputs/home-input-session";
 import type { VerifiedAccount } from "@/components/workspace/account-session";
 import { rememberPromptForSignIn } from "@/components/workspace/prompt-recovery";
+import { sessionReply } from "../helpers/session-reply";
 const mock = vi.hoisted(() => ({
-  session: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 } as
-    VerifiedAccount | { status: "checking" | "signed_out"; generation: number },
+  session: {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  } as VerifiedAccount | { status: "checking" | "signed_out"; generation: number },
   memory: null as HomeInputSession | null,
   push: vi.fn(),
   current: vi.fn(),
@@ -71,7 +76,7 @@ const creations = () => mutations().filter(([path]) => path === "/api/projects")
 async function defaultFetch(path: string, init: RequestInit) {
   if (path.endsWith("/capability"))
     return Response.json({ ownerId: owner, policy: null, reason: "Synthetic unavailable storage" });
-  if (path === "/api/session") return Response.json({ user: { id: owner } });
+  if (path === "/api/session") return Response.json(sessionReply(owner));
   if (path === "/api/strategy") return Response.json({ availability: ready });
   if (path === "/api/projects")
     return Response.json({
@@ -130,7 +135,7 @@ beforeEach(() => {
   window.localStorage.clear();
   clearLocalDrafts();
   owner = crypto.randomUUID();
-  mock.session = { status: "ready", userId: owner, generation: 1 };
+  mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
   mock.memory = createHomeInputSession();
   mock.memory.bind(mock.session);
   mock.current
@@ -277,7 +282,7 @@ describe("Home account persistence and sign-in continuation", () => {
     await click("Send prompt");
     expect(mock.push).toHaveBeenCalledExactlyOnceWith("/sign-in");
     expect(mutations()).toHaveLength(0);
-    mock.session = { status: "ready", userId: owner, generation: 3 };
+    mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 3 };
     mock.memory!.bind(mock.session);
     await remountHome();
     expect(host.querySelector("textarea")!.value).toBe(original);
@@ -301,7 +306,7 @@ describe("Home account persistence and sign-in continuation", () => {
     await render();
     const original = host.querySelector("textarea")!.value;
     await signInLink();
-    mock.session = { status: "ready", userId: owner, generation: 3 };
+    mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 3 };
     mock.memory!.bind(mock.session);
     await remountHome();
     expect(host.querySelector("textarea")!.value).toBe(original);
@@ -355,7 +360,7 @@ describe("Home account persistence and sign-in continuation", () => {
     await remountHome();
     expect(host.querySelector("textarea")!.value).toBe("");
     expect(host.textContent).not.toContain(draft.description);
-    mock.session = { status: "ready", userId: owner, generation: 3 };
+    mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 3 };
     mock.memory!.bind(mock.session);
     await remountHome();
     expect(host.querySelector("textarea")!.value).toBe("");
@@ -379,7 +384,7 @@ describe("Home account persistence and sign-in continuation", () => {
     expect(host.querySelector("textarea")!.value).toBe("");
     expect(host.textContent).not.toContain(original);
     expect(mock.push).not.toHaveBeenCalled();
-    mock.session = { status: "ready", userId: owner, generation: 3 };
+    mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 3 };
     mock.memory!.bind(mock.session);
     fetcher.mockImplementation(defaultFetch);
     await remountHome();
@@ -509,7 +514,7 @@ describe("Home account persistence and sign-in continuation", () => {
     const originalBuffer = window.sessionStorage.getItem(`fluid.prompt-buffer.v1:${owner}`);
     const firstOwner = owner;
     owner = crypto.randomUUID();
-    mock.session = { status: "ready", userId: owner, generation: 2 };
+    mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 2 };
     mock.memory!.bind(mock.session);
     await remountHome();
     expect(host.querySelector("textarea")!.value).toBe("");

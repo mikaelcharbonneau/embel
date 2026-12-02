@@ -8,16 +8,19 @@ vi.mock("next/link", () => ({
   default: ({ children, href, onClick, className }: ComponentProps<"a">) =>
     createElement("a", { href, className, onClick }, children),
 }));
-// The credits are the current workspace's; the prompt names it when the session knows its name.
+// The credits are the current workspace's; the prompt names it when the session lists it.
 const fixture = vi.hoisted(() => ({ workspaceName: null as string | null }));
-vi.mock("@/components/workspace/account-session", () => ({
-  useAccountSession: () => ({
-    session: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 },
-  }),
-}));
-vi.mock("@/components/billing/billing-workspace", () => ({
-  sessionWorkspace: () => ({ id: "5c0e8d1a-6b2f-4e7a-9d3c-1f4a2b6c8e90", name: fixture.workspaceName, role: "member" }),
-}));
+vi.mock("@/components/workspace/account-session", () => {
+  const W = "5c0e8d1a-6b2f-4e7a-9d3c-1f4a2b6c8e90";
+  return {
+    useAccountSession: () => ({
+      session: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", workspaceId: W, generation: 1 },
+      workspaces: fixture.workspaceName
+        ? [{ id: W, name: fixture.workspaceName, role: "member", first: false, memberCount: 2 }]
+        : [],
+    }),
+  };
+});
 import { OutOfCreditsPrompt } from "../../src/components/billing/out-of-credits-prompt";
 import { accountRequest } from "../../src/components/workspace/account-api";
 import { runWithCreditsInPlace } from "../../src/components/billing/out-of-credits";

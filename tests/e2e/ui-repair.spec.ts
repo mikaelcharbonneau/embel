@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { closeSidebar, openSidebar, sidebar } from "./account-check";
+import { closeSidebar, openSidebar, sidebar, signedInSession } from "./account-check";
 
 // Every API is intercepted; these layout checks never reach an account or provider.
 test.beforeEach(async ({ page }) => {
@@ -69,7 +69,7 @@ test("Home recovery control is a usable touch target", async ({ page }) => {
     const request = route.request(),
       path = new URL(request.url()).pathname;
     if (path === "/api/session")
-      return route.fulfill({ json: { user: { id: "aaaaaaaa-1111-4111-8111-111111111111" } } });
+      return route.fulfill({ json: signedInSession("aaaaaaaa-1111-4111-8111-111111111111") });
     if (path === "/api/projects" && request.method() === "POST") return route.abort("failed");
     return route.fulfill({ status: 404, json: { error: "Synthetic missing fixture" } });
   });

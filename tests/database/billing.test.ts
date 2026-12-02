@@ -596,10 +596,10 @@ describe("billing per workspace", () => {
   });
 
   it("never gives the allowance again after the first workspace is gone", async () => {
-    // The first workspace deleted (as the server's workspace deletion would), then a new one created.
-    await service("select public.workspace_deletion_begin($1) as r", [OWNER_A]);
-    await service("select public.workspace_deletion_purge($1) as r", [OWNER_A]);
-    await service("select public.workspace_deletion_complete($1) as r", [OWNER_A]);
+    // The first workspace gone with its rows (as a deletion leaves it; the fixture deletes it directly), then a
+    // new one created.
+    await db.query("delete from public.usage_accounts where owner_id = $1", [OWNER_A]);
+    await db.query("delete from public.workspaces where id = $1", [OWNER_A]);
     const replacement = await as<string>(OWNER_A, "select public.create_workspace('Fresh start') as r");
     expect(await workspaceSummary(OWNER_A, replacement)).toMatchObject({
       balance: 0,
@@ -692,31 +692,5 @@ describe("billing per workspace", () => {
     expect((await failure(() => link("dddddddd-dddd-4ddd-8ddd-dddddddddddd", "cus_TestNobody"))).message).toContain(
       "not_found",
     );
-  });
-
-  it("lists the Stripe customers of the workspaces a person owns, for account deletion", async () => {
-    await link(OWNER_A, CUSTOMER_A);
-    await link(second, CUSTOMER_W);
-    const owned = await service<{ workspaceId: string; customerId: string; memberCount: number }[]>(
-      "select public.billing_owned_customers($1) as r",
-      [OWNER_A],
-    );
-    expect(owned).toHaveLength(2);
-    expect(owned).toEqual(
-      expect.arrayContaining([
-        { workspaceId: OWNER_A, customerId: CUSTOMER_A, memberCount: 1 },
-        { workspaceId: second, customerId: CUSTOMER_W, memberCount: 2 },
-      ]),
-    );
-    // A member owns nothing there.
-    expect(await service("select public.billing_owned_customers($1) as r", [C])).toEqual([]);
-    for (const role of ["authenticated", "anon"] as const) {
-      const error = await failure(() =>
-        asRole(db, role, role === "authenticated" ? OWNER_A : null, () =>
-          db.query("select public.billing_owned_customers($1)", [OWNER_A]),
-        ),
-      );
-      expect(error.message).toContain("permission denied");
-    }
   });
 });

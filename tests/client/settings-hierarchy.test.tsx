@@ -7,9 +7,15 @@ import { installDialogMethods } from "../helpers/dialog-methods";
 import { DEFAULT_PROFILE_VALUES, PROFILE_TIME_ZONES } from "@/domain/account-profile";
 
 const fixture = vi.hoisted(() => ({
-  session: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 } as {
+  session: {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  } as {
     status: string;
     userId?: string;
+    workspaceId?: string;
     generation: number;
   },
   profile: {} as Record<string, unknown>,
@@ -88,7 +94,12 @@ beforeEach(() => {
   restoreDialogs = installDialogMethods();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.clearAllMocks();
-  fixture.session = { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 };
+  fixture.session = {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  };
   setProfile();
   vi.stubGlobal(
     "fetch",
@@ -118,10 +129,11 @@ afterEach(async () => {
 });
 
 describe("Settings keeps only working options", () => {
-  it("offers exactly Account and Usage, with no header shortcut or placeholder cards", async () => {
+  it("offers exactly Account, Workspace and Usage, with no header shortcut or placeholder cards", async () => {
     await render();
     expect([...host.querySelectorAll('[role="tab"]')].map((button) => button.textContent)).toEqual([
       "Account",
+      "Workspace",
       "Usage",
     ]);
     expect(tab("account").getAttribute("aria-selected")).toBe("true");
@@ -129,8 +141,10 @@ describe("Settings keeps only working options", () => {
     for (const id of ["account", "usage"]) {
       await select(id);
       expect(host.querySelector(".sg-availability")).toBeNull();
-      expect(host.textContent).not.toMatch(
-        /Not available yet|unavailable features|readiness|verified|OpenAI|Billing|Recover|workspace|Notifications|Integrations/i,
+      // The tab list names the Workspace tab; no panel advertises what doesn't exist.
+      const panels = [...host.querySelectorAll('[role="tabpanel"]')].map((panel) => panel.textContent).join(" ");
+      expect(panels).not.toMatch(
+        /Not available yet|unavailable features|readiness|verified|OpenAI|Billing|Recover|Members|Invit|Notifications|Integrations/i,
       );
     }
   });

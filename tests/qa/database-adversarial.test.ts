@@ -439,6 +439,12 @@ describe("independent database boundary attacks", () => {
       "public.account_deletion_complete(uuid)",
       "public.account_deletions_pending(interval, integer)",
       "public.orphaned_storage_objects(text, integer)",
+      // 20261202110000_workspaces_switcher: deleting a workspace, and an account's workspaces first (server only).
+      "public.workspace_deletion_begin(uuid)",
+      "public.workspace_deletion_purge(uuid)",
+      "public.workspace_deletion_complete(uuid)",
+      "public.workspace_deletions_pending(interval, integer)",
+      "public.account_owned_workspaces(uuid)",
       // 20261111100000_stripe_billing: the billing routes and the Stripe webhook (service_role only).
       "public.billing_link_customer(uuid, text)",
       "public.billing_owner_state(uuid)",
@@ -451,8 +457,6 @@ describe("independent database boundary attacks", () => {
       "public.billing_claim_checkout(uuid)",
       "public.billing_release_checkout(uuid)",
       "public.billing_live_subscription_count(uuid)",
-      // 20261202120000_workspace_billing: account deletion's list of the person's workspaces' customers.
-      "public.billing_owned_customers(uuid)",
     ]);
     // The baseline grants the worker helpers by name to production's roles, so a login
     // created afterwards executes nothing.

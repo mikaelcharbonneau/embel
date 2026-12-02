@@ -14,7 +14,7 @@ const fixture = vi.hoisted(() => ({
 vi.mock("@/components/workspace/account-session", () => ({
   useAccountSession: () =>
     sessionStandIn({
-      session: { status: "ready", userId: owner, generation: 1 },
+      session: { status: "ready", userId: owner, workspaceId: owner, generation: 1 },
       signOut: fixture.signOut,
     }),
 }));

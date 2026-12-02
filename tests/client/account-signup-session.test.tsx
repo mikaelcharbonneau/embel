@@ -7,6 +7,7 @@ import {
   useAccountSession,
   type VerifiedAccount,
 } from "@/components/workspace/account-session";
+import { sessionReply } from "../helpers/session-reply";
 
 let root: Root;
 let account: ReturnType<typeof useAccountSession>;
@@ -43,7 +44,7 @@ beforeEach(async () => {
     vi.fn(async (input) => {
       expect(input).toBe("/api/session");
       sessionReads++;
-      return Response.json({ user: { id: ownerId } });
+      return Response.json(sessionReply(ownerId));
     }),
   );
   const host = document.createElement("div");

@@ -222,8 +222,8 @@ describe("Identity guarded public SQL and injected trusted source transactions",
     const service = createIdentityTransactionService(createIdentityTransactionFixture(db, owner).factory);
     const result =
       name === "select_identity_system"
-        ? await service.select({ userId: owner }, id, input)
-        : await service.refine({ userId: owner }, id, input);
+        ? await service.select({ userId: owner, workspaceId: owner }, id, input)
+        : await service.refine({ userId: owner, workspaceId: owner }, id, input);
     return { rows: [{ result }] };
   }
   const request = (f: Awaited<ReturnType<typeof seedIdentityRoot>>) => ({

@@ -9,7 +9,7 @@ type RouteContext = { params: Promise<{ projectId: string }> };
 export async function PATCH(request: Request, context: RouteContext) {
   try {
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     if (request.headers.has("X-Embel-Account")) assertExpectedAccount(request, auth.userId);
     const input = await readJson(request, updateNameRetentionSchema, 2_048);
     return privateJson(await setNameRetention(auth, (await context.params).projectId, input));

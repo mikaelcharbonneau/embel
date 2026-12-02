@@ -123,7 +123,10 @@ export function createHomeAttachmentService(dependencies: HomeAttachmentDependen
   function reservation(auth: AuthenticatedContext, raw: unknown) {
     const r = parse(homeAttachmentReservationSchema, raw, true),
       ref = r.ref;
-    if (ref.ownerId !== uuid(auth.userId) || r.storagePath !== `${ref.ownerId}/home/${ref.id}/${ref.blobVersionId}`)
+    if (
+      ref.ownerId !== uuid(auth.workspaceId) ||
+      r.storagePath !== `${ref.ownerId}/home/${ref.id}/${ref.blobVersionId}`
+    )
       throw new ApiError("not_found");
     if (ref.mimeType === "application/pdf") throw new ApiError("integration_unavailable");
     if (!policy!.allowedMimeTypes.includes(ref.mimeType) || ref.byteLength > policy!.maxFileBytes)
@@ -168,7 +171,7 @@ export function createHomeAttachmentService(dependencies: HomeAttachmentDependen
   }
   function projectReceipt(auth: AuthenticatedContext, raw: unknown, input?: AttachedProjectDraftInput) {
     const r = parse(attachedProjectDraftReceiptSchema, raw, true);
-    if (r.ownerId !== uuid(auth.userId)) throw new ApiError("not_found");
+    if (r.ownerId !== uuid(auth.workspaceId)) throw new ApiError("not_found");
     if (
       r.project.current_revision !== 1 ||
       r.attachments.length > policy!.maxFiles ||
@@ -332,7 +335,7 @@ export function createHomeAttachmentService(dependencies: HomeAttachmentDependen
       const parsed = parse(z.array(ownedAttachmentRefSchema).max(policy!.maxFiles), refs);
       if (
         new Set(parsed.map((r) => r.id)).size !== parsed.length ||
-        parsed.some((r) => r.ownerId !== uuid(auth.userId) || r.projectId !== projectId || r.state !== "linked")
+        parsed.some((r) => r.ownerId !== uuid(auth.workspaceId) || r.projectId !== projectId || r.state !== "linked")
       )
         throw new ApiError("not_found");
       const rows = (

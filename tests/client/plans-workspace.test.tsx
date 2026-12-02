@@ -5,30 +5,26 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({
-  session: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 } as Record<
-    string,
-    unknown
-  >,
-  /** The reader's role in the current workspace, as the session knows it (null: not known, read as the owner). */
-  role: null as "owner" | "member" | null,
+  session: {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  } as Record<string, unknown>,
+  /** The person's workspaces as the session lists them (undefined: the stand-in's own single first workspace). */
+  workspaces: undefined as unknown[] | undefined,
 }));
 vi.mock("next/link", () => ({
   default: ({ children, href, onClick, className }: ComponentProps<"a">) =>
     createElement("a", { href, className, onClick }, children),
 }));
 vi.mock("@/components/workspace/account-session", () => ({
-  useAccountSession: () => sessionStandIn({ session: fixture.session }),
-}));
-vi.mock("@/components/billing/billing-workspace", async (original) => {
-  const actual = await original<typeof import("@/components/billing/billing-workspace")>();
-  return {
-    ...actual,
-    sessionWorkspace: (account: { userId: string }) => ({
-      ...actual.sessionWorkspace(account as never),
-      role: fixture.role,
+  useAccountSession: () =>
+    sessionStandIn({
+      session: fixture.session,
+      ...(fixture.workspaces ? { workspaces: fixture.workspaces } : {}),
     }),
-  };
-});
+}));
 import { PlansWorkspace, type PlansReturnState } from "@/components/billing/plans-workspace";
 
 const plans = [
@@ -54,8 +50,13 @@ const assign = vi.fn();
 beforeEach(() => {
   requests = [];
   summary = freeSummary;
-  fixture.session = { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 };
-  fixture.role = null;
+  fixture.session = {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  };
+  fixture.workspaces = undefined;
   assign.mockReset();
   vi.stubGlobal("location", { ...window.location, assign });
   vi.stubGlobal(
@@ -131,6 +132,8 @@ describe("Plans page", () => {
     const checkout = requests.find((request) => request.path === "/api/billing/checkout")!;
     expect(JSON.parse(String(checkout.init.body))).toEqual({ plan: "studio" });
     expect((checkout.init.headers as Record<string, string>)["X-Embel-Account"]).toBe(fixture.session.userId);
+    // The workspace that pays: the one the page shows.
+    expect((checkout.init.headers as Record<string, string>)["X-Embel-Workspace"]).toBe(fixture.session.workspaceId);
     expect(assign).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_test_fake");
   });
 
@@ -336,15 +339,31 @@ describe("Plans page", () => {
       monthlyCredits: 150,
       ...overrides,
     });
+    /** The session works in the shared workspace W, where the person has `role`. */
+    const workIn = (role: "owner" | "member") => {
+      fixture.session = { ...fixture.session, workspaceId: W };
+      fixture.workspaces = [{ id: W, name: "Studio North", role, first: false, memberCount: 2 }];
+    };
     const cardText = (plan: string) =>
       [...host.querySelectorAll(".plans-card")].find((card) => card.querySelector("h2")?.textContent === plan)
         ?.textContent ?? "";
 
+    it("never shows a plan the server answered for another workspace than the one the tab works in", async () => {
+      // The tab works in the person's first workspace; the answer is about W.
+      summary = { ...proSummary, plans: withPeople, workspace: workspace() };
+      await render();
+      expect(host.textContent).toContain("This workspace’s plan can’t be shown right now.");
+      expect(host.textContent).not.toContain("Studio North");
+      expect(buttons()).toEqual(["Try again"]);
+    });
+
     it("names the workspace and its people, and says how many people each plan allows", async () => {
-      fixture.role = "owner";
+      workIn("owner");
       summary = { ...proSummary, plans: withPeople, workspace: workspace() };
       await render();
       expect(host.querySelector(".plans-workspace")?.textContent).toBe("For Studio North");
+      // The plan is read for that workspace, named on the request.
+      expect((requests[0]!.init.headers as Record<string, string>)["X-Embel-Workspace"]).toBe(W);
       const stats = [...host.querySelectorAll(".plans-summary .e-stat")].map((stat) => stat.textContent);
       expect(stats).toEqual(["PlanPro", "Credits left this month140", "People2 of 3"]);
       expect(cardText("Free")).toContain("1 person");
@@ -354,7 +373,7 @@ describe("Plans page", () => {
     });
 
     it("shows a member the plan read-only: no plan buttons, and who can change it", async () => {
-      fixture.role = "member";
+      workIn("member");
       summary = { ...proSummary, plans: withPeople, workspace: workspace() };
       await render();
       expect(host.textContent).toContain("Only the workspace owner can change the plan.");
@@ -373,6 +392,7 @@ describe("Plans page", () => {
     });
 
     it("says a workspace without the Free allowance gets no monthly credits on Free, and lets its owner upgrade", async () => {
+      workIn("owner");
       summary = {
         ...freeSummary,
         balance: 0,
@@ -390,7 +410,7 @@ describe("Plans page", () => {
     });
 
     it("reads the plan again when the server says the person no longer owns the workspace", async () => {
-      fixture.role = "owner";
+      workIn("owner");
       summary = { ...freeSummary, plans: withPeople, workspace: workspace({ memberCount: 1 }) };
       vi.stubGlobal(
         "fetch",

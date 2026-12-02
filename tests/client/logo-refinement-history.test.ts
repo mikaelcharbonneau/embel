@@ -30,7 +30,7 @@ function fixture() {
     scope: { ownerId: saved.ownerId, projectId: saved.projectId },
   };
   const client = createAccountLogoClient(
-    { status: "ready", userId: saved.ownerId, generation: 1 },
+    { status: "ready", userId: saved.ownerId, workspaceId: saved.ownerId, generation: 1 },
     saved.projectId,
     () => current,
     () => {

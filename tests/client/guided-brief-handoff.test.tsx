@@ -54,10 +54,15 @@ it("keeps the Naming canvas mounted while editing the brief and awaiting its sav
   const restore = installDialogMethods();
   tracker.mounts = 0;
   tracker.unmounts = 0;
-  const account = { status: "ready" as const, userId: crypto.randomUUID(), generation: 1 };
+  const account = {
+    status: "ready" as const,
+    userId: crypto.randomUUID(),
+    workspaceId: crypto.randomUUID(),
+    generation: 1,
+  };
   const project = accountProjectSchema.parse({
     id: crypto.randomUUID(),
-    owner_id: account.userId,
+    owner_id: account.workspaceId,
     scope: "complete_brand",
     title: "Brief fixture",
     current_revision: 1,
@@ -75,7 +80,13 @@ it("keeps the Naming canvas mounted while editing the brief and awaiting its sav
       },
     },
   };
-  let workspace = { ownerId: account.userId, generation: 1, saved, draft: accountProjectDraft(saved), conflict: false };
+  let workspace = {
+    ownerId: account.workspaceId,
+    generation: 1,
+    saved,
+    draft: accountProjectDraft(saved),
+    conflict: false,
+  };
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);

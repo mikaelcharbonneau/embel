@@ -5,7 +5,7 @@ import { assetRevisionFreshness, assetVersionDetailSchema } from "@/domain/asset
 import { createAccountAssetsClient } from "@/components/assets/account-assets-client";
 
 const id = (n: number) => `30000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const account = { status: "ready" as const, userId: id(1), generation: 1 };
+const account = { status: "ready" as const, userId: id(1), workspaceId: id(1), generation: 1 };
 const bytes = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV1sAAAAASUVORK5CYII=",
   "base64",

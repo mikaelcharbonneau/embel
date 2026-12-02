@@ -2,7 +2,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createInspirationClient } from "@/components/inspiration/inspiration-client";
 import { createInspirationMemory } from "@/components/inspiration/inspiration-memory";
 import { INSPIRATION_CATALOG_VERSION } from "@/domain/inspiration";
-const account = { status: "ready" as const, userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 },
+const account = {
+    status: "ready" as const,
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  },
   projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const overview = {
   ownerId: account.userId,

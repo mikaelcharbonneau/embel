@@ -56,8 +56,15 @@ afterEach(async () => {
   host.remove();
   vi.unstubAllGlobals();
 });
+// The workspace Settings shows: not the one the tab works in, so the section asks for it by id.
 const render = (role: "owner" | "member" = "owner") =>
-  act(async () => root.render(createElement(WorkspacePlanSection, { workspaceId: W, role })));
+  act(async () =>
+    root.render(
+      createElement(WorkspacePlanSection, {
+        workspace: { id: W, name: "Studio North", role, first: false, memberCount: 2 },
+      }),
+    ),
+  );
 const values = () => [...host.querySelectorAll("dd")].map((node) => node.textContent);
 
 describe("Workspace settings: Plan and credits", () => {
@@ -75,7 +82,11 @@ describe("Workspace settings: Plan and credits", () => {
     expect(host.querySelector("a")?.getAttribute("href")).toBe("/plans");
     expect(host.querySelector("a")?.textContent).toBe("Change plan");
     expect(host.textContent).not.toMatch(/\$|USD|price/i);
-    expect(fixture.request).toHaveBeenCalledWith("/api/billing", expect.anything(), expect.anything());
+    expect(fixture.request).toHaveBeenCalledWith(
+      "/api/billing",
+      expect.anything(),
+      expect.objectContaining({ workspaceId: W }),
+    );
   });
 
   it("tells a member who can change the plan", async () => {

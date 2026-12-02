@@ -6,6 +6,7 @@ vi.mock("server-only", () => ({}));
 const doubles = vi.hoisted(() => ({ auth: vi.fn(), rpc: vi.fn(), single: vi.fn() }));
 vi.mock("../../src/server/auth/context", () => ({ getAuthenticatedContext: doubles.auth }));
 import { POST } from "../../src/app/api/projects/route";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const projectId = "11111111-1111-4111-8111-111111111111";
@@ -25,7 +26,7 @@ const project = {
   context,
   created_at: "2026-10-15T00:00:00Z",
 };
-const request = (body: unknown, expectedAccount: string | null = ownerId) =>
+const request = (body: unknown, expectedAccount: string | null = SIGNED_IN_PERSON) =>
   new Request("https://fluid.example/api/projects", {
     method: "POST",
     headers: {
@@ -40,7 +41,7 @@ describe("replay-safe project creation HTTP contract", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.stubEnv("APP_ORIGIN", "https://fluid.example");
-    doubles.auth.mockResolvedValue({ userId: ownerId, client: { rpc: doubles.rpc } });
+    doubles.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: ownerId, client: { rpc: doubles.rpc } });
     doubles.rpc.mockReturnValue({ single: doubles.single });
     doubles.single.mockResolvedValue({ data: project, error: null });
   });
@@ -77,6 +78,7 @@ describe("replay-safe project creation HTTP contract", () => {
       p_scope: input.scope,
       p_context: context,
       p_input_hash: hash,
+      p_workspace_id: ownerId,
     });
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("vary")).toBe("Cookie");
@@ -108,6 +110,7 @@ describe("replay-safe project creation HTTP contract", () => {
       p_scope: input.scope,
       p_context: context,
       p_input_hash: hash,
+      p_workspace_id: ownerId,
     });
   });
 

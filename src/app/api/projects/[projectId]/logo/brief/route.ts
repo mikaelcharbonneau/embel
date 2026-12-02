@@ -8,7 +8,7 @@ import { assertMutationOrigin, readJson } from "@/server/http/request";
 export const dynamic = "force-dynamic";
 export async function PUT(request: Request, context: { params: Promise<{ projectId: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     assertMutationOrigin(request);
     const { projectId } = await context.params;
     const input = await readJson(request, saveLogoBriefInputSchema, LOGO_MUTATION_MAX_BYTES);

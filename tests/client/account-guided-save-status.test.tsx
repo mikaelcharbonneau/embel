@@ -24,10 +24,15 @@ vi.mock("@/components/workspace/use-strategy-jobs", async () => {
 
 it("shows the parent's validation failure even when no pending context was accepted", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  const account = { status: "ready" as const, userId: crypto.randomUUID(), generation: 1 };
+  const account = {
+    status: "ready" as const,
+    userId: crypto.randomUUID(),
+    workspaceId: crypto.randomUUID(),
+    generation: 1,
+  };
   const saved = accountProjectSchema.parse({
     id: crypto.randomUUID(),
-    owner_id: account.userId,
+    owner_id: account.workspaceId,
     scope: "complete_brand",
     title: "Validation fixture",
     current_revision: 1,
@@ -35,7 +40,7 @@ it("shows the parent's validation failure even when no pending context was accep
     context: { description: "A neighborhood lunch kitchen" },
   });
   const workspace = {
-    ownerId: account.userId,
+    ownerId: account.workspaceId,
     generation: 1,
     saved,
     draft: accountProjectDraft(saved),

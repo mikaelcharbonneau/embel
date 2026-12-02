@@ -8,7 +8,7 @@ type RouteContext = { params: Promise<{ projectId: string; jobId: string }> };
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const { projectId, jobId } = await context.params;
     return privateJson({ job: await getStrategyJob(auth, projectId, jobId) });
   } catch (error) {
@@ -19,7 +19,7 @@ export async function GET(_request: Request, context: RouteContext) {
 export async function DELETE(request: Request, context: RouteContext) {
   try {
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const { projectId, jobId } = await context.params;
     return privateJson({ job: await cancelStrategyJob(auth, projectId, jobId) });
   } catch (error) {

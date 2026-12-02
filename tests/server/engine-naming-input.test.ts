@@ -9,6 +9,7 @@ import {
   namingEngineRequest,
   namingRunInputSchema,
 } from "../../src/server/engine/naming";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 // The input a Naming run freezes, built from the owner's own saved data (synthetic fixtures).
 const owner = "aaaaaaaa-1111-4111-8111-111111111111",
@@ -88,7 +89,11 @@ function auth(
     };
     return builder;
   };
-  return { userId: owner, client: { from, rpc: async () => rpc() } } as unknown as AuthenticatedContext;
+  return {
+    userId: SIGNED_IN_PERSON,
+    workspaceId: owner,
+    client: { from, rpc: async () => rpc() },
+  } as unknown as AuthenticatedContext;
 }
 function tables(overrides: Partial<Record<string, Rows>> = {}): Record<string, Rows> {
   return {

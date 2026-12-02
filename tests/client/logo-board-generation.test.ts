@@ -64,7 +64,7 @@ const availability = logoBoardAvailabilitySchema.parse({
   expectedIdentityRevision: 0,
   expectedLogoRevision: 2,
 });
-const account = { status: "ready" as const, userId: ownerId, generation: 1 };
+const account = { status: "ready" as const, userId: ownerId, workspaceId: ownerId, generation: 1 };
 afterEach(() => vi.unstubAllGlobals());
 
 describe("three directions retain the chosen logo", () => {

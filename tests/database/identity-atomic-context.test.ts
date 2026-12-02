@@ -89,7 +89,7 @@ describe("Identity shared transaction rejects invalid authoritative context atom
       acceptEarlierBasis: true,
     };
     const service = createIdentityTransactionService(createIdentityTransactionFixture(db, OWNER_A).factory),
-      auth = { userId: OWNER_A };
+      auth = { userId: OWNER_A, workspaceId: OWNER_A };
     await expect(service.select(auth, project, { ...fences, systemVersionId: f.system.id })).rejects.toMatchObject({
       code: "integration_unavailable",
     });
@@ -137,7 +137,7 @@ describe("Identity shared transaction rejects invalid authoritative context atom
         "\u00a0";
     };
     await expect(
-      createIdentityTransactionService(fixture.factory).select({ userId: OWNER_A }, project, {
+      createIdentityTransactionService(fixture.factory).select({ userId: OWNER_A, workspaceId: OWNER_A }, project, {
         systemVersionId: f.system.id,
         expectedProjectRevision: f.input.projectRevision,
         expectedReferenceRevision: 2,

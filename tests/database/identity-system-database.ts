@@ -199,6 +199,7 @@ export async function seedIdentityRoot(
 export function identityDalAuth(db: TestDatabase, owner = OWNER_A): AuthenticatedContext {
   return {
     userId: owner,
+    workspaceId: owner,
     client: {
       from(table: string) {
         if (table !== "projects") throw Error("Unexpected fixture ownership read");
