@@ -124,17 +124,19 @@ test("a wrong account is told which address, masked, and can sign out with the i
 for (const [state, label, text] of [
   ["expired", "an expired invitation", "This invitation has expired. Ask Ada Lovelace for a new one."],
   ["revoked", "a cancelled invitation", "This invitation was cancelled. Ask Ada Lovelace for a new one."],
+  ["used", "a used invitation", "This invitation has already been used."],
   ["full", "an invitation to a full workspace", "“Studio North” has no free place on its plan right now."],
 ] as const) {
   test(`${label} says so, with no Accept`, async ({ page }) => {
     await open(page, {
       signedIn: true,
       preview: {
-        kind: "link",
+        // Only an email invitation is used up; a link works until it expires.
+        kind: state === "used" ? "email" : "link",
         state,
         workspaceName: "Studio North",
         inviterName: "Ada Lovelace",
-        sentTo: null,
+        sentTo: state === "used" ? "g•••@e•••.test" : null,
         expiresAt: "2026-12-09T10:00:00Z",
       },
     });

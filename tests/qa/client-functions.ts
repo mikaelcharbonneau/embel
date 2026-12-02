@@ -152,6 +152,21 @@ export const workspaceSwitcherFunctions = [
   "public.request_workspace_deletion(uuid)",
 ] as const;
 
+// Workspaces, part 5 (20261202130000_workspace_invitations.sql, docs/workspace-invitations.md):
+// members and invitations. Each acts for auth.uid() and starts from fluid_private.require_member
+// (owner-only except listing members and leaving); accepting needs the signed-in person's confirmed
+// email for an email invitation. The accept page's preview is server-only (service_role).
+export const workspaceMemberFunctions = [
+  "public.list_workspace_members(uuid)",
+  "public.list_workspace_invitations(uuid)",
+  "public.invite_workspace_member(uuid, text, text)",
+  "public.create_workspace_invite_link(uuid, text)",
+  "public.revoke_workspace_invitation(uuid, uuid)",
+  "public.remove_workspace_member(uuid, uuid)",
+  "public.leave_workspace(uuid)",
+  "public.accept_workspace_invitation(text)",
+] as const;
+
 // Exact reviewed signatures: a newly introduced overload must not inherit an
 // allowlist entry merely because it shares the name of a safe client RPC.
 // The two old worker identity helpers reveal only the actual session's binding
@@ -181,6 +196,7 @@ export const userFunctions = new Set([
   ...authenticatedPolicyFunctions,
   ...workspaceOverloadFunctions,
   ...workspaceSwitcherFunctions,
+  ...workspaceMemberFunctions,
   "public.create_project(text, text, jsonb, text)",
   "public.append_project_revision(uuid, integer, jsonb, text, text)",
   "public.request_job_cancel(uuid)",
