@@ -167,8 +167,8 @@ the path without `oauth`, then publish._ `/auth/callback` is a `GET` and is not 
 
 ### Workspace invitations: two more rules
 
-_December 2, 2026, workspaces part 5 ([workspace-invitations.md](workspace-invitations.md)). Status: not
-applied yet; the release lead adds them with the release._
+_December 2, 2026, workspaces part 5 ([workspace-invitations.md](workspace-invitations.md)). Status: live
+since December 2, 2026, published with the workspaces release._
 
 Inviting by email sends an email to an address the owner types, making the invite link creates a way
 in, and preview and accept look a token up. The database already caps invitations at 20 emails and 20

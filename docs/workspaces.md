@@ -2,8 +2,7 @@
 
 People share brands, credits and a plan in a **workspace**. This page records the owner's
 decisions (December 1, 2026), how the data is modelled, the parts that built it (all done December 2)
-and the order in which to release them ("Release", below). Production has none of it until the
-release lead follows that order.
+and how they were released to production on December 2 ("Release", below).
 
 ## Owner decisions (December 1, 2026)
 
@@ -86,13 +85,26 @@ Each part is its own pull request and leaves the app working.
 | 4 | Billing per workspace: one Stripe customer per workspace, owner-only checkout and portal, free credits on the first workspace only, member limits (`20261202120000_workspace_billing.sql`; see "Part 4" below) | Done December 2 (#314) |
 | 5 | Members and invitations: email (the app's mail module, Resend in production, Mailpit locally) and invite links, accept page, remove and leave ([workspace-invitations.md](workspace-invitations.md), `20261202130000_workspace_invitations.sql`) | Done December 2 (#315) |
 | 6 | Transfer ownership; move a brand between workspaces; account deletion refused while you own a workspace others use (`20261202140000_brand_move.sql`, `20261202140100_workspace_transfer.sql`) | Done December 2 (#316) |
-| 7 | Records, the release order, and a browser journey in a shared workspace (`tests/journey/shared-workspace.spec.ts`) | This change |
+| 7 | Records, the release order, and a browser journey in a shared workspace (`tests/journey/shared-workspace.spec.ts`) | Done December 2 (#317) |
 
 ## Release
 
-As of December 2, production's database has none of the workspace migrations (its latest is
-`20261130120000_admin_inspiration`). Release parts 1 to 6 together, in this order, from a clean clone of
-`main` ([database-release.md](database-release.md)):
+**Released December 2, 2026** (18:00 to 18:25 UTC), in the order below:
+
+- **Code:** `260cdf4` was deployed first (`dpl_3FS6zNhwvzKbuJZGyzeCgmMskgNq`). Then `main` at `dcb6b4d`
+  was built without the domain (`dpl_Cms1CdcdAtt8ELe3n3vjCMdLf9fs`) and promoted seconds after parts 3
+  to 6 were applied. Before the release, production ran `8bb08ef`.
+- **Database:** the 9 files were sent unchanged from `main` through Supabase's Management API, one
+  transaction each with its history row ("Applied by hand from supabase/migrations/<file> (main
+  dcb6b4d)"). Afterwards, `supabase/tests/baseline-parity.sql` on production matched CI's
+  `schema-fingerprint` for `dcb6b4d` exactly (2,391 rows, no difference). The 11 existing accounts each
+  got their first workspace, with their own id.
+- **Firewall:** the two invitation rules are live (version 5 of the project's firewall).
+- **Restore point:** Supabase's daily backup of December 2, 08:53 UTC.
+
+The order, kept for reference: before the release, production's database had none of the workspace
+migrations (its latest was `20261130120000_admin_inspiration`). Release parts 1 to 6 together, in this
+order, from a clean clone of `main` ([database-release.md](database-release.md)):
 
 1. **Apply part 1:** `20261201200000_workspaces_foundation.sql`. No code depends on it.
 2. **Deploy part 2's code:** the commit that merged it, `260cdf4`
@@ -118,7 +130,8 @@ release part 3 without part 4 (every new workspace would get the Free plan's mon
 `RESEND_API_KEY` is already set on Vercel Production, and Stripe live mode is off.
 
 **Afterwards (code):** once production runs part 2's functions, a follow-up removes their old fingerprints
-from `src/server/shared-account/qualification.ts` and `logo-qualification.ts`.
+from `src/server/shared-account/qualification.ts` and `logo-qualification.ts`. Done after the December 2
+release, for the nine lane functions part 2 changed (six account and three Logo lane functions).
 
 **Rollback:** each migration's header gives its own steps. Code rolls back with Vercel's instant rollback
 to the previous deployment, but only while the database still matches it: roll the code back before
