@@ -1,5 +1,13 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { asRole, createTestDatabase, OWNER_A, OWNER_B, resetFixture, type TestDatabase } from "./local-supabase";
+import {
+  asRole,
+  createTestDatabase,
+  insertExistingAccounts,
+  OWNER_A,
+  OWNER_B,
+  resetFixture,
+  type TestDatabase,
+} from "./local-supabase";
 
 // Synthetic Stripe ids on the complete migrated PGlite schema. No Stripe API is involved.
 let db: TestDatabase;
@@ -490,5 +498,225 @@ describe("account deletion", () => {
     expect(await service("select public.billing_owner_for_customer($1) as r", [CUSTOMER_A])).toBeNull();
     expect(await service("select public.billing_owner_for_customer($1) as r", [CUSTOMER_B])).toBe(OWNER_B);
     expect(await service("select public.billing_event_seen('evt_Kept') as r")).toBe(true);
+  });
+});
+
+// Workspaces, part 4 (supabase/migrations/20261202120000_workspace_billing.sql): the workspace pays. Person A owns
+// their first workspace (id = A's account id, with the Free allowance) and a second one with a random id; C is a
+// member of the second; B belongs to neither.
+describe("billing per workspace", () => {
+  const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const CUSTOMER_W = "cus_TestWorkspaceSecond";
+  const SUB_W = "sub_TestWorkspaceSecond";
+  let second: string;
+
+  const as = <T>(person: string | null, sql: string, params: unknown[] = []) =>
+    asRole(
+      db,
+      person ? "authenticated" : "anon",
+      person,
+      async () => (await db.query<{ r: T }>(sql, params)).rows[0]!.r,
+    );
+  const workspaceSummary = (person: string, workspace: string) =>
+    as<{
+      planId: string;
+      balance: number;
+      subscription: unknown;
+      plans: { id: string; maxMembers: number }[];
+      workspace: {
+        id: string;
+        name: string;
+        memberCount: number;
+        maxMembers: number;
+        freeAllowance: boolean;
+        monthlyCredits: number;
+      };
+    }>(person, "select public.get_billing_summary($1) as r", [workspace]);
+  const authorize = (person: string | null, workspace: string) =>
+    as<{ workspaceId: string; email: string | null }>(person, "select public.authorize_workspace_billing($1) as r", [
+      workspace,
+    ]);
+
+  beforeEach(async () => {
+    await db.query("update auth.users set email = 'owner-a@example.invalid' where id = $1", [OWNER_A]);
+    second = await as<string>(OWNER_A, "select public.create_workspace('Studio North') as r");
+    await insertExistingAccounts(db, [C]);
+    await db.query("insert into public.workspace_members(workspace_id, user_id, role) values ($1, $2, 'member')", [
+      second,
+      C,
+    ]);
+  });
+
+  it("gives the Free plan's monthly credits to the first workspace only", async () => {
+    expect(second).not.toBe(OWNER_A);
+    expect(await workspaceSummary(OWNER_A, OWNER_A)).toMatchObject({
+      planId: "free",
+      balance: 30,
+      workspace: { id: OWNER_A, freeAllowance: true, monthlyCredits: 30, memberCount: 1, maxMembers: 1 },
+    });
+    expect(await workspaceSummary(OWNER_A, second)).toMatchObject({
+      planId: "free",
+      balance: 0,
+      subscription: null,
+      workspace: {
+        id: second,
+        name: "Studio North",
+        freeAllowance: false,
+        monthlyCredits: 0,
+        memberCount: 2,
+        maxMembers: 1,
+      },
+    });
+    // Each plan says how many people it allows, counting the owner.
+    expect((await workspaceSummary(OWNER_A, second)).plans.map((plan) => [plan.id, plan.maxMembers])).toEqual([
+      ["free", 1],
+      ["pro", 3],
+      ["studio", 10],
+    ]);
+    // No "grant" of 0 was written.
+    expect((await db.query("select * from public.credit_entries where owner_id = $1", [second])).rows).toEqual([]);
+    // A new calendar month gives it nothing either; credits it got some other way don't roll over.
+    await spend(second, -5);
+    await db.query(
+      `update public.credit_accounts set period_start = date_trunc('month', now()) - interval '1 month',
+         period_end = date_trunc('month', now()), granted_period_start = date_trunc('month', now()) - interval '1 month'
+       where owner_id = $1`,
+      [second],
+    );
+    expect((await workspaceSummary(OWNER_A, second)).balance).toBe(0);
+    // The first workspace's new month gives its 30, as before workspaces.
+    await spend(OWNER_A, 12);
+    await db.query(
+      `update public.credit_accounts set period_start = date_trunc('month', now()) - interval '1 month',
+         period_end = date_trunc('month', now()), granted_period_start = date_trunc('month', now()) - interval '1 month'
+       where owner_id = $1`,
+      [OWNER_A],
+    );
+    expect((await workspaceSummary(OWNER_A, OWNER_A)).balance).toBe(30);
+  });
+
+  it("never gives the allowance again after the first workspace is gone", async () => {
+    // The first workspace deleted (as the server's workspace deletion would), then a new one created.
+    await service("select public.workspace_deletion_begin($1) as r", [OWNER_A]);
+    await service("select public.workspace_deletion_purge($1) as r", [OWNER_A]);
+    await service("select public.workspace_deletion_complete($1) as r", [OWNER_A]);
+    const replacement = await as<string>(OWNER_A, "select public.create_workspace('Fresh start') as r");
+    expect(await workspaceSummary(OWNER_A, replacement)).toMatchObject({
+      balance: 0,
+      workspace: { freeAllowance: false, monthlyCredits: 0 },
+    });
+    // Even a "first workspace" made again for the person (sign-up's path) has no allowance: the claim is kept.
+    const again = (
+      await db.query<{ r: string }>("select fluid_private.create_first_workspace($1, 'My workspace') as r", [OWNER_A])
+    ).rows[0]!.r;
+    expect(await workspaceSummary(OWNER_A, again)).toMatchObject({ balance: 0, workspace: { freeAllowance: false } });
+    const claims = await db.query("select workspace_id from fluid_private.free_allowance_claims where user_id = $1", [
+      OWNER_A,
+    ]);
+    expect(claims.rows).toEqual([{ workspace_id: OWNER_A }]);
+  });
+
+  it("pays a second workspace its plan's credits, and returns it to Free with 0 when the plan ends", async () => {
+    expect(await link(second, CUSTOMER_W)).toBe(CUSTOMER_W);
+    await applySubscription(second, { subscription: SUB_W, customer: CUSTOMER_W });
+    expect(await applyInvoice(second, "in_SecondPro", "pro", at(-1), at(29), SUB_W)).toMatchObject({
+      outcome: "new_period",
+      credits: 150,
+    });
+    expect(await workspaceSummary(C, second)).toMatchObject({
+      planId: "pro",
+      balance: 150,
+      workspace: { monthlyCredits: 150, memberCount: 2, maxMembers: 3 },
+    });
+    await spend(second, 40);
+    // The first workspace is untouched by the second one's plan.
+    expect(await workspaceSummary(OWNER_A, OWNER_A)).toMatchObject({ planId: "free", balance: 30 });
+    expect(
+      await applySubscription(second, { subscription: SUB_W, customer: CUSTOMER_W, status: "canceled" }),
+    ).toMatchObject({ live: false, accountPlanId: "free" });
+    expect(await workspaceSummary(OWNER_A, second)).toMatchObject({
+      planId: "free",
+      balance: 0,
+      subscription: null,
+      workspace: { monthlyCredits: 0, maxMembers: 1 },
+    });
+    // The first workspace returning to Free keeps getting its 30, as every account did.
+    await link(OWNER_A, CUSTOMER_A);
+    await applySubscription(OWNER_A);
+    await applyInvoice(OWNER_A, "in_FirstPro");
+    await applySubscription(OWNER_A, { status: "canceled" });
+    expect(await workspaceSummary(OWNER_A, OWNER_A)).toMatchObject({ planId: "free", balance: 30 });
+  });
+
+  it("lets every member read the workspace's plan and credits, the same for each, and nobody else", async () => {
+    expect(await workspaceSummary(C, second)).toEqual(await workspaceSummary(OWNER_A, second));
+    expect((await workspaceSummary(C, second)).workspace).toMatchObject({ id: second });
+    for (const outsider of [OWNER_B, C]) {
+      const workspace = outsider === C ? OWNER_A : second;
+      const error = await failure(() => workspaceSummary(outsider, workspace));
+      expect(error).toMatchObject({ message: "not_found", code: "P0002" });
+    }
+    expect((await failure(() => as(null, "select public.get_billing_summary($1) as r", [second]))).message).toContain(
+      "permission denied",
+    );
+  });
+
+  it("lets only the owner manage billing", async () => {
+    expect(await authorize(OWNER_A, second)).toEqual({ workspaceId: second, email: "owner-a@example.invalid" });
+    // A member is refused exactly like a stranger; the server, which knows the person belongs to the workspace,
+    // answers the member workspace_owner_required.
+    expect(await failure(() => authorize(C, second))).toMatchObject({ message: "not_found", code: "P0002" });
+    expect(await failure(() => authorize(OWNER_B, second))).toMatchObject({ message: "not_found", code: "P0002" });
+    expect(await failure(() => authorize(OWNER_A, "dddddddd-dddd-4ddd-8ddd-dddddddddddd"))).toMatchObject({
+      code: "P0002",
+    });
+    expect((await failure(() => authorize(null, second))).message).toContain("permission denied");
+    for (const role of ["service_role"] as const) {
+      const error = await failure(() =>
+        asRole(db, role, null, () => db.query("select public.authorize_workspace_billing($1)", [second])),
+      );
+      expect(error.message).toContain("permission denied");
+    }
+    // A workspace being deleted takes no new customer and no checkout.
+    await link(second, CUSTOMER_W);
+    await service("select public.workspace_deletion_begin($1) as r", [second]);
+    expect(await failure(() => authorize(OWNER_A, second))).toMatchObject({ code: "P0002" });
+    expect(await failure(() => link(second, "cus_TestTooLate"))).toMatchObject({ message: "not_found" });
+  });
+
+  it("records one Stripe customer per workspace, for a workspace with a random id", async () => {
+    await link(OWNER_A, CUSTOMER_A);
+    expect(await link(second, CUSTOMER_W)).toBe(CUSTOMER_W);
+    expect(await service("select public.billing_owner_for_customer($1) as r", [CUSTOMER_W])).toBe(second);
+    expect(await service("select public.billing_owner_for_customer($1) as r", [CUSTOMER_A])).toBe(OWNER_A);
+    expect((await failure(() => link("dddddddd-dddd-4ddd-8ddd-dddddddddddd", "cus_TestNobody"))).message).toContain(
+      "not_found",
+    );
+  });
+
+  it("lists the Stripe customers of the workspaces a person owns, for account deletion", async () => {
+    await link(OWNER_A, CUSTOMER_A);
+    await link(second, CUSTOMER_W);
+    const owned = await service<{ workspaceId: string; customerId: string; memberCount: number }[]>(
+      "select public.billing_owned_customers($1) as r",
+      [OWNER_A],
+    );
+    expect(owned).toHaveLength(2);
+    expect(owned).toEqual(
+      expect.arrayContaining([
+        { workspaceId: OWNER_A, customerId: CUSTOMER_A, memberCount: 1 },
+        { workspaceId: second, customerId: CUSTOMER_W, memberCount: 2 },
+      ]),
+    );
+    // A member owns nothing there.
+    expect(await service("select public.billing_owned_customers($1) as r", [C])).toEqual([]);
+    for (const role of ["authenticated", "anon"] as const) {
+      const error = await failure(() =>
+        asRole(db, role, role === "authenticated" ? OWNER_A : null, () =>
+          db.query("select public.billing_owned_customers($1)", [OWNER_A]),
+        ),
+      );
+      expect(error.message).toContain("permission denied");
+    }
   });
 });

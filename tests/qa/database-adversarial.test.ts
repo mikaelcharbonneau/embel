@@ -451,6 +451,8 @@ describe("independent database boundary attacks", () => {
       "public.billing_claim_checkout(uuid)",
       "public.billing_release_checkout(uuid)",
       "public.billing_live_subscription_count(uuid)",
+      // 20261202120000_workspace_billing: account deletion's list of the person's workspaces' customers.
+      "public.billing_owned_customers(uuid)",
     ]);
     // The baseline grants the worker helpers by name to production's roles, so a login
     // created afterwards executes nothing.
