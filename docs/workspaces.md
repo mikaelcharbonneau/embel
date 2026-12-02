@@ -83,8 +83,8 @@ Each part is its own pull request and leaves the app working.
 | 2 | Access by membership: policies, storage rules and ~100 functions check membership instead of `owner_id = auth.uid()`; `start_generation` records who asked and keeps daily limits per person (`20261202100000` to `20261202100200`; contract in [workspaces-part2-contract.md](workspaces-part2-contract.md)) | This change |
 | 3 | Switcher in the sidebar, create, rename and delete a workspace, Workspace settings; Projects, Library and Home scoped to the current workspace; a new account's first workspace gets a random id (`20261202110000_workspaces_switcher.sql`; contract in [workspaces-part3-contract.md](workspaces-part3-contract.md)) | This change |
 | 4 | Billing per workspace: one Stripe customer per workspace, owner-only checkout and portal, free credits on the first workspace only, member limits | To do |
-| 5 | Members and invitations: email (the app's mail module, Resend in production, Mailpit locally) and invite links, accept page, remove and leave | To do |
-| 6 | Transfer ownership; move a brand between workspaces; account deletion refused while you own a workspace others use (`20261202140000_brand_move.sql`, `20261202140100_workspace_transfer.sql`) | This change |
+| 5 | Members and invitations: email (the app's mail module, Resend in production, Mailpit locally) and invite links, accept page, remove and leave ([workspace-invitations.md](workspace-invitations.md), `20261202130000_workspace_invitations.sql`) | Built December 2 |
+| 6 | Transfer ownership; move a brand between workspaces; account deletion refused while you own a workspace others use (`20261202140000_brand_move.sql`, `20261202140100_workspace_transfer.sql`) | Built December 2 |
 | 7 | Records and the full-journey test in a shared workspace | To do |
 
 ## Access by membership (part 2)
@@ -113,6 +113,26 @@ Each part is its own pull request and leaves the app working.
 
 Tests: `tests/database/workspace-isolation.test.ts` (a workspace with a random id, its owner,
 a member and an outsider) and `tests/database/workspace-scan.test.ts`.
+
+## Part 5: members and invitations
+
+Details in [workspace-invitations.md](workspace-invitations.md).
+
+- **Joining.** An email invitation (for one address, used once) or the workspace's invite link (anyone
+  with it, until it expires). Both last 7 days. Only a token's SHA-256 is stored; the token travels in the
+  link's fragment (`/invite#t=…`).
+- **Places.** Members plus pending email invitations, against the plan's `max_members`. Checked when
+  inviting, making a link and accepting, under the lock `embel_workspace_members:<workspace>`.
+- **Owner:** invite by email, make, replace or turn off the link, cancel invitations, remove members.
+  **Member:** see the others (names and emails), leave. The owner can neither leave nor be removed.
+  Nobody leaves their only workspace; someone removed from their only one gets a new, empty workspace.
+- **Accepting** needs a signed-in account whose confirmed email matches an email invitation, and makes
+  the workspace the person's current one. The accept page works before sign-in through a server-only
+  preview and keeps the invitation through sign-in or account creation.
+- **Account purge.** Invitations refer to their sender and acceptor without cascade; the purge clears
+  both. A later part that replaces `public.account_deletion_purge` must keep those two statements.
+- **Release.** Apply the migration before deploying the code (the routes call its functions). Add the
+  two WAF rules in [security-rate-limits.md](security-rate-limits.md#workspace-invitations-two-more-rules).
 
 ## Transfer, moving a brand, deleting an account (part 6)
 

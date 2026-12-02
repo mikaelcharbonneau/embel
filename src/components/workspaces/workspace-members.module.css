@@ -1,0 +1,83 @@
+/* Workspace settings → Members and invitations. December 1 look: 1 px borders, no shadows, 6 px controls. */
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-border);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.text {
+  display: grid;
+  gap: var(--space-0-5);
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.name {
+  overflow-wrap: anywhere;
+  font-weight: var(--font-weight-medium);
+}
+
+.detail {
+  overflow-wrap: anywhere;
+  font: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.subtitle {
+  font: var(--text-label);
+}
+
+.inviteForm {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  max-width: var(--field-max);
+}
+
+.inviteForm > :first-child {
+  justify-self: stretch;
+}
+
+.linkRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.copyRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.copyRow > :first-child {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+@media (max-width: 639px) {
+  .inviteForm > button {
+    justify-self: stretch;
+  }
+}

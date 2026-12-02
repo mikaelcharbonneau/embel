@@ -43,6 +43,15 @@ export type ApiErrorCode =
   | "transfer_member_required"
   | "transfer_owner_limit"
   | "export_rate_limited"
+  | "workspace_full"
+  | "invitation_limit"
+  | "already_member"
+  | "owner_cannot_leave"
+  | "last_workspace"
+  | "invitation_expired"
+  | "invitation_revoked"
+  | "invitation_used"
+  | "invitation_wrong_email"
   | "billing_active"
   | "billing_pending"
   | "checkout_opening"
@@ -103,6 +112,16 @@ const failures = {
   transfer_member_required: [422, "Choose someone who is already a member of this workspace."],
   transfer_owner_limit: [409, "That person already owns 5 workspaces, the most anyone can own."],
   export_rate_limited: [429, "You can download your data 3 times a day. Try again tomorrow."],
+  // Members and invitations (docs/workspace-invitations.md).
+  workspace_full: [409, "This workspace has no free place on its plan."],
+  invitation_limit: [429, "This workspace has sent as many invitations as it can today. Try again tomorrow."],
+  already_member: [409, "This person is already in the workspace."],
+  owner_cannot_leave: [409, "The owner can’t leave or be removed. Transfer the workspace first."],
+  last_workspace: [409, "You can’t leave your only workspace."],
+  invitation_expired: [410, "This invitation has expired."],
+  invitation_revoked: [410, "This invitation was cancelled."],
+  invitation_used: [409, "This invitation has already been used."],
+  invitation_wrong_email: [403, "This invitation was sent to a different email address."],
   billing_active: [409, "You already have a paid plan. Use Manage plan to change or cancel it."],
   billing_pending: [409, "A plan payment is still being confirmed. Check again in a few minutes."],
   checkout_opening: [409, "Checkout is already opening for this account. Try again in a moment."],
