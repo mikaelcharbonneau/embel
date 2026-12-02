@@ -94,9 +94,12 @@ the workspace" is said only for the workspace's own members, whom the owner alre
   `token_hash` (unique), `invited_by` and `accepted_by` (auth.users, no cascade: the account purge
   clears them), created, expires, accepted, revoked. At most one live link per workspace and one live
   invitation per address. RLS forced, no grants.
-- `public.workspace_members_overview`, `invite_workspace_member`, `create_workspace_invite_link`,
-  `revoke_workspace_invitation`, `remove_workspace_member`, `leave_workspace`,
-  `accept_workspace_invitation` (authenticated); `workspace_invitation_preview` (service_role only).
+- Any member: `public.list_workspace_members` (the same answer for the owner and a member),
+  `leave_workspace` (not the owner). Owner only: `list_workspace_invitations`, `invite_workspace_member`,
+  `create_workspace_invite_link`, `revoke_workspace_invitation`, `remove_workspace_member`. Any
+  signed-in person: `accept_workspace_invitation`. Server only (service_role):
+  `workspace_invitation_preview`. Part 2's scans know them from `scripts/db/person-functions/part5.mjs`
+  (where `auth.uid()` is the person, which are owner-only, and that leaving is member-only).
 - Every change takes `pg_advisory_xact_lock(hashtextextended('embel_workspace_members:' || workspace, 0))`.
 - Daily caps per workspace: 20 email invitations and 20 links.
 - Joining in any way also uses up the person's own pending email invitation to that workspace.

@@ -20,3 +20,8 @@ export const ownerOnlyFunctions = {
   "public.revoke_workspace_invitation(uuid,uuid)": "the owner cancels invitations",
   "public.remove_workspace_member(uuid,uuid)": "the owner removes members",
 };
+
+// Any member but the owner: the owner is refused (they transfer the workspace first).
+export const memberOnlyFunctions = {
+  "public.leave_workspace(uuid)": "the owner must transfer first",
+};
