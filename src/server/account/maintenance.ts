@@ -59,7 +59,11 @@ export async function resumePendingDeletions(listPending: () => Promise<string[]
 export async function runAccountCleanup(admin: SupabaseClient) {
   // Brand moves first (docs/workspaces.md, part 6): one left halfway finishes, or is cancelled when its workspace is
   // being deleted, before that workspace's data and files go.
-  const moves = await resumePendingBrandMoves(admin);
+  // A failure to list them is logged and counted, and the deletions below still run.
+  const moves = await resumePendingBrandMoves(admin).catch((error: unknown) => {
+    logServerError("brand_moves_pending_failed", error);
+    return { finished: 0, failed: 1 };
+  });
   // Workspaces next: an account deletion waits for the workspaces it owns.
   const workspaces = await resumePendingWorkspaceDeletions(async () => {
     const { data, error } = await admin.rpc("workspace_deletions_pending", { p_min_age: "15 minutes", p_limit: 20 });

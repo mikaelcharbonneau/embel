@@ -296,4 +296,20 @@ describe("the daily clean-up", () => {
     expect(calls.indexOf("brand_moves_pending")).toBeLessThan(calls.indexOf("account_deletions_pending"));
     error.mockRestore();
   });
+
+  it("still finishes deletions when the unfinished moves cannot be listed", async () => {
+    const calls: string[] = [];
+    const admin = {
+      rpc: vi.fn(async (name: string) => {
+        calls.push(name);
+        if (name === "brand_moves_pending") return { data: null, error: { code: "42883", message: "missing" } };
+        return { data: [], error: null };
+      }),
+      storage: { from: () => ({ remove: async () => ({ data: [], error: null }) }) },
+    };
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await runAccountCleanup(admin as never)).toMatchObject({ resumedBrandMoves: 0, failedBrandMoves: 1 });
+    expect(calls).toEqual(expect.arrayContaining(["workspace_deletions_pending", "account_deletions_pending"]));
+    error.mockRestore();
+  });
 });
