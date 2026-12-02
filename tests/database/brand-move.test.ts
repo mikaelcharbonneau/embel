@@ -392,7 +392,7 @@ describe("moving a brand", () => {
     );
     expect(changed.message).toBe("immutable_history");
     // Setting the move's transaction setting by hand does not open the exception: without the re-key's own
-    // registration the triggers fire, and API roles cannot even evaluate the condition.
+    // registration the triggers fire.
     await db.exec("begin");
     try {
       await db.query("select set_config('embel.brand_move', $1, true)", [brand.project]);
@@ -403,10 +403,6 @@ describe("moving a brand", () => {
     } finally {
       await db.exec("rollback");
     }
-    const probe = await failure(() =>
-      as(A, () => db.query("select fluid_private.brand_move_rekeying($1, $2, $3)", [brand.project, S, T])),
-    );
-    expect(probe.message).toMatch(/permission denied/u);
   });
 
   it("waits for files still to copy, and blocks new steps on the brand while it copies", async () => {

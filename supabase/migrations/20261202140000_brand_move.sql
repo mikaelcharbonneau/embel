@@ -144,9 +144,12 @@ alter table fluid_private.brand_move_transactions enable row level security;
 revoke all on table fluid_private.brand_move_transactions from public, anon, authenticated, service_role;
 
 -- True only inside the re-key's own transaction, for a row of the brand it moves whose owner
--- changes from the move's source to its target. Never granted: a trigger condition evaluated
--- for an API role reaches this call only if that role set embel.brand_move itself, and then
--- fails with a permission error.
+-- changes from the move's source to its target. Every role that may update a brand row (the
+-- API roles through their functions, the shared write lanes' logins, the engine) evaluates it
+-- in the triggers' WHEN condition, and Postgres checks EXECUTE when it prepares that condition,
+-- even where the setting is empty and the call is skipped: so it is executable by everyone. It
+-- reveals only whether the caller's own transaction is a registered re-key, which only
+-- public.brand_move_rekey can make true; setting embel.brand_move by hand changes nothing.
 create function fluid_private.brand_move_rekeying(p_project uuid, p_old_owner uuid, p_new_owner uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from fluid_private.brand_move_transactions t
@@ -156,6 +159,7 @@ language sql stable security definer set search_path = '' as $$
                     and t.target_workspace_id = p_new_owner);
 $$;
 revoke all on function fluid_private.brand_move_rekeying(uuid, uuid, uuid) from public, anon, authenticated, service_role;
+grant execute on function fluid_private.brand_move_rekeying(uuid, uuid, uuid) to public;
 
 -- 3. The trigger exception for the re-key ----------------------------------------------------
 

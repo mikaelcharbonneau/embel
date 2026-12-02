@@ -7,3 +7,10 @@ export const personFunctions = {
   "public.workspace_transfer_candidates(uuid)": "the owner listing the members they can hand the workspace to",
   "public.transfer_workspace_ownership(uuid,uuid)": "the owner handing the workspace over; they stay a member",
 };
+
+// Owner-only by the owner's decision: a member is refused exactly like an outsider.
+export const ownerOnlyFunctions = {
+  "public.request_brand_move(uuid,uuid)": "only the owner of a brand's workspace moves it",
+  "public.workspace_transfer_candidates(uuid)": "only the owner transfers the workspace",
+  "public.transfer_workspace_ownership(uuid,uuid)": "only the owner transfers the workspace",
+};
