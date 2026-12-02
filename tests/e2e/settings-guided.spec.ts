@@ -85,7 +85,7 @@ test("keyboard navigation wraps and exposes one tab stop", async ({ page }) => {
   await expect(account).toBeFocused();
   expect(await page.locator('[role="tab"][tabindex="0"]').count()).toBe(1);
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tabpanel")).toHaveAccessibleName("Usage");
+  await expect(page.getByRole("tabpanel")).toHaveAccessibleName("Workspace");
 });
 
 test("Account sign-out reuses browser sign-out and keeps a failed sign-out visible until retry", async ({ page }) => {

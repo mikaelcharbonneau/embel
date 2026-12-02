@@ -71,7 +71,8 @@ type AccountSession = {
    * started in the previous workspace are dropped, per-account caches emptied) and saves the choice for next time. */
   switchWorkspace: (workspaceId: string) => SwitchResult;
   /** A brand opened from a link belongs to another of the person's workspaces (the server answered it with its
-   * owner): the tab moves there and the page reads again. Returns false when `workspaceId` is already the tab's. */
+   * owner): the tab moves there and the page reads again. Returns false when `workspaceId` is already the tab's or
+   * is not one of the person's workspaces. */
   followWorkspace: (workspaceId: string) => boolean;
   /** Replaces the list after a create, rename or delete; with `workspaceId`, also moves to that workspace. */
   updateWorkspaces: (workspaces: readonly WorkspaceSummary[], workspaceId?: string) => void;
@@ -365,12 +366,11 @@ export function AccountSessionProvider({ children }: { children: React.ReactNode
     (workspaceId: string) => {
       const before = current.current;
       if (before.status !== "ready" || before.workspaceId === workspaceId.toLowerCase()) return false;
-      // A workspace the list doesn't know yet (joined in another tab): the session check brings the list up to date,
-      // and the page's next read follows it.
-      if (!switchWorkspace(workspaceId).ok) revalidate();
-      return true;
+      // Only one of the person's known workspaces is followed. Any other owner is a mismatch the caller treats as
+      // before (the account is checked again), never a loop of session checks.
+      return switchWorkspace(workspaceId).ok;
     },
-    [revalidate, switchWorkspace],
+    [switchWorkspace],
   );
 
   const updateWorkspaces = useCallback(
