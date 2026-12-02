@@ -12,6 +12,12 @@ Settings → Account → **Your data** has two rows:
   their email. **Delete account** in the dialog deletes everything. Deleting needs a sign-in from
   the last 15 minutes; otherwise the dialog asks the person to sign in again first. When it
   finishes, the browser is signed out and returns to Home.
+- **Workspaces other people use** (owner decision, December 1, 2026): while the person owns a
+  workspace that someone else belongs to, their first workspace included, the dialog opens on
+  "Before you delete your account" instead: it lists those workspaces with their number of people
+  and says to transfer ownership to another member, or remove the other members, in Workspace
+  settings first ([workspaces.md](workspaces.md)). The workspaces only they belong to are deleted
+  with the account.
 
 ## Deletion
 
@@ -20,6 +26,12 @@ account always comes from the verified session; no request field can name anothe
 
 Steps, each safe to repeat:
 
+0. Refuse with 409 `workspace_has_members` while the person owns a workspace that someone else
+   belongs to. The answer lists them (`error.workspaces`: id, name, number of people), as does `GET
+   /api/account/deletion` (`{ workspaces }`), which the dialog reads when it opens. Both come from
+   `public.account_deletion_blockers` (server only). The database enforces the same rule:
+   `account_deletion_begin` and `account_deletion_purge` raise `workspace_has_members` (55000), so
+   a deletion resumed later by the cleanup job cannot purge a workspace someone joined meanwhile.
 1. Check the typed email and the session's sign-in time (the `amr` timestamp in the access token).
 2. Ask running and queued generations to stop, with the person's own login (`cancel_generation`).
    Then cancel the account's Stripe subscriptions at once (best effort, logged; see

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { randomUUID } from "node:crypto";
 import type { BrandMove } from "@/domain/brand-move";
+import type { AuthenticatedContext } from "@/server/auth/context";
+import { admitGeneration } from "@/server/engine/runs";
 import { runBrandMove, type BrandMoveStep, type BrandMoveStore, type FileCopy } from "@/server/workspaces/brand-move";
 
 // The server half of moving a brand (src/server/workspaces/brand-move.ts) against an in-memory store that behaves like
@@ -250,5 +252,18 @@ describe("running a brand move", () => {
 
   it("refuses an id that is not a move id", async () => {
     await expect(runBrandMove("not-an-id", w.store)).rejects.toMatchObject({ code: "invalid_input" });
+  });
+});
+
+describe("a step started while the brand's files are being copied", () => {
+  it("is refused with its own answer, not as an unavailable step", async () => {
+    const auth = {
+      client: { rpc: async () => ({ data: null, error: { message: "brand_moving", code: "55000" } }) },
+    } as unknown as AuthenticatedContext;
+    const refusal = await admitGeneration(auth, randomUUID(), {
+      kind: "naming.generate",
+      idempotencyKey: "brand-moving-0001",
+    }).catch((error: unknown) => error);
+    expect(refusal).toMatchObject({ code: "brand_moving", status: 409 });
   });
 });
