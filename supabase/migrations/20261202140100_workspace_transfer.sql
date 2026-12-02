@@ -27,7 +27,7 @@
 --
 -- Rollback: drop the functions created below; restore public.account_deletion_begin from
 -- 20261110200000_account_deletion_and_export.sql and public.account_deletion_purge from
--- 20261202110000_workspaces_switcher.sql.
+-- 20261202130000_workspace_invitations.sql.
 
 begin;
 
@@ -237,7 +237,8 @@ begin
 end $$;
 revoke all on function fluid_private.purge_person_rows(uuid) from public, anon, authenticated, service_role;
 
--- The account purge of 20261202110000_workspaces_switcher.sql with two changes, marked below:
+-- The account purge of 20261202130000_workspace_invitations.sql (part 3's shared purge loop and
+-- part 5's two invitation statements, kept) with two changes, marked below:
 -- refused while the person owns a workspace someone else belongs to, and a first workspace whose
 -- id is the account's own that was handed to someone else is kept (only the person's own records
 -- go). It answers firstWorkspaceKept.
@@ -289,6 +290,9 @@ begin
   -- brand lifecycle guard lets this purge clear it on a brand in the trash.
   update public.generation_runs set requested_by = null where requested_by = p_owner;
   update public.projects set created_by = null where created_by = p_owner;
+  -- Added for invitations (part 5): the person as the sender or acceptor of an invitation.
+  update public.workspace_invitations set invited_by = null where invited_by = p_owner;
+  update public.workspace_invitations set accepted_by = null where accepted_by = p_owner;
   perform fluid_private.finish_purge();
 
   update fluid_private.account_deletion_receipts
