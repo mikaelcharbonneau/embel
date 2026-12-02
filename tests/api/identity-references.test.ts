@@ -14,6 +14,7 @@ vi.mock("../../src/server/identity/reference-source", () => ({ defaultReferenceS
 import { GET } from "../../src/app/api/projects/[projectId]/identity/references/route";
 import { PATCH } from "../../src/app/api/projects/[projectId]/identity/references/[referenceId]/route";
 import { ApiError } from "../../src/server/http/errors";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   referenceId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -85,7 +86,11 @@ beforeEach(() => {
   mocks.select.mockReturnValue(chain);
   mocks.eq.mockReturnValue(chain);
   mocks.maybeSingle.mockResolvedValue({ data: { id: projectId, owner_id: ownerId }, error: null });
-  mocks.auth.mockResolvedValue({ userId: ownerId, client: { from: mocks.from, rpc: mocks.rpc } });
+  mocks.auth.mockResolvedValue({
+    userId: SIGNED_IN_PERSON,
+    workspaceId: ownerId,
+    client: { from: mocks.from, rpc: mocks.rpc },
+  });
   mocks.rpc.mockResolvedValue({ data: overview(), error: null });
   mocks.source.mockResolvedValue({ status: "unavailable", reason: "reference_source_unconfigured" });
 });

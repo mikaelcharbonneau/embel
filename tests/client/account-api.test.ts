@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { accountSessionSchema, PROJECT_MUTATION_MAX_BYTES } from "@/domain/project-api";
 import { createProjectInputSchema } from "@/domain/projects";
 import { accountErrorMessage, accountRequest } from "@/components/workspace/account-api";
+import { sessionReply } from "../helpers/session-reply";
 
 afterEach(() => vi.unstubAllGlobals());
 describe("private account request boundary", () => {
@@ -27,7 +28,7 @@ describe("private account request boundary", () => {
     const fetch = vi
       .fn()
       .mockResolvedValue(
-        new Response(JSON.stringify({ user: { id: "aaaaaaaa-1111-4111-8111-111111111111" } }), { status: 200 }),
+        new Response(JSON.stringify(sessionReply("aaaaaaaa-1111-4111-8111-111111111111")), { status: 200 }),
       );
     vi.stubGlobal("fetch", fetch);
     await accountRequest("/api/session", accountSessionSchema, { signal: new AbortController().signal });

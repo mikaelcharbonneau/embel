@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { ApiError, logServerError } from "../http/errors";
 import { runAccountDeletion, supabaseDeletionStore, type AccountDeletionStore } from "./deletion";
+import { resumePendingWorkspaceDeletions, supabaseWorkspaceDeletionStore } from "../workspaces/deletion";
 
 const REMOVE_BATCH = 100;
 const ORPHAN_PAGES = 20;
@@ -22,7 +23,7 @@ interface OrphanStore {
   removeFiles(paths: string[]): Promise<number>;
 }
 
-/** Removes Storage objects whose account or project no longer exists (see
+/** Removes Storage objects whose workspace or project no longer exists (see
  * public.orphaned_storage_objects). Objects of soft-deleted projects are kept. */
 export async function purgeOrphanedFiles(store: OrphanStore) {
   let removed = 0,
@@ -55,6 +56,15 @@ export async function resumePendingDeletions(listPending: () => Promise<string[]
 }
 
 export async function runAccountCleanup(admin: SupabaseClient) {
+  // Workspaces first: an account deletion waits for the workspaces it owns.
+  const workspaces = await resumePendingWorkspaceDeletions(async () => {
+    const { data, error } = await admin.rpc("workspace_deletions_pending", { p_min_age: "15 minutes", p_limit: 20 });
+    if (error) throw Object.assign(new Error("workspace_deletions_pending"), { code: error.code });
+    return z
+      .array(z.object({ workspace_id: z.uuid() }))
+      .parse(data ?? [])
+      .map((row) => row.workspace_id);
+  }, supabaseWorkspaceDeletionStore(admin));
   const deletions = await resumePendingDeletions(async () => {
     const { data, error } = await admin.rpc("account_deletions_pending", { p_min_age: "15 minutes", p_limit: 20 });
     if (error) throw Object.assign(new Error("account_deletions_pending"), { code: error.code });
@@ -75,5 +85,11 @@ export async function runAccountCleanup(admin: SupabaseClient) {
       return data?.length ?? 0;
     },
   });
-  return { resumedDeletions: deletions.finished, failedDeletions: deletions.failed, orphanedFilesRemoved };
+  return {
+    resumedDeletions: deletions.finished,
+    failedDeletions: deletions.failed,
+    resumedWorkspaceDeletions: workspaces.finished,
+    failedWorkspaceDeletions: workspaces.failed,
+    orphanedFilesRemoved,
+  };
 }

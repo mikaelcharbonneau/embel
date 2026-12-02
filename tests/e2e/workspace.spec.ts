@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { LocalDraft } from "../../src/components/workspace/local-drafts";
+import { signedInSession } from "./account-check";
 
 const description = "A neighborhood lunch counter with seasonal meals for people working nearby.";
 const storageKey = "fluid.local-drafts.v1";
@@ -75,7 +76,7 @@ test("invalid saved data is rejected without replacing it", async ({ context, pa
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (route.request().method() !== "GET") return route.fulfill({ status: 405, json: { error: "Read-only fixture" } });
-    if (path === "/api/session") return route.fulfill({ json: { user: { id: ownerId } } });
+    if (path === "/api/session") return route.fulfill({ json: signedInSession(ownerId) });
     if (path === "/api/projects/page") return route.fulfill({ json: { ownerId, items: [], nextCursor: null } });
     return route.fulfill({ status: 503, json: { error: "Unconfigured synthetic read" } });
   });

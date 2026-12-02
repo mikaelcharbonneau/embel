@@ -309,7 +309,7 @@ export function useAccountStrategyStart({
             })
           ).project;
         if (!current()) return false;
-        if (project.owner_id !== account.userId || project.id !== created.receipt.projectId) {
+        if (project.owner_id !== account.workspaceId || project.id !== created.receipt.projectId) {
           expire(account);
           return false;
         }
@@ -328,7 +328,7 @@ export function useAccountStrategyStart({
             if (cause instanceof AccountRequestError && [401, 403, 404].includes(cause.status)) throw cause;
           }
           if (!current()) return false;
-          if (overview && !verifyStrategyJobs(overview.jobs, account.userId, project.id)) {
+          if (overview && !verifyStrategyJobs(overview.jobs, account.workspaceId, project.id)) {
             expire(account);
             return false;
           }
@@ -345,7 +345,11 @@ export function useAccountStrategyStart({
               },
             );
             if (!current()) return false;
-            if (revision.owner_id !== account.userId || revision.project_id !== project.id || revision.revision !== 2) {
+            if (
+              revision.owner_id !== account.workspaceId ||
+              revision.project_id !== project.id ||
+              revision.revision !== 2
+            ) {
               expire(account);
               return false;
             }

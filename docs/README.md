@@ -26,6 +26,8 @@ the document.
   decisions, the data model and the phases still to build.
 - [workspaces-part2-contract.md](workspaces-part2-contract.md): the membership helpers, the
   `p_workspace_id` overloads and the columns part 2 adds, with their errors, for parts 3 to 6.
+- [workspaces-part3-contract.md](workspaces-part3-contract.md): how a route finds the workspace it acts
+  in, how the browser names it, the workspace API and where parts 4 to 6 plug into Workspace settings.
 - [brand-journey-redesign-plan-20261106.md](brand-journey-redesign-plan-20261106.md): the November 6
   plan; its navigation, shape and layout parts are replaced by the December 1 design above.
 

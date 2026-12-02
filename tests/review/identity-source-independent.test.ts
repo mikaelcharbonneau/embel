@@ -31,13 +31,13 @@ describe("independent Identity completed-source and replay review", () => {
     project = (await seedProject(db)).id;
   });
   // Enabled semantics use the actual injected local transaction; production is gated.
-  const selectIdentitySystem = (auth: { userId: string }, id: string, request: unknown) =>
+  const selectIdentitySystem = (auth: { userId: string; workspaceId: string }, id: string, request: unknown) =>
     createIdentityTransactionService(createIdentityTransactionFixture(db, auth.userId).factory).select(
       auth,
       id,
       request,
     );
-  const refineIdentityComponent = (auth: { userId: string }, id: string, request: unknown) =>
+  const refineIdentityComponent = (auth: { userId: string; workspaceId: string }, id: string, request: unknown) =>
     createIdentityTransactionService(createIdentityTransactionFixture(db, auth.userId).factory).refine(
       auth,
       id,

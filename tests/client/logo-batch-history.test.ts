@@ -4,7 +4,7 @@ import { createLogoBatchHistory } from "../../src/components/logo-creation/batch
 import { syntheticLogoWorkspace, logoFixtureId as id } from "../fixtures/logo-creation";
 
 const saved = syntheticLogoWorkspace(),
-  account = { status: "ready" as const, userId: saved.ownerId, generation: 1 };
+  account = { status: "ready" as const, userId: saved.ownerId, workspaceId: saved.ownerId, generation: 1 };
 const one = { id: id(60), requestKey: id(61), createdAt: "2026-10-06T12:00:00Z" };
 const two = { id: id(62), requestKey: id(63), createdAt: "2026-10-06T13:00:00Z" };
 const envelope = (items: (typeof one)[], nextCursor: string | null = null) => ({

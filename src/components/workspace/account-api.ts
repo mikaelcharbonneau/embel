@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { PROJECT_MUTATION_MAX_BYTES } from "@/domain/project-api";
+import { WORKSPACE_HEADER } from "@/domain/workspaces";
 import { announceOutOfCredits } from "@/components/billing/out-of-credits";
 
 /** The server's `error.code` values the browser acts on. The two 503 codes tell a switched-off step
@@ -10,11 +11,45 @@ export type AccountErrorCode =
   | "billing_pending"
   | "checkout_opening"
   | "generation_unavailable"
-  | "start_unconfirmed";
+  | "start_unconfirmed"
+  | "workspace_unavailable"
+  | "workspace_limit"
+  | "first_workspace"
+  | "workspace_has_members"
+  | "workspace_deletion_incomplete";
 const ACCOUNT_ERROR_CODES: Record<number, readonly AccountErrorCode[]> = {
-  409: ["naming_history_capacity", "project_busy", "billing_pending", "checkout_opening"],
-  503: ["generation_unavailable", "start_unconfirmed"],
+  409: [
+    "naming_history_capacity",
+    "project_busy",
+    "billing_pending",
+    "checkout_opening",
+    "workspace_unavailable",
+    "workspace_limit",
+    "first_workspace",
+    "workspace_has_members",
+  ],
+  503: ["generation_unavailable", "start_unconfirmed", "workspace_deletion_incomplete"],
 };
+
+/**
+ * The workspace this tab works in, named on every private request in `X-Embel-Workspace` (brand routes ignore it and
+ * act in the brand's own workspace). The account session sets it whenever it publishes a verified session, before any
+ * screen can start a request for it, and clears it when nobody is signed in. `onUnavailable` is told when the server
+ * refuses the workspace (the person left it, or it was deleted elsewhere), so the session can check again.
+ */
+let requestWorkspace: { id: string; onUnavailable?: () => void } | null = null;
+export function bindRequestWorkspace(binding: { id: string; onUnavailable?: () => void } | null) {
+  requestWorkspace = binding ? { ...binding } : null;
+}
+/** The header for a request that calls `fetch` itself: the account's workspace, else the tab's current one. */
+export function workspaceHeaders(account?: { workspaceId?: string } | null): Record<string, string> {
+  const id = account?.workspaceId ?? requestWorkspace?.id;
+  return id ? { [WORKSPACE_HEADER]: id } : {};
+}
+/** Lets the session know the server refused the tab's workspace. Call it with a response's error code. */
+export function noticeWorkspaceRefusal(code: AccountErrorCode | undefined) {
+  if (code === "workspace_unavailable") requestWorkspace?.onUnavailable?.();
+}
 
 export class AccountRequestError extends Error {
   constructor(
@@ -75,9 +110,11 @@ export async function accountRequest<T>(
   schema: z.ZodType<T>,
   options: {
     signal: AbortSignal;
-    method?: "GET" | "POST" | "PATCH" | "DELETE";
+    method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
     body?: unknown;
     expectedOwnerId?: string;
+    /** The workspace this request acts in; the tab's current workspace when left out. */
+    workspaceId?: string;
   },
 ): Promise<T> {
   const body = options.body === undefined ? undefined : JSON.stringify(options.body);
@@ -93,12 +130,15 @@ export async function accountRequest<T>(
       Accept: "application/json",
       ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
       ...(options.expectedOwnerId ? { "X-Embel-Account": options.expectedOwnerId } : {}),
+      ...workspaceHeaders(options.workspaceId ? { workspaceId: options.workspaceId } : null),
     },
     ...(body === undefined ? {} : { body }),
   });
   if (!response.ok) {
     if (response.status === 402) announceOutOfCredits();
-    throw new AccountRequestError(response.status, await safeAccountErrorCode(response));
+    const code = await safeAccountErrorCode(response);
+    noticeWorkspaceRefusal(code);
+    throw new AccountRequestError(response.status, code);
   }
   let result: unknown;
   try {

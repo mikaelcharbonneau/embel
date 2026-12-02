@@ -182,7 +182,7 @@ function OwnedRecordedUsage({ account, active }: { account: VerifiedAccount; act
     void accountRequest("/api/usage", recordedUsageSchema, { signal: controller.signal })
       .then((reply) => {
         if (!current() || controller.signal.aborted) return;
-        if (reply.ownerId !== scope.account.userId) {
+        if (reply.ownerId !== scope.account.workspaceId) {
           scope.expire(scope.account);
           return;
         }

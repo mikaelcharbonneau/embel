@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ back: mocks.back }) }));
 vi.mock("@/components/workspace/account-session", () => ({
   useAccountSession: () =>
     sessionStandIn({
-      session: { status: "ready", userId: "owner", generation: 1 },
+      session: { status: "ready", userId: "owner", workspaceId: "owner", generation: 1 },
       signOut: mocks.signOut,
       isCurrent: mocks.current,
       expire: mocks.expire,

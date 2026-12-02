@@ -49,7 +49,7 @@ export async function listRecordedUsage(auth: AuthenticatedContext) {
   const reply = await auth.client
     .from("jobs")
     .select("id,owner_id,project_id,operation,billing_mode,state,finished_at")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("state", "succeeded")
     .in("operation", [...recordedUsageOperationSchema.options[0].options, "naming.generate"])
     .order("finished_at", { ascending: false })
@@ -57,7 +57,7 @@ export async function listRecordedUsage(auth: AuthenticatedContext) {
     .limit(RECORDED_USAGE_LIMIT);
   if (reply.error) throw new ApiError("integration_unavailable");
   const jobs = verified(z.array(jobSchema).max(RECORDED_USAGE_LIMIT), reply.data);
-  if (jobs.some((job) => job.owner_id !== auth.userId) || new Set(jobs.map((job) => job.id)).size !== jobs.length)
+  if (jobs.some((job) => job.owner_id !== auth.workspaceId) || new Set(jobs.map((job) => job.id)).size !== jobs.length)
     throw new ApiError("integration_unavailable");
   const tokens = new Map<string, ReturnType<typeof recordedTokens>>();
   // A naming run records each saved round's provider usage; SQL sums them per job.
@@ -78,7 +78,7 @@ export async function listRecordedUsage(auth: AuthenticatedContext) {
     const stepReply = await auth.client
       .from("job_steps")
       .select("job_id,owner_id,project_id,state,receipt_operation:output->>operation,usage:output->usage")
-      .eq("owner_id", auth.userId)
+      .eq("owner_id", auth.workspaceId)
       .eq("state", "succeeded")
       .in(
         "job_id",
@@ -91,7 +91,7 @@ export async function listRecordedUsage(auth: AuthenticatedContext) {
       const job = jobs.find((job) => job.id === step.job_id);
       if (
         !job ||
-        step.owner_id !== auth.userId ||
+        step.owner_id !== auth.workspaceId ||
         step.project_id !== job.project_id ||
         (step.receipt_operation !== null && step.receipt_operation !== job.operation) ||
         tokens.has(step.job_id)
@@ -112,7 +112,7 @@ export async function listRecordedUsage(auth: AuthenticatedContext) {
   ]
     .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt))
     .slice(0, RECORDED_USAGE_LIMIT);
-  return verified(recordedUsageSchema, { ownerId: auth.userId, limit: RECORDED_USAGE_LIMIT, entries });
+  return verified(recordedUsageSchema, { ownerId: auth.workspaceId, limit: RECORDED_USAGE_LIMIT, entries });
 }
 
 const engineRunSchema = z.object({
@@ -133,19 +133,19 @@ async function engineNamingUsage(auth: AuthenticatedContext) {
   const reply = await auth.client
     .from("generation_runs")
     .select("id,owner_id,kind,status,finished_at")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("kind", "naming.generate")
     .eq("status", "succeeded")
     .order("finished_at", { ascending: false })
     .limit(RECORDED_USAGE_LIMIT);
   if (reply.error) throw new ApiError("integration_unavailable");
   const runs = verified(z.array(engineRunSchema).max(RECORDED_USAGE_LIMIT), reply.data);
-  if (runs.some((run) => run.owner_id !== auth.userId)) throw new ApiError("integration_unavailable");
+  if (runs.some((run) => run.owner_id !== auth.workspaceId)) throw new ApiError("integration_unavailable");
   if (!runs.length) return [];
   const outputs = await auth.client
     .from("generation_outputs")
     .select("run_id,owner_id,usage:output->usage")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .in(
       "run_id",
       runs.map((run) => run.id),
@@ -153,7 +153,7 @@ async function engineNamingUsage(auth: AuthenticatedContext) {
     .limit(RECORDED_USAGE_LIMIT * 10);
   if (outputs.error) throw new ApiError("integration_unavailable");
   const rows = verified(z.array(engineOutputSchema).max(RECORDED_USAGE_LIMIT * 10), outputs.data);
-  if (rows.some((row) => row.owner_id !== auth.userId || !runs.some((run) => run.id === row.run_id)))
+  if (rows.some((row) => row.owner_id !== auth.workspaceId || !runs.some((run) => run.id === row.run_id)))
     throw new ApiError("integration_unavailable");
   return runs.map((run) => {
     const recorded = rows

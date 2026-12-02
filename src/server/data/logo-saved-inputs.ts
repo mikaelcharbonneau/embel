@@ -201,7 +201,7 @@ export async function likedUploadReferences(
   auth: AuthenticatedContext,
   projectId: string,
 ): Promise<LogoReferenceSelection[]> {
-  const owned = { project_id: projectId, owner_id: auth.userId };
+  const owned = { project_id: projectId, owner_id: auth.workspaceId };
   const reactions = rows<{ reference_id: string; ensemble: boolean; elements: string[]; updated_at: string | null }>(
     await auth.client
       .from("identity_reference_reactions")
@@ -260,9 +260,9 @@ export async function likedUploadNotes(
 
 export async function getSavedLogoInputs(auth: AuthenticatedContext, projectId: string) {
   const project = await getProject(auth, projectId);
-  if (project.owner_id !== auth.userId || project.id !== projectId.toLowerCase()) throw new ApiError("not_found");
+  if (project.owner_id !== auth.workspaceId || project.id !== projectId.toLowerCase()) throw new ApiError("not_found");
   const inspiration = await getProjectInspiration(auth, project.id);
-  if (inspiration.ownerId !== auth.userId) throw new ApiError("not_found");
+  if (inspiration.ownerId !== auth.workspaceId) throw new ApiError("not_found");
   const references = await likedUploadReferences(auth, project.id);
   const result = deriveSavedLogoInputs(
     project,
@@ -273,7 +273,7 @@ export async function getSavedLogoInputs(auth: AuthenticatedContext, projectId: 
   // Project reads use two normal RLS queries; reject a concurrent revision change
   // rather than presenting a mixed snapshot as the current brand.
   const current = await getProject(auth, project.id);
-  if (current.owner_id !== auth.userId || current.current_revision !== project.current_revision)
+  if (current.owner_id !== auth.workspaceId || current.current_revision !== project.current_revision)
     throw new ApiError("conflict");
   return result;
 }

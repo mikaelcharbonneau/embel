@@ -9,7 +9,7 @@ import { readLogoPageQuery } from "@/server/http/logo-query";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request, context: { params: Promise<{ projectId: string; stage: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const { projectId, stage } = await context.params;
     const parsedStage = logoStageSchema.safeParse(stage);
     if (!parsedStage.success) throw new ApiError("invalid_input");

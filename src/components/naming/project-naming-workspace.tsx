@@ -150,7 +150,7 @@ function AccountProjectNaming({
       candidate: currentSelection.candidate,
       retention: overview.candidates.items.find((entry) => entry.candidate.id === currentSelection.candidate.id)
         ?.retention ?? {
-        ownerId: account.userId,
+        ownerId: account.workspaceId,
         projectId,
         candidateId: currentSelection.candidate.id,
         revision: 0,

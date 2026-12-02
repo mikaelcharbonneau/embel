@@ -14,9 +14,10 @@ import {
 } from "@/domain/attachments";
 import { contextSnapshotSchema } from "@/domain/projects";
 import type { AuthenticatedContext } from "@/server/auth/context";
+import { SIGNED_IN_PERSON } from "../../helpers/workspace-person";
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const auth = { userId: owner } as AuthenticatedContext;
+const auth = { userId: SIGNED_IN_PERSON, workspaceId: owner } as AuthenticatedContext;
 const bytes = new TextEncoder().encode("The exact frozen brief");
 const input = () => ({
   requestKey: randomUUID(),
@@ -32,7 +33,7 @@ function fixture() {
     saves = 0;
   const backend: HomeAttachmentBackend = {
     async prepare(a, i, byteLength) {
-      const existing = [...rows.values()].find((r) => r.ref.ownerId === a.userId && r.requestKey === i.requestKey);
+      const existing = [...rows.values()].find((r) => r.ref.ownerId === a.workspaceId && r.requestKey === i.requestKey);
       if (existing) {
         if (
           existing.ref.name !== i.name ||
@@ -47,7 +48,7 @@ function fixture() {
       const ref: OwnedAttachmentRef = {
         id,
         blobVersionId,
-        ownerId: a.userId,
+        ownerId: a.workspaceId,
         projectId: null,
         projectRevision: null,
         contentHash: i.contentHash,
@@ -59,7 +60,7 @@ function fixture() {
       };
       const row = {
         requestKey: i.requestKey,
-        storagePath: `${a.userId}/home/${id}/${blobVersionId}`,
+        storagePath: `${a.workspaceId}/home/${id}/${blobVersionId}`,
         ref,
         verified: false,
       };
@@ -68,19 +69,19 @@ function fixture() {
     },
     async lookup(a, key) {
       return structuredClone(
-        [...rows.values()].find((r) => r.ref.ownerId === a.userId && r.requestKey === key) ?? null,
+        [...rows.values()].find((r) => r.ref.ownerId === a.workspaceId && r.requestKey === key) ?? null,
       );
     },
     async observe(a, id, observation) {
       const r = rows.get(id)!;
-      if (r.ref.ownerId !== a.userId || observation.contentHash !== r.ref.contentHash) throw Error("owner");
+      if (r.ref.ownerId !== a.workspaceId || observation.contentHash !== r.ref.contentHash) throw Error("owner");
       r.verified = true;
       return structuredClone({ ...r.ref, projectId: null, projectRevision: null, state: "staged" as const });
     },
     async resolve(a, ids) {
       return ids.map((id) => {
         const row = rows.get(id);
-        if (!row || row.ref.ownerId !== a.userId) throw Error("missing");
+        if (!row || row.ref.ownerId !== a.workspaceId) throw Error("missing");
         return structuredClone(row);
       });
     },
@@ -95,9 +96,9 @@ function fixture() {
         return r.ref;
       });
       const result = {
-        ownerId: a.userId,
+        ownerId: a.workspaceId,
         requestKey: i.requestKey,
-        project: { id, owner_id: a.userId, ...i.project, current_revision: 1, created_at: "2026-10-07T00:00:00Z" },
+        project: { id, owner_id: a.workspaceId, ...i.project, current_revision: 1, created_at: "2026-10-07T00:00:00Z" },
         attachments,
       };
       receipts.set(i.requestKey, structuredClone(result));
@@ -144,7 +145,12 @@ describe("owner-only Home byte staging and atomic save", () => {
       status: "committed",
       receipt: ref,
     });
-    expect(await f.service.readHomeAttachmentRequest({ userId: other } as AuthenticatedContext, i.requestKey)).toEqual({
+    expect(
+      await f.service.readHomeAttachmentRequest(
+        { userId: SIGNED_IN_PERSON, workspaceId: other } as AuthenticatedContext,
+        i.requestKey,
+      ),
+    ).toEqual({
       status: "not_found",
     });
   });

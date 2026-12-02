@@ -13,7 +13,12 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   expire: vi.fn(),
   isCurrent: () => true,
-  session: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 },
+  session: {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  },
 }));
 vi.mock("@/components/workspace/account-session", () => ({
   useAccountSession: () => sessionStandIn({ session: mocks.session, isCurrent: mocks.isCurrent, expire: mocks.expire }),

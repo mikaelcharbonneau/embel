@@ -218,6 +218,10 @@ describe("cleanup job", () => {
     ).toBe(3);
     const run = vi.fn();
     const store = {
+      ownedWorkspaces: vi.fn(async () => []),
+      beginWorkspace: vi.fn(),
+      purgeWorkspace: vi.fn(async () => 0),
+      completeWorkspace: vi.fn(),
       begin: run,
       purge: vi.fn(async () => 0),
       listFiles: vi.fn(async () => []),

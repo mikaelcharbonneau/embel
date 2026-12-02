@@ -36,6 +36,34 @@ function events({ doing = "nothing", slow = false, awaitingConfirmation = false 
   return list;
 }
 
+/** Stable, like the provider's own callbacks, so effects that depend on them run once. */
+const switchWorkspace = () => ({ ok: true as const });
+const followWorkspace = () => false;
+const updateWorkspaces = () => undefined;
+const workspaceLists = new Map<
+  string,
+  readonly { id: string; name: string; role: "owner"; first: true; memberCount: 1 }[]
+>();
+function workspacesFor(id: string) {
+  let list = workspaceLists.get(id);
+  if (!list) {
+    list = [{ id, name: "My workspace", role: "owner", first: true, memberCount: 1 }];
+    workspaceLists.set(id, list);
+  }
+  return list;
+}
+
+/** The same completed session object for the same fixture object, as the provider keeps its session. */
+const completed = new WeakMap<object, object>();
+function withWorkspace(session: object, workspaceId: string) {
+  let value = completed.get(session);
+  if (!value) {
+    value = { ...session, workspaceId };
+    completed.set(session, value);
+  }
+  return value;
+}
+
 /** One mode per description, so a stand-in hands the same `activity` object to every render, as the provider does. */
 const modes = new Map<string, SessionMode>();
 function modeFor(description: SessionStandInDescription): SessionMode {
@@ -55,8 +83,17 @@ function modeFor(description: SessionStandInDescription): SessionMode {
 export function sessionStandIn<T extends object>(fixture: T & SessionStandInDescription) {
   const { doing, slow, awaitingConfirmation, ...rest } = fixture;
   const mode = modeFor({ doing, slow, awaitingConfirmation });
+  const session = (rest as { session?: { status?: string; userId?: string; workspaceId?: string } }).session;
+  // Workspaces (part 3): a ready session works in a workspace. A fixture that names none is an account from before
+  // workspaces had their own ids, whose first workspace has the account's id; workspace tests pass their own.
+  const workspaceId = session?.status === "ready" ? (session.workspaceId ?? session.userId) : undefined;
   return {
+    workspaces: workspaceId ? workspacesFor(workspaceId) : [],
+    switchWorkspace,
+    followWorkspace,
+    updateWorkspaces,
     ...(rest as Omit<T, keyof SessionStandInDescription>),
+    ...(session && workspaceId && !session.workspaceId ? { session: withWorkspace(session, workspaceId) } : {}),
     activity: mode.activity,
     awaitingConfirmation: mode.awaitingConfirmation,
     signingIn: isSigningIn(mode.activity),

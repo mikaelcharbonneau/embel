@@ -7,6 +7,7 @@ import { contextSnapshotSchema } from "@/domain/projects";
 import { AccountCopyControl } from "@/components/workspace/account-projects";
 import { accountProjectDraft, createAccountInput } from "@/components/workspace/project-draft-adapter";
 import type { VerifiedAccount } from "@/components/workspace/account-session";
+import { sessionReply } from "../helpers/session-reply";
 
 const mock = vi.hoisted(() => ({
   session: null as VerifiedAccount | { status: "signed_out"; generation: number } | null,
@@ -40,7 +41,7 @@ const project = () => ({
   created_at: when,
 });
 async function defaultFetch(path: string, init: RequestInit) {
-  if (path === "/api/session") return Response.json({ user: { id: owner } });
+  if (path === "/api/session") return Response.json(sessionReply(owner));
   if (path === "/api/projects" && init.method === "POST") return Response.json({ project: project() });
   throw new Error(`Unexpected fixture request ${path}`);
 }
@@ -62,7 +63,7 @@ beforeEach(() => {
   window.sessionStorage.clear();
   window.localStorage.clear();
   owner = crypto.randomUUID();
-  mock.session = { status: "ready", userId: owner, generation: 1 };
+  mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
   mock.current
     .mockReset()
     .mockImplementation(
@@ -187,7 +188,7 @@ describe("manual browser-to-account copy recovery", () => {
       path === "/api/session"
         ? Promise.resolve(
             failure === "wrong owner"
-              ? Response.json({ user: { id: crypto.randomUUID() } })
+              ? Response.json(sessionReply(crypto.randomUUID()))
               : new Response(null, { status: 401 }),
           )
         : defaultFetch(path, init),
@@ -212,7 +213,7 @@ describe("manual browser-to-account copy recovery", () => {
     await act(async () => stalled.resolve(Response.json({ project: project() })));
     expect(mock.push).not.toHaveBeenCalled();
     expect(host.textContent).not.toContain("Open saved project");
-    mock.session = { status: "ready", userId: owner, generation: 3 };
+    mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 3 };
     fetcher.mockImplementation(defaultFetch);
     await render();
     await click();
@@ -224,7 +225,7 @@ describe("manual browser-to-account copy recovery", () => {
   it("does not expose a previous owner's recovery destination when another account is verified", async () => {
     await render();
     await click();
-    mock.session = { status: "ready", userId: crypto.randomUUID(), generation: 2 };
+    mock.session = { status: "ready", userId: crypto.randomUUID(), workspaceId: crypto.randomUUID(), generation: 2 };
     await render();
     expect(host.textContent).not.toContain("Open saved project");
     expect(host.textContent).not.toContain("An account copy is already saved");

@@ -112,7 +112,7 @@ function OwnedProjectShell({
   account: VerifiedAccount;
   children: ReactNode;
 }) {
-  const { drafts, isCurrent, expire } = useAccountSession();
+  const { drafts, isCurrent, expire, followWorkspace } = useAccountSession();
   const pathname = usePathname();
   const workspace = useSyncExternalStore(drafts.subscribe, () => drafts.get(projectId), empty);
   const [error, setError] = useState<string | null>(null);
@@ -124,7 +124,7 @@ function OwnedProjectShell({
   const [noticesHosted, setNoticesHosted] = useState(false);
   const reportLogo = useCallback(
     (value: ProjectStageEvidence) => {
-      if (!isCurrent(account) || value.ownerId !== account.userId || value.projectId !== projectId) return;
+      if (!isCurrent(account) || value.ownerId !== account.workspaceId || value.projectId !== projectId) return;
       setLogoEvidence((previous) => (sameEvidence(previous, value) ? previous : value));
     },
     [account, projectId, isCurrent],
@@ -136,7 +136,9 @@ function OwnedProjectShell({
     })
       .then(({ project }) => {
         if (controller.signal.aborted || !isCurrent(account)) return;
-        if (project.owner_id !== account.userId || project.id !== projectId) {
+        // A brand of another of the person's workspaces: the tab moves there and this page reads it again.
+        if (project.id === projectId && followWorkspace(project.owner_id)) return;
+        if (project.owner_id !== account.workspaceId || project.id !== projectId) {
           expire(account);
           return;
         }
@@ -151,11 +153,11 @@ function OwnedProjectShell({
         else setError("We couldn’t check this brand’s latest save. Your work is kept.");
       });
     return () => controller.abort();
-  }, [account, projectId, pathname, attempt, drafts, isCurrent, expire]);
+  }, [account, projectId, pathname, attempt, drafts, isCurrent, expire, followWorkspace]);
   const live = isCurrent(account);
   const current =
     live &&
-    workspace?.ownerId === account.userId &&
+    workspace?.ownerId === account.workspaceId &&
     workspace.generation === account.generation &&
     workspace.saved.id === projectId
       ? workspace

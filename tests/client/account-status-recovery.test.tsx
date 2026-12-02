@@ -9,6 +9,7 @@ import {
   type VerifiedAccount,
 } from "@/components/workspace/account-session";
 import { SignInRequestError } from "@/components/auth/sign-in-request";
+import { sessionReply } from "../helpers/session-reply";
 
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -78,7 +79,7 @@ describe("inline account verification recovery", () => {
     expect(host.textContent).toContain("Checking your account…");
     expect(retry()).toBeUndefined();
     expect(host.querySelector('a[href="/sign-in"]')).toBeNull();
-    await resolveRead(0, Response.json({ user: { id: owner } }));
+    await resolveRead(0, Response.json(sessionReply(owner)));
     expect(host.querySelector(".e-message, .e-empty")).toBeNull();
     expect(host.textContent).toBe(`Private content for ${owner}`);
   });
@@ -107,7 +108,7 @@ describe("inline account verification recovery", () => {
       await resolveRead(1, new Response(null, { status }));
       await act(async () => retry()!.click());
       expect(reads).toHaveLength(3);
-      await resolveRead(2, Response.json({ user: { id: owner } }));
+      await resolveRead(2, Response.json(sessionReply(owner)));
       expect(host.querySelector(".e-message, .e-empty")).toBeNull();
     },
   );
@@ -127,7 +128,7 @@ describe("inline account verification recovery", () => {
   });
 
   it("fences the old owner through a failed check, explicit retry and a different verified owner", async () => {
-    await resolveRead(0, Response.json({ user: { id: owner } }));
+    await resolveRead(0, Response.json(sessionReply(owner)));
     const previous = account.session as VerifiedAccount;
     await act(async () => account.refresh());
     expect(account.isCurrent(previous)).toBe(false);
@@ -137,7 +138,7 @@ describe("inline account verification recovery", () => {
     await act(async () => retry()!.click());
     expect(reads).toHaveLength(3);
     expect(host.textContent).not.toContain("Private");
-    await resolveRead(2, Response.json({ user: { id: other } }));
+    await resolveRead(2, Response.json(sessionReply(other)));
     expect(host.textContent).toBe(`Private content for ${other}`);
     expect(host.textContent).not.toContain(owner);
   });
@@ -169,7 +170,7 @@ describe("inline account verification recovery", () => {
     });
     expect(reads).toHaveLength(2);
     expect(host.textContent).toContain("Checking your account…");
-    await resolveRead(1, Response.json({ user: { id: owner } }));
+    await resolveRead(1, Response.json(sessionReply(owner)));
     expect(host.textContent).toBe(`Private content for ${owner}`);
   });
 
@@ -190,14 +191,14 @@ describe("inline account verification recovery", () => {
     // Only an explicit check resumes, and a verified account is no longer waiting for its link.
     await act(async () => account.refresh());
     expect(reads).toHaveLength(2);
-    await resolveRead(1, Response.json({ user: { id: owner } }));
+    await resolveRead(1, Response.json(sessionReply(owner)));
     expect(host.textContent).toBe(`Private content for ${owner}`);
     expect(account.awaitingConfirmation).toBe(false);
   });
 
   // A sign-in that was not answered may have signed someone in: that is a real failed account check.
   it("does not bypass a pending sign-in and allows explicit recovery only after an unanswered one", async () => {
-    await resolveRead(0, Response.json({ user: { id: owner } }));
+    await resolveRead(0, Response.json(sessionReply(owner)));
     const attempt = deferred<void>();
     let result!: ReturnType<typeof account.signIn>;
     await act(async () => {
@@ -223,7 +224,7 @@ describe("inline account verification recovery", () => {
   });
 
   it("does not interrupt sign-out and offers explicit recovery after an unconfirmed outcome", async () => {
-    await resolveRead(0, Response.json({ user: { id: owner } }));
+    await resolveRead(0, Response.json(sessionReply(owner)));
     const pending = deferred<Response>();
     signOutResponse = pending.promise;
     let result!: ReturnType<typeof account.signOut>;
@@ -242,7 +243,7 @@ describe("inline account verification recovery", () => {
     await act(async () => retry()!.click());
     expect(reads).toHaveLength(2);
     expect(host.textContent).not.toContain(owner);
-    await resolveRead(1, Response.json({ user: { id: owner } }));
+    await resolveRead(1, Response.json(sessionReply(owner)));
     expect(host.textContent).toBe(`Private content for ${owner}`);
   });
 });

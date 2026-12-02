@@ -27,7 +27,7 @@ function ownedSummary(auth: AuthenticatedContext, projectId: string, data: unkno
   const project = projectDeletionSummarySchema.safeParse(data);
   if (!project.success) throw new ApiError("integration_unavailable");
   const p = project.data;
-  if (p.owner_id.toLowerCase() !== auth.userId.toLowerCase() || p.id.toLowerCase() !== projectId.toLowerCase())
+  if (p.owner_id.toLowerCase() !== auth.workspaceId.toLowerCase() || p.id.toLowerCase() !== projectId.toLowerCase())
     throw new ApiError("not_found");
   if (
     (p.deletion_state === "active") !== (p.deleted_at === null && p.deletion_requested_at === null) ||
@@ -95,7 +95,7 @@ export async function enrichProjectDeletionStates(auth: AuthenticatedContext, ro
   if (
     rows.length > 100 ||
     new Set(rows.map((row) => row.id.toLowerCase())).size !== rows.length ||
-    rows.some((row) => row.owner_id !== auth.userId)
+    rows.some((row) => row.owner_id !== auth.workspaceId)
   )
     throw new ApiError("integration_unavailable");
   if (!rows.length) return [];
@@ -114,7 +114,7 @@ export async function enrichProjectDeletionStates(auth: AuthenticatedContext, ro
     const state = parsed.data.find((item) => item.id.toLowerCase() === row.id.toLowerCase());
     if (
       !state ||
-      state.owner_id !== auth.userId ||
+      state.owner_id !== auth.workspaceId ||
       state.current_revision !== row.current_revision ||
       state.lifecycle_version !== row.lifecycle_version ||
       state.deleted_at !== row.deleted_at ||

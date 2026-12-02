@@ -20,6 +20,7 @@ import { planSixConcepts } from "../fixtures/logo-concept-plan";
 import { syntheticResolvedLogoConcept } from "../fixtures/logo-creation";
 import { GET } from "@/app/api/projects/[projectId]/logo/saved-inputs/route";
 import { ApiError } from "@/server/http/errors";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -48,7 +49,11 @@ function table(name: string) {
   };
   return query;
 }
-const auth = { userId: ownerId, client: { from: table } } as unknown as AuthenticatedContext;
+const auth = {
+  userId: SIGNED_IN_PERSON,
+  workspaceId: ownerId,
+  client: { from: table },
+} as unknown as AuthenticatedContext;
 const design = inspirationCatalog.find((item) => item.elements.includes("typography"))!;
 
 function fixture() {
@@ -432,11 +437,11 @@ describe("private saved logo inputs route", () => {
 
   it("cannot expose one account's sources to a different signed-in caller", async () => {
     const { project } = fixture();
-    reads.auth.mockResolvedValue({ ...auth, userId: foreignId });
+    reads.auth.mockResolvedValue({ ...auth, userId: SIGNED_IN_PERSON, workspaceId: foreignId });
     reads.project.mockResolvedValue(project);
     const response = await GET(request(), params());
     expect(response.status).toBe(404);
-    expect(reads.project).toHaveBeenCalledWith(expect.objectContaining({ userId: foreignId }), projectId);
+    expect(reads.project).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: foreignId }), projectId);
     expect(reads.inspiration).not.toHaveBeenCalled();
     const body = await response.text();
     expect(body).not.toContain(project.context.selectedName!);

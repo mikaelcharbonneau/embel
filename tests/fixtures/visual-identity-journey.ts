@@ -44,6 +44,7 @@ import {
   fixtureSystem,
 } from "../client/project-identity-fixtures";
 import { watchNormalAppErrors } from "../e2e/account-check";
+import { sessionReply } from "../helpers/session-reply";
 
 export { ownerId, projectId };
 export const directionsUrl = `/brands/account/${projectId}/logo/directions`;
@@ -387,7 +388,7 @@ export function createVisualJourneyFixture(
       if (!["GET", "HEAD"].includes(request.method())) state.mutations.push(path);
       if (path === "/api/session") {
         state.sessionReads++;
-        return json(route, { user: { id: state.owner } });
+        return json(route, sessionReply(state.owner));
       }
       if (path === "/api/account/profile")
         return json(route, {

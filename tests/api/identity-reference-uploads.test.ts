@@ -14,6 +14,7 @@ import {
 } from "../client/project-identity-fixtures";
 import { logoInputRequestSchema } from "@/features/logo-inputs/model/contracts";
 import { ApiError } from "@/server/http/errors";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const key = fixtureId(90),
   context = { params: Promise.resolve({ projectId, requestKey: key }) };
 const reference = fixtureInput().referenceSnapshot.selected[0]!.reference;
@@ -62,7 +63,7 @@ function read() {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("APP_ORIGIN", "https://fixture.test");
-  mocks.auth.mockResolvedValue({ userId: ownerId, client: { rpc: mocks.rpc } });
+  mocks.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: ownerId, client: { rpc: mocks.rpc } });
   mocks.resolve.mockResolvedValue({ inputs: { uploadLogoReference: mocks.upload, readLogoInputRequest: mocks.read } });
   mocks.rpc.mockImplementation(async (name: string, args: Record<string, unknown>) =>
     name === "prepare_shared_identity_reference_upload"
@@ -93,7 +94,7 @@ describe("Owned Identity reference bridge", () => {
     const req = new Request(read().url, { method: "POST", headers: { origin: "https://fixture.test" }, body });
     expect((await POST(req, context)).status).toBe(201);
     expect(mocks.upload).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ userId: ownerId }),
+      expect.objectContaining({ workspaceId: ownerId }),
       projectId,
       input.upload,
       bytes,
@@ -174,7 +175,7 @@ describe("Owned Identity reference bridge", () => {
     mocks.rpc.mockResolvedValue({ data: null, error: null });
     expect(await (await GET(read(), context)).json()).toEqual({ status: "upload", upload: { status: "not_found" } });
     expect(mocks.read).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ userId: ownerId }),
+      expect.objectContaining({ workspaceId: ownerId }),
       projectId,
       key,
       expect.any(AbortSignal),

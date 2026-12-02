@@ -54,7 +54,7 @@ export async function rpc<T>(
 ): Promise<T> {
   const { data, error } = await auth.client.rpc(name, args);
   if (error) throw namingDatabaseError(error);
-  return stored(schema, normalizeNamingRows(data, auth.userId));
+  return stored(schema, normalizeNamingRows(data, auth.workspaceId));
 }
 
 /** Every entry must be one of this project's generated names. */
@@ -68,9 +68,9 @@ export function verifyFeed(
   for (const row of feed.entries) {
     const { candidate, retention } = row.entry;
     if (
-      candidate.ownerId !== auth.userId ||
+      candidate.ownerId !== auth.workspaceId ||
       candidate.projectId !== projectId ||
-      retention.ownerId !== auth.userId ||
+      retention.ownerId !== auth.workspaceId ||
       retention.projectId !== projectId ||
       retention.candidateId !== candidate.id
     )

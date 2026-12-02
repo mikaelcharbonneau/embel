@@ -14,6 +14,7 @@ import {
   type AssetRecord,
   type AssetVersionDetail,
 } from "../../src/domain/asset-library";
+import { signedInSession } from "./account-check";
 
 // Synthetic account fixtures. These tests do not call a provider, database or storage service.
 const id = (n: number) => `30000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -178,7 +179,7 @@ async function setup(page: Page, existing?: Fixture) {
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url()),
       method = route.request().method();
-    if (url.pathname === "/api/session") return json(route, { user: { id: fixture.owner } });
+    if (url.pathname === "/api/session") return json(route, signedInSession(fixture.owner));
     if (url.pathname === "/api/projects")
       return json(route, { projects: [project(2), project(3)] }, fixture.projectsStatus);
     if (/\/preview$/.test(url.pathname))

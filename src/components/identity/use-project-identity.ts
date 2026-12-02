@@ -95,7 +95,7 @@ export function useProjectIdentity(
   const account = useAccountSession(),
     { session, isCurrent, expire, drafts, identityDrafts } = account;
   const verified = session.status === "ready" ? session : null;
-  const scope = verified ? `${verified.userId}:${verified.generation}:${projectId}` : "";
+  const scope = verified ? `${verified.workspaceId}:${verified.generation}:${projectId}` : "";
   const client = useMemo(
     () => (session.status === "ready" ? createAccountIdentityClient(session, projectId, isCurrent, expire) : null),
     [session, projectId, isCurrent, expire],
@@ -180,7 +180,7 @@ export function useProjectIdentity(
   const hintValid =
     referenceState &&
     verified &&
-    referenceState.ownerId === verified.userId &&
+    referenceState.ownerId === verified.workspaceId &&
     referenceState.projectId === projectId &&
     referenceState.generation === verified.generation;
   const referencesPending = Boolean(
@@ -218,14 +218,14 @@ export function useProjectIdentity(
   );
   const retained = useSyncExternalStore(
     identityDrafts.subscribe,
-    () => (verified ? identityDrafts.list(verified.userId, projectId) : emptyDrafts),
+    () => (verified ? identityDrafts.list(verified.workspaceId, projectId) : emptyDrafts),
     () => emptyDrafts,
   );
   const preferenceDraft =
     retained.find((draft): draft is IdentityPreferenceDraft => draft.kind === "preferences") ?? null;
   const strategyDirty = Boolean(
     verified &&
-    strategyDraft?.ownerId === verified.userId &&
+    strategyDraft?.ownerId === verified.workspaceId &&
     (strategyDraft.conflict || accountDraftChanged(strategyDraft)),
   );
   const preferencesDirty = Boolean(preferenceDraft && identityDraftChanged(preferenceDraft));
@@ -303,7 +303,7 @@ export function useProjectIdentity(
     const baseline = overview.preferences?.preferences ?? initialIdentityPreferences(overview.project.context);
     return {
       kind: "preferences",
-      ownerId: verified.userId,
+      ownerId: verified.workspaceId,
       projectId,
       baselineRevision: overview.preferences?.revision ?? 0,
       baseline,
@@ -501,7 +501,7 @@ export function useProjectIdentity(
     if (found?.kind === "component") return found;
     const key = {
       kind: "component" as const,
-      ownerId: verified.userId,
+      ownerId: verified.workspaceId,
       projectId,
       baseSystemVersionId: system.id,
       pending: null,
@@ -527,7 +527,7 @@ export function useProjectIdentity(
     if (!valid() || !system || !verified || shown.pending) return;
     identityDrafts.remove({
       kind: "component",
-      ownerId: verified.userId,
+      ownerId: verified.workspaceId,
       projectId,
       baseSystemVersionId: system.id,
       component,

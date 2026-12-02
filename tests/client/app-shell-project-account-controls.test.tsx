@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/workspace/app-shell";
 import { useAccountSession } from "@/components/workspace/account-session";
 import { DEFAULT_PROFILE_VALUES } from "@/domain/account-profile";
+import { sessionReply } from "../helpers/session-reply";
 
 const route = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => route.pathname,
+  useRouter: () => ({ push: () => undefined, replace: () => undefined, prefetch: () => undefined }),
   useSelectedLayoutSegment: () => null,
   useSelectedLayoutSegments: () => [],
 }));
@@ -134,7 +136,7 @@ beforeEach(() => {
   });
   route.pathname = `/brands/account/${project}`;
   currentOwner = owner;
-  sessionRead = async () => Response.json({ user: { id: currentOwner } });
+  sessionRead = async () => Response.json(sessionReply(currentOwner));
   jobsRead = async () => activity(currentOwner, `Private activity for ${currentOwner}`);
   billingRead = async () => billing(currentOwner === owner ? 112 : 40);
   fetcher = vi.fn(async (path: string) => {
@@ -347,7 +349,7 @@ describe("project account and activity controls", () => {
     expect(row("Check account")).toBeNull();
     expect(summary()?.textContent).toBe("Checking your account…");
     expect(trigger().getAttribute("aria-busy")).toBe("true");
-    await act(async () => retry.resolve(Response.json({ user: { id: owner } })));
+    await act(async () => retry.resolve(Response.json(sessionReply(owner))));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2);
     });
@@ -430,7 +432,7 @@ describe("project account and activity controls", () => {
     expect(credits()).toBeNull();
 
     currentOwner = other;
-    await act(async () => recheck.resolve(Response.json({ user: { id: other } })));
+    await act(async () => recheck.resolve(Response.json(sessionReply(other))));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2);
     });

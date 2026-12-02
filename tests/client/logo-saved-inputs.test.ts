@@ -433,7 +433,7 @@ describe("saved logo inputs transport", () => {
       seen: string[] = [];
     let response = f.source;
     const client = createAccountLogoClient(
-      { status: "ready", userId: f.ownerId, generation: 1 },
+      { status: "ready", userId: f.ownerId, workspaceId: f.ownerId, generation: 1 },
       f.projectId,
       () => true,
       vi.fn(),

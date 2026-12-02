@@ -31,7 +31,12 @@ vi.mock("@/components/workspace/project-progress", () => ({ useProjectProgress: 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/components/naming/project-naming-workspace", () => ({ ProjectNamingWorkspace: () => null }));
 
-const account = { status: "ready" as const, userId: "aaaaaaaa-4444-4444-8444-444444444444", generation: 1 };
+const account = {
+  status: "ready" as const,
+  userId: "aaaaaaaa-4444-4444-8444-444444444444",
+  workspaceId: "aaaaaaaa-4444-4444-8444-444444444444",
+  generation: 1,
+};
 const projectId = "bbbbbbbb-4444-4444-8444-444444444444",
   when = "2026-12-01T10:00:00Z";
 let root: Root, host: HTMLDivElement, workspace: AccountWorkspace, saveLabel: string;

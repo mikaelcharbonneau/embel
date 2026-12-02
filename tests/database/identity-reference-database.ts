@@ -173,5 +173,5 @@ export function referenceDalAuth(db: TestDatabase, owner = OWNER_A): Authenticat
       }
     },
   };
-  return { userId: owner, client } as unknown as AuthenticatedContext;
+  return { userId: owner, workspaceId: owner, client } as unknown as AuthenticatedContext;
 }

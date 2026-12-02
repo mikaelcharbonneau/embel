@@ -41,7 +41,7 @@ export const parseIdentityDirectionsRun = (
   projectId: string,
 ): IdentityDirectionsRun => {
   const run = runRowSchema.safeParse(value);
-  if (!run.success || run.data.owner_id !== auth.userId || run.data.project_id !== projectId)
+  if (!run.success || run.data.owner_id !== auth.workspaceId || run.data.project_id !== projectId)
     throw new ApiError("integration_unavailable");
   return {
     id: run.data.id,
@@ -61,7 +61,7 @@ export async function findIdentityDirectionsRun(
   let query = auth.client
     .from("generation_runs")
     .select("id,owner_id,project_id,kind,status,workflow_run_id,created_at,input")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .eq("kind", IDENTITY_DIRECTIONS_KIND);
   query =

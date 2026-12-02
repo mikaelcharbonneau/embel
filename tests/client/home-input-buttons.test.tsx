@@ -11,7 +11,12 @@ import { createHomeInputSession } from "@/features/home-inputs/home-input-sessio
 
 // The attach and dictate buttons of the Home prompt box: each acts on one press, with no panel to open first.
 
-const account: VerifiedAccount = { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 };
+const account: VerifiedAccount = {
+  status: "ready",
+  userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  generation: 1,
+};
 const policy: AttachmentPolicy = { ...PROPOSED_HOME_ATTACHMENT_POLICY, allowedMimeTypes: ["text/plain", "image/png"] };
 const silentVoice = {
   availability: vi.fn(async () => ({ status: "unavailable" as const, reason: "Synthetic voice unavailable" })),

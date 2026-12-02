@@ -16,7 +16,7 @@ export const logoBytes = Uint8Array.from(
   Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV1sAAAAASUVORK5CYII=", "base64"),
 );
 export const boardBytes = Uint8Array.from(logoBytes);
-export const account = { status: "ready" as const, userId: fixtureOwner, generation: 1 };
+export const account = { status: "ready" as const, userId: fixtureOwner, workspaceId: fixtureOwner, generation: 1 };
 export const projectId = fixtureProject;
 export function brandAssetFixture(design: Partial<BrandBoardApplicationDesign> = {}, name = "Northline") {
   const original = fixtureSystem(fixtureInput({ name }));

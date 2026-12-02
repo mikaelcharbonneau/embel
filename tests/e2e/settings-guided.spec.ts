@@ -1,10 +1,11 @@
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { signedInSession } from "./account-check";
 
 const owner = "aaaaaaaa-1111-4111-8111-111111111111";
 const other = "bbbbbbbb-1111-4111-8111-111111111111";
-const labels = ["Account", "Usage"];
+const labels = ["Account", "Workspace", "Usage"];
 async function open(page: Page, authenticated = false, fullName = "", path = "/settings") {
   const paths: { path: string; method: string }[] = [];
   const errors: string[] = [];
@@ -13,7 +14,7 @@ async function open(page: Page, authenticated = false, fullName = "", path = "/s
     const request = route.request(),
       path = new URL(request.url()).pathname;
     paths.push({ path, method: request.method() });
-    if (path === "/api/session" && authenticated) return route.fulfill({ json: { user: { id: owner } } });
+    if (path === "/api/session" && authenticated) return route.fulfill({ json: signedInSession(owner) });
     if (path === "/api/account/profile" && authenticated)
       return route.fulfill({
         json: {
@@ -37,7 +38,7 @@ async function tab(page: Page, label: string) {
 }
 const usageStatus = (page: Page) => page.locator('.recorded-usage [role="status"]').first();
 
-test("Account and Usage are the only tabs, use honest states and trigger no mutations", async ({ page }) => {
+test("Account, Workspace and Usage are the only tabs, use honest states and trigger no mutations", async ({ page }) => {
   const state = await open(page);
   await expect(page.getByRole("tab")).toHaveText(labels);
   await expect(page.getByText("Sign in to edit your profile and preferences.", { exact: true })).toBeVisible();
@@ -84,7 +85,7 @@ test("keyboard navigation wraps and exposes one tab stop", async ({ page }) => {
   await expect(account).toBeFocused();
   expect(await page.locator('[role="tab"][tabindex="0"]').count()).toBe(1);
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tabpanel")).toHaveAccessibleName("Usage");
+  await expect(page.getByRole("tabpanel")).toHaveAccessibleName("Workspace");
 });
 
 test("Account sign-out reuses browser sign-out and keeps a failed sign-out visible until retry", async ({ page }) => {

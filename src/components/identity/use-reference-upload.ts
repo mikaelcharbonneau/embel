@@ -39,7 +39,7 @@ export function useReferenceUpload({
   );
   const retained = useSyncExternalStore(
     identityDrafts.subscribe,
-    () => identityDrafts.referenceUpload(account.userId, projectId),
+    () => identityDrafts.referenceUpload(account.workspaceId, projectId),
     () => null,
   );
   const active = useRef<AbortController | null>(null);
@@ -66,7 +66,7 @@ export function useReferenceUpload({
       JSON.stringify(entry.reference.tags) !== JSON.stringify(original.input.metadata.tags)
     )
       throw new Error("Reference receipt mismatch");
-    identityDrafts.resolveReferenceUpload(account.userId, projectId, original.input.upload.requestKey);
+    identityDrafts.resolveReferenceUpload(account.workspaceId, projectId, original.input.upload.requestKey);
     setRetry(null);
     setNotice("Reference saved. Choose Ensemble or individual elements to use it in your next system.");
     onSaved();
@@ -118,7 +118,7 @@ export function useReferenceUpload({
         setNotice("Check the attribution, source URL and permission declaration before uploading.");
         return false;
       }
-      const original = { ownerId: account.userId, projectId, input: parsed.data, file };
+      const original = { ownerId: account.workspaceId, projectId, input: parsed.data, file };
       if (!identityDrafts.retainReferenceUpload(original)) {
         setNotice(
           "The file could not be retained safely. Use a PNG, JPEG or WebP up to 32 MiB and resolve pending uploads first.",
@@ -164,7 +164,7 @@ export function useReferenceUpload({
       if (!identity.current()) return false;
       if (!result || signal.aborted) throw new Error("Upload cancellation unconfirmed");
       if (result.status === "rejected") {
-        identityDrafts.resolveReferenceUpload(account.userId, projectId, retained.input.upload.requestKey);
+        identityDrafts.resolveReferenceUpload(account.workspaceId, projectId, retained.input.upload.requestKey);
         setNotice(
           "The original upload is cancelled. You can review the form and upload again using the latest saved project.",
         );
@@ -180,7 +180,7 @@ export function useReferenceUpload({
   }
   function discardRejected() {
     if (!retained) return;
-    identityDrafts.resolveReferenceUpload(account.userId, projectId, retained.input.upload.requestKey);
+    identityDrafts.resolveReferenceUpload(account.workspaceId, projectId, retained.input.upload.requestKey);
     setRetry(null);
     setNotice("The rejected upload has been discarded. Your saved references are unchanged.");
   }

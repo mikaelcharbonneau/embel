@@ -12,7 +12,7 @@ export async function POST(request: Request, context: { params: Promise<{ projec
     const body = await readJson(request, screeningCheckInputSchema, 8192);
     return privateJson(
       await checkProjectScreening(
-        await getAuthenticatedContext(),
+        await getAuthenticatedContext({ projectId: (await context.params).projectId }),
         (await context.params).projectId,
         body,
         request.signal,

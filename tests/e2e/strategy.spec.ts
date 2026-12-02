@@ -1,5 +1,5 @@
 import { expectProjectCanvas } from "./project-canvas-contract";
-import { sidebar } from "./account-check";
+import { sidebar, signedInSession } from "./account-check";
 import { expect, test, type Page, type Route, type TestInfo } from "@playwright/test";
 import { accountProjectSchema, type AccountProject } from "../../src/domain/project-api";
 import { contextSnapshotSchema } from "../../src/domain/projects";
@@ -114,7 +114,7 @@ async function account(page: Page) {
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path === "/api/session") return reply(route, { user: { id: owner } });
+    if (path === "/api/session") return reply(route, signedInSession(owner));
     if (path === `/api/projects/${id}/strategy` && request.method() === "GET")
       return reply(route, {
         availability: { status: "unavailable", operations: [], reason: "runtime_disabled" },

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createAccountLogoClient } from "@/components/identity/account-logo-client";
 import type { IdentityAssetReceipt } from "@/domain/logo-deliverables";
 const id = (n: number) => `96000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const account = { status: "ready" as const, userId: id(1), generation: 1 };
+const account = { status: "ready" as const, userId: id(1), workspaceId: id(1), generation: 1 };
 const file: IdentityAssetReceipt = {
   id: id(3),
   reference: {
