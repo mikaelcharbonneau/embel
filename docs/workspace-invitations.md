@@ -37,7 +37,7 @@ workspace's plan is its credit account's (`credit_accounts.plan_id`), Free when 
 | Make or replace the invite link | Owner | `POST /api/workspaces/[workspaceId]/invitations/link` `{}` |
 | Cancel an invitation or turn off the link | Owner | `DELETE /api/workspaces/[workspaceId]/invitations/[invitationId]` |
 | Remove a member (never the owner) | Owner | `DELETE /api/workspaces/[workspaceId]/members/[userId]` |
-| Leave (not the owner: transfer first) | Member | `DELETE /api/workspaces/[workspaceId]/members/[their own id]` |
+| Leave (not the owner: transfer first; never the only workspace) | Member | `DELETE /api/workspaces/[workspaceId]/members/[their own id]` |
 | See an invitation before signing in | Anyone with the token | `POST /api/invitations/preview` `{ token }` |
 | Accept | Signed in, confirmed email | `POST /api/invitations/accept` `{ token }` |
 
@@ -45,6 +45,16 @@ The workspace comes from the path; the database checks membership and ownership.
 for an owner action, or anyone outside the workspace, is told "not found". Writes check the app's
 origin and the `X-Embel-Account` person fence. Removing or leaving takes effect at once; brands,
 files and runs the person made stay in the workspace.
+
+**Everyone keeps a workspace.** A person with no workspace can't use the app (`/api/session` answers
+409), so nobody can leave their only workspace (`last_workspace`; it can happen only after their own
+first workspace was transferred away). The owner can always remove a member; someone removed from
+their only workspace gets a new, empty "My workspace" of their own (part 3's first-workspace rule; the
+Free plan's monthly credits only if they never had them).
+
+After removing someone, the section reads the person's workspace list again (member counts in the
+switcher). After leaving, the tab moves to where the person is now (`GET /api/workspaces` without a
+workspace header, then part 3's `updateWorkspaces`) and Projects opens.
 
 ## Tokens
 
@@ -83,8 +93,9 @@ the workspace" is said only for the workspace's own members, whom the owner alre
    calls never see invitations.
 3. Signed out: **Sign in** or **Create account**. Sign-in (email or Google, Apple, ChatGPT) then lands
    on `/invite` instead of Projects; `/invite` is an allowed provider destination.
-4. Signed in: **Accept**. Joining makes the workspace the person's current one; the page then switches
-   the session to it and opens Projects. The kept token is forgotten.
+4. Signed in: **Accept**. Joining makes the workspace the person's current one; the page reads the
+   workspace list, moves the session into the joined workspace (part 3's `updateWorkspaces`) and opens
+   Projects. The kept token is forgotten.
 5. Truthful states: expired, cancelled, already used, workspace full, unknown link, and a wrong
    account ("sent to j•••@e•••.com", with Sign out, the invitation kept).
 
@@ -115,8 +126,22 @@ The routes that create invitations and accept one are in BotID's list
 - Server: `src/server/workspaces/members.ts`, `src/server/email/invitation-email.ts`, routes under
   `src/app/api/workspaces/[workspaceId]/{members,invitations}` and `src/app/api/invitations`.
 - Browser: `src/components/workspaces/workspace-members-section.tsx` (Workspace settings),
-  `workspace-members-client.ts`, `src/app/invite/page.tsx`, `src/components/invitations/`.
+  `workspace-members-client.ts`, `src/app/invite/page.tsx`, `src/components/invitations/`. Settings
+  mounts the section through the panel's render prop:
+  `<WorkspaceSettingsPanel members={(props) => <WorkspaceMembersSection {...props} />} />` in
+  `src/components/workspace/settings-workspace.tsx`.
 - Tests: `tests/database/workspace-invitations.test.ts`, `tests/api/workspace-members-routes.test.ts`,
   `tests/server/workspace-invitations.test.ts`, `tests/client/workspace-members-section.test.tsx`,
   `tests/client/invitation-page.test.tsx`, `tests/client/pending-invitation.test.ts`,
-  `tests/e2e/invite.spec.ts` (stubbed). The full invite → email → accept journey with Mailpit is part 7.
+  `tests/e2e/invite.spec.ts` (stubbed), and part 2's `workspace-scan` and `workspace-isolation` tests
+  through `scripts/db/person-functions/part5.mjs`. The full invite → email → accept journey with
+  Mailpit is part 7.
+
+## Release
+
+1. Apply `20261202130000_workspace_invitations.sql` (after parts 2 and 3's migrations), then deploy the
+   code: the routes call its functions. The migration replaces `public.account_deletion_purge` (part
+   3's body plus two statements); a later part that replaces the purge again must keep them.
+2. Add the two WAF rules in [security-rate-limits.md](security-rate-limits.md#workspace-invitations-two-more-rules).
+3. Email: `RESEND_API_KEY` is already set on Vercel Production; previews never send (the owner gets the
+   invitation's link to pass on instead).

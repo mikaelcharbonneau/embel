@@ -120,6 +120,7 @@ Details in [workspace-invitations.md](workspace-invitations.md).
   inviting, making a link and accepting, under the lock `embel_workspace_members:<workspace>`.
 - **Owner:** invite by email, make, replace or turn off the link, cancel invitations, remove members.
   **Member:** see the others (names and emails), leave. The owner can neither leave nor be removed.
+  Nobody leaves their only workspace; someone removed from their only one gets a new, empty workspace.
 - **Accepting** needs a signed-in account whose confirmed email matches an email invitation, and makes
   the workspace the person's current one. The accept page works before sign-in through a server-only
   preview and keeps the invitation through sign-in or account creation.
