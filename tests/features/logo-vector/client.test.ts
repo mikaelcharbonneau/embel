@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAccountLogoClient } from "../../../src/components/identity/account-logo-client";
 import { createVectorHttpFixture, source } from "./http-fixture";
-const account = { status: "ready" as const, userId: source.input.ownerId, generation: 1 };
+const account = {
+  status: "ready" as const,
+  userId: source.input.ownerId,
+  workspaceId: source.input.ownerId,
+  generation: 1,
+};
 describe("owned saved-vector geometry client reader", () => {
   afterEach(() => vi.restoreAllMocks());
   it("resolves bounded inspected vector detail", async () => {

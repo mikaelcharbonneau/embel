@@ -32,7 +32,7 @@ const id = (n: number) => `30000000-0000-4000-8000-${String(n).padStart(12, "0")
 const owner = id(1),
   projectId = id(2),
   otherProject = id(3);
-const account: VerifiedAccount = { status: "ready", userId: owner, generation: 1 };
+const account: VerifiedAccount = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
 const baseQuery: AssetLibraryQuery = { tab: "my_selection", limit: 40 };
 function item(n: number, overrides: Partial<AssetLibraryItem["asset"]> = {}): AssetLibraryItem {
   const createdAt = new Date(Date.UTC(2026, 9, 1, 0, n)).toISOString();
@@ -480,7 +480,7 @@ describe("private query and request fencing", () => {
     await act(async () => library.refresh());
     await resolveRead(0);
     const staleReply = pageFor(rows, pendingReads[1]!.query);
-    await render({ status: "ready", userId, generation: 2 });
+    await render({ status: "ready", userId, workspaceId: userId, generation: 2 });
     expect(library.page).toBeNull();
     expect(pendingReads[1]!.signal.aborted).toBe(true);
     rows = [item(1, { ownerId: userId })];
@@ -502,7 +502,7 @@ describe("private query and request fencing", () => {
     });
     const reply = applyWrite(pendingWrites[0]!);
     rows = [item(1, { ownerId: id(99) })];
-    await render({ status: "ready", userId: id(99), generation: 2 });
+    await render({ status: "ready", userId: id(99), workspaceId: id(99), generation: 2 });
     const current = library.page;
     await act(async () => {
       pendingWrites[0]!.resolve(reply);

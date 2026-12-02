@@ -33,7 +33,7 @@ vi.mock("@/components/workspace/account-api", async (importOriginal) => ({
   accountRequest: (...args: unknown[]) => mock.project(...args),
 }));
 
-const account: VerifiedAccount = { status: "ready", userId: id(1), generation: 1 };
+const account: VerifiedAccount = { status: "ready", userId: id(1), workspaceId: id(1), generation: 1 };
 const project = (n: number): LifecycleProject => ({
   id: id(10 + n),
   owner_id: id(1),

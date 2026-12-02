@@ -26,7 +26,7 @@ import { nameIdentityKey, namingStrategyBasis, namingStrategyKey } from "@/domai
 import { contextSnapshotSchema } from "@/domain/projects";
 
 const id = (n: number) => `c0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const account = { userId: id(1), generation: 1 },
+const account = { userId: id(1), workspaceId: id(1), generation: 1 },
   projectId = id(2),
   runId = id(3),
   jobId = id(4);

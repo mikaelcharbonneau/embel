@@ -8,6 +8,7 @@ import { DEFAULT_PROFILE_VALUES } from "@/domain/account-profile";
 import { ProjectAccountState, ProjectUnavailable } from "@/components/workspace/project-page-state";
 import { projectDocumentTitle, useProjectHeader } from "@/components/journey/project-header";
 import type { JourneyStepView } from "@/domain/journey";
+import { sessionReply } from "../helpers/session-reply";
 
 function BrandHeader({ projectId }: { projectId: string }) {
   useProjectHeader({
@@ -24,6 +25,7 @@ function BrandHeader({ projectId }: { projectId: string }) {
 const route = vi.hoisted(() => ({ pathname: "/", auth: null as string | null, background: [] as string[] }));
 vi.mock("next/navigation", () => ({
   usePathname: () => route.pathname,
+  useRouter: () => ({ push: () => undefined, replace: () => undefined, prefetch: () => undefined }),
   useSelectedLayoutSegment: () => route.auth,
   useSelectedLayoutSegments: () => route.background,
 }));
@@ -115,7 +117,7 @@ beforeEach(() => {
   );
   Object.assign(route, { pathname: "/", auth: null, background: [] });
   profileRead = null;
-  sessionRead = async () => Response.json({ user: { id: owner } });
+  sessionRead = async () => Response.json(sessionReply(owner));
   fetcher = vi.fn(async (path: string) => {
     if (path === "/api/session") return sessionRead();
     if (path === "/api/billing")
@@ -183,8 +185,9 @@ describe("persistent workspace shell", () => {
       expect(document.activeElement).toBe(links[1]);
       expect(account.session.generation).toBe(generation);
     }
-    // No Tools page and no workspace switcher until those exist.
-    expect(frame.textContent).not.toMatch(/Tools|workspace/i);
+    // No Tools page until it exists; the workspace switcher sits under the brand.
+    expect(frame.textContent).not.toMatch(/Tools/i);
+    expect(frame.querySelector("[data-workspace-switcher]")?.textContent).toContain("My workspace");
     expect(sessionCalls()).toHaveLength(1);
   });
 
@@ -376,7 +379,7 @@ describe("persistent workspace shell", () => {
     expect(host.textContent).not.toContain("Sign in");
     expect(host.textContent).not.toContain("Private fixture");
     expect(host.querySelector('header a[href="/sign-in"]')).toBeNull();
-    await act(async () => initial.resolve(Response.json({ user: { id: owner } })));
+    await act(async () => initial.resolve(Response.json(sessionReply(owner))));
     await until(() => expect(avatar().textContent).toBe("PN"));
     expect(trigger()).toBe(button);
     expect(button.hasAttribute("aria-busy")).toBe(false);

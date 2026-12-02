@@ -4,7 +4,7 @@ import { createAccountLogoClient } from "../../src/components/identity/account-l
 import { createVectorHttpFixture, ownerId, projectId } from "../features/logo-vector/http-fixture";
 import type { AssetVersionReference } from "../../src/domain/asset-library";
 
-const account = { status: "ready" as const, userId: ownerId, generation: 1 };
+const account = { status: "ready" as const, userId: ownerId, workspaceId: ownerId, generation: 1 };
 const link = (asset: AssetVersionReference, mimeType: string) => ({
   url: "https://private-storage.example/signed-file?download=logo",
   versionId: asset.versionId,

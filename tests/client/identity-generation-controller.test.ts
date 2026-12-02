@@ -49,7 +49,7 @@ function setup() {
   const memory = createIdentityDraftMemory(),
     canStart = vi.fn(() => true);
   const controller = createIdentityGenerationController({
-    account: { status: "ready", userId: ownerId, generation: 1 },
+    account: { status: "ready", userId: ownerId, workspaceId: ownerId, generation: 1 },
     projectId,
     client,
     memory,
@@ -86,7 +86,7 @@ describe("Identity generation immutable request lifecycle", () => {
     expect(f.memory.hasUnsaved()).toBe(true);
     f.controller.dispose();
     const recovered = createIdentityGenerationController({
-      account: { status: "ready", userId: ownerId, generation: 2 },
+      account: { status: "ready", userId: ownerId, workspaceId: ownerId, generation: 2 },
       projectId,
       client: f.client,
       memory: f.memory,

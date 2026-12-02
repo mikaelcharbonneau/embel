@@ -32,7 +32,12 @@ vi.mock("@/components/inspiration/inspiration-workspace", () => ({
   InspirationWorkspace: () => <article data-inspiration />,
 }));
 
-const account = { status: "ready" as const, userId: "aaaaaaaa-3333-4333-8333-333333333333", generation: 1 };
+const account = {
+  status: "ready" as const,
+  userId: "aaaaaaaa-3333-4333-8333-333333333333",
+  workspaceId: "aaaaaaaa-3333-4333-8333-333333333333",
+  generation: 1,
+};
 const projectId = "bbbbbbbb-3333-4333-8333-333333333333",
   when = "2026-11-14T10:00:00Z";
 const question = "Why does this personality fit Cedar?";

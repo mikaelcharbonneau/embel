@@ -533,15 +533,13 @@ export function createIdentityTransactionService(factory: IdentityConnectionFact
       projectId: string,
       value: unknown,
       signal?: AbortSignal,
-    ) =>
-      run("selection", auth, projectId, value, signal) as Promise<SelectIdentitySystemResponse>,
+    ) => run("selection", auth, projectId, value, signal) as Promise<SelectIdentitySystemResponse>,
     refine: (
       auth: Pick<AuthenticatedContext, "userId" | "workspaceId">,
       projectId: string,
       value: unknown,
       signal?: AbortSignal,
-    ) =>
-      run("refinement", auth, projectId, value, signal) as Promise<IdentityRefinementResponse>,
+    ) => run("refinement", auth, projectId, value, signal) as Promise<IdentityRefinementResponse>,
   };
 }
 /** Production has no approved connection capability. No env lookup or worker reuse. */

@@ -59,7 +59,7 @@ const mutations = () => fetcher.mock.calls.filter(([, init]) => init.method !== 
 beforeEach(() => {
   vi.useFakeTimers();
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  mock.session = { status: "ready", userId: crypto.randomUUID(), generation: 1 };
+  mock.session = { status: "ready", userId: crypto.randomUUID(), workspaceId: crypto.randomUUID(), generation: 1 };
   mock.memory = createAccountDraftMemory();
   mock.editor = null;
   mock.current
@@ -72,7 +72,7 @@ beforeEach(() => {
   mock.refresh.mockReset();
   project = accountProjectSchema.parse({
     id: projectId,
-    owner_id: mock.session.userId,
+    owner_id: mock.session.workspaceId,
     title: "Project recovery fixture",
     scope: "complete_brand",
     current_revision: 1,
@@ -322,7 +322,7 @@ describe("saved-project HTTP recovery", () => {
   it("cancels a delayed autosave when the verified account changes", async () => {
     await render();
     await act(async () => mock.editor!.storage.onUpdate({ description: "Private pending edit" }));
-    mock.session = { status: "ready", userId: crypto.randomUUID(), generation: 2 };
+    mock.session = { status: "ready", userId: crypto.randomUUID(), workspaceId: crypto.randomUUID(), generation: 2 };
     await render();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2_000);

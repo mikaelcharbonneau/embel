@@ -8,7 +8,7 @@ import { AssetsWorkspace } from "@/components/assets/assets-workspace";
 import type { useAssetLibrary } from "@/components/assets/use-asset-library";
 
 const fixture = vi.hoisted(() => ({
-  session: { status: "ready", userId: "fixture-owner", generation: 1 },
+  session: { status: "ready", userId: "fixture-owner", workspaceId: "fixture-owner", generation: 1 },
   library: null as unknown as ReturnType<typeof useAssetLibrary>,
   useLibrary: vi.fn(),
 }));
@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   fetcher = vi.fn();
   vi.stubGlobal("fetch", fetcher);
-  fixture.session = { status: "ready", userId: "fixture-owner", generation: 1 };
+  fixture.session = { status: "ready", userId: "fixture-owner", workspaceId: "fixture-owner", generation: 1 };
   fixture.useLibrary.mockClear();
   fixture.library = {
     query: { tab: "my_selection" },

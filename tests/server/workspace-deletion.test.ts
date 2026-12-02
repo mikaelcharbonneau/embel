@@ -173,7 +173,10 @@ describe("the owner deletes a workspace", () => {
       expect(f.calls).toEqual([`request_workspace_deletion:${W}`]);
     }
     const f = fakes();
-    f.admin.rpc.mockImplementationOnce(async () => ({ data: null, error: { code: "PRIVATE", message: "secret" } }));
+    f.admin.rpc.mockImplementationOnce((async () => ({
+      data: null,
+      error: { code: "PRIVATE", message: "secret" },
+    })) as unknown as Parameters<typeof f.admin.rpc.mockImplementationOnce>[0]);
     await expect(deleteOwnedWorkspace(f.client as never, W, f.admin as never, f.cancelBilling)).rejects.toMatchObject({
       code: "workspace_deletion_incomplete",
     });

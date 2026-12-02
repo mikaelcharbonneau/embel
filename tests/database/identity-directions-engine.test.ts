@@ -872,7 +872,11 @@ describe("identity directions engine with the selected-logo board packet", () =>
         { roleName: role, roleOid: oid, host: "inert", port: 5432, tls: true, user: role, password: "inert" },
         "https://fricsfwqibyhemknqgyf.supabase.co",
       );
-      return createIdentityTransactionService(factory).select({ userId: p.owner }, p.projectId, request);
+      return createIdentityTransactionService(factory).select(
+        { userId: p.owner, workspaceId: p.owner },
+        p.projectId,
+        request,
+      );
     });
   }
 });

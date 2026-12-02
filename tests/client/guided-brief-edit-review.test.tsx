@@ -35,7 +35,12 @@ vi.mock("@/components/workspace/use-strategy-jobs", async () => {
 });
 
 const when = "2026-11-14T00:00:00Z";
-const account = { status: "ready" as const, userId: crypto.randomUUID(), generation: 1 };
+const account = {
+  status: "ready" as const,
+  userId: crypto.randomUUID(),
+  workspaceId: crypto.randomUUID(),
+  generation: 1,
+};
 /** Personality is confirmed: the conversation is at Slogan and shows the names. */
 function fixture(change: (context: Record<string, unknown> & { intake: Record<string, unknown> }) => void = () => {}) {
   const context = {
@@ -59,7 +64,7 @@ function fixture(change: (context: Record<string, unknown> & { intake: Record<st
   change(context);
   return accountProjectSchema.parse({
     id: crypto.randomUUID(),
-    owner_id: account.userId,
+    owner_id: account.workspaceId,
     scope: "complete_brand",
     title: "Brief edit fixture",
     current_revision: 5,
@@ -71,7 +76,13 @@ async function mount(saved: ReturnType<typeof fixture>) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const restore = installDialogMethods();
   const state: { workspace: AccountWorkspace } = {
-    workspace: { ownerId: account.userId, generation: 1, saved, draft: accountProjectDraft(saved), conflict: false },
+    workspace: {
+      ownerId: account.workspaceId,
+      generation: 1,
+      saved,
+      draft: accountProjectDraft(saved),
+      conflict: false,
+    },
   };
   const saveContext = vi.fn(async (context: ContextSnapshot) => {
     void context;

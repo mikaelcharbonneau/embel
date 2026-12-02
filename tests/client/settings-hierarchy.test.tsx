@@ -7,9 +7,15 @@ import { installDialogMethods } from "../helpers/dialog-methods";
 import { DEFAULT_PROFILE_VALUES, PROFILE_TIME_ZONES } from "@/domain/account-profile";
 
 const fixture = vi.hoisted(() => ({
-  session: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 } as {
+  session: {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  } as {
     status: string;
     userId?: string;
+    workspaceId?: string;
     generation: number;
   },
   profile: {} as Record<string, unknown>,
@@ -88,7 +94,12 @@ beforeEach(() => {
   restoreDialogs = installDialogMethods();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.clearAllMocks();
-  fixture.session = { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 };
+  fixture.session = {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  };
   setProfile();
   vi.stubGlobal(
     "fetch",

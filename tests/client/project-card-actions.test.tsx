@@ -78,7 +78,7 @@ async function openDelete() {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  mock.session = { status: "ready", userId: owner, generation: 1 };
+  mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
   mock.current
     .mockReset()
     .mockImplementation(
@@ -418,7 +418,7 @@ describe("project card contextual actions", () => {
     expect(host.textContent).not.toContain(fixture.title);
     expect(host.querySelector("dialog")).toBeNull();
     expect(fetcher.mock.calls[0]![1].signal.aborted).toBe(true);
-    mock.session = { status: "ready", userId: otherOwner, generation: 3 };
+    mock.session = { status: "ready", userId: otherOwner, workspaceId: otherOwner, generation: 3 };
     await render({ ...fixture, owner_id: otherOwner, title: "Other synthetic project" });
     await act(async () => wait.resolve(Response.json({ project: deleted })));
     expect(changed).not.toHaveBeenCalled();
@@ -436,7 +436,7 @@ describe("project card contextual actions", () => {
     await render();
     expect(fetcher.mock.calls[1]![1].signal.aborted).toBe(true);
     expect(host.querySelector("dialog")).toBeNull();
-    mock.session = { status: "ready", userId: otherOwner, generation: 3 };
+    mock.session = { status: "ready", userId: otherOwner, workspaceId: otherOwner, generation: 3 };
     await render({ ...fixture, owner_id: otherOwner, title: "Other synthetic project" });
     await act(async () => wait.resolve(Response.json({ project: stopping })));
     expect(changed).not.toHaveBeenCalled();

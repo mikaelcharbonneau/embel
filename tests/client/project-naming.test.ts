@@ -15,7 +15,7 @@ import { reviewedStrategy } from "../fixtures/reviewed-strategy";
 
 const ownerId = "aaaaaaaa-1111-4111-8111-111111111111";
 const projectId = "bbbbbbbb-1111-4111-8111-111111111111";
-const account = { status: "ready" as const, userId: ownerId, generation: 1 };
+const account = { status: "ready" as const, userId: ownerId, workspaceId: ownerId, generation: 1 };
 const responseSchema = z.strictObject({ ownerId: z.uuid(), projectId: z.uuid(), value: z.string() });
 const response = { ownerId, projectId, value: "Private account name" };
 const isOwned = (value: z.infer<typeof responseSchema>) => namingOwned(value, ownerId, projectId);

@@ -24,7 +24,12 @@ import {
 import { logoFixtureId as id, syntheticLogoWorkspace, syntheticResolvedLogoConcept } from "../fixtures/logo-creation";
 
 const session = vi.hoisted(() => ({
-  account: { status: "ready" as const, userId: "00000000-0000-4000-8000-000000000001", generation: 1 },
+  account: {
+    status: "ready" as const,
+    userId: "00000000-0000-4000-8000-000000000001",
+    workspaceId: "00000000-0000-4000-8000-000000000001",
+    generation: 1,
+  },
   current: true,
   isCurrent: vi.fn(),
   expire: vi.fn(),

@@ -10,7 +10,7 @@ import { useAccountStrategyStart } from "@/components/workspace/account-strategy
 const mocks = vi.hoisted(() => ({ push: vi.fn(), expire: vi.fn(), save: vi.fn(), current: vi.fn(() => true) }));
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const account = { status: "ready" as const, userId: owner, generation: 1 };
+const account = { status: "ready" as const, userId: owner, workspaceId: owner, generation: 1 };
 let accountDrafts: ReturnType<typeof createAccountDraftMemory>;
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/components/workspace/account-session", () => ({
