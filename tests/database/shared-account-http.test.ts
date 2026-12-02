@@ -28,11 +28,12 @@ describe("shared web authority actual restricted SQL (synthetic verified PostgRE
   });
 
   it("installs exact helper bodies, no login defaults and zero direct customer grants", async () => {
-    for (const [signature, hash] of Object.entries(sharedHttpHelperHashes)) {
+    for (const [signature, hashes] of Object.entries(sharedHttpHelperHashes)) {
       const body = (
         await f.db.query<{ body: string }>("select prosrc body from pg_proc where oid=to_regprocedure($1)", [signature])
       ).rows[0]!.body;
-      expect(createHash("sha256").update(body).digest("hex"), signature).toBe(hash);
+      // The migrations install the newest listed body; older ones stay accepted for one release.
+      expect(hashes.at(-1), signature).toBe(createHash("sha256").update(body).digest("hex"));
     }
     for (const signature of identityWriters) {
       expect(
