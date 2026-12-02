@@ -7,7 +7,8 @@ export async function GET() {
     const auth = await getAuthenticatedContext();
     const policy = await getHomeAttachmentCapability(auth);
     return privateJson({
-      ownerId: auth.userId.toLowerCase(),
+      // Home files belong to the current workspace; the browser checks this against it.
+      ownerId: auth.workspaceId.toLowerCase(),
       policy,
       reason: policy ? null : "Files can’t be added right now. Your prompt is kept.",
     });

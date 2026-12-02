@@ -18,7 +18,9 @@ const enabled = process.env.EMBEL_ABUSE_LOCAL_STACK === "1";
 const HASH = "a".repeat(64);
 const KINDS = { seven: "abuse.seven", twice: "abuse.twice", free: "abuse.free" } as const;
 
-type Account = { id: string; client: SupabaseClient };
+/** A test account: the person (`id`) and their first workspace (`workspace`), which owns their data. Since
+ * workspaces part 3 a new account's first workspace has its own random id. */
+type Account = { id: string; workspace: string; client: SupabaseClient };
 type RpcResult = { data: unknown; error: { code?: string; message?: string } | null };
 
 describe.runIf(enabled)("a script calling the local Supabase stack directly", () => {
@@ -37,7 +39,13 @@ describe.runIf(enabled)("a script calling the local Supabase stack directly", ()
     const client = createClient(apiUrl, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const signedIn = await client.auth.signInWithPassword({ email, password });
     if (signedIn.error) throw new Error(`Could not sign in the local test account: ${signedIn.error.message}`);
-    return { id: created.data.user.id, client };
+    const id = created.data.user.id;
+    const { rows } = await admin.query<{ id: string }>(
+      "select id from public.workspaces where created_by = $1 and free_allowance",
+      [id],
+    );
+    if (!rows[0]) throw new Error("The local test account has no first workspace");
+    return { id, workspace: rows[0].id, client };
   }
   async function project(owner: Account, title = "Abuse test fixture") {
     const { data, error } = await owner.client.rpc("create_project", {
@@ -118,7 +126,7 @@ describe.runIf(enabled)("a script calling the local Supabase stack directly", ()
     const projects = await Promise.all(Array.from({ length: 12 }, () => project(a)));
     const results = await Promise.all(projects.map((id) => start(a, id, KINDS.seven)));
     expect(messages(results)).toEqual([...Array(8).fill("insufficient_credits"), ...Array(4).fill("ok")].sort());
-    expect(await ledger(a.id)).toEqual({ balance: 2, charges: 4, refunds: 0, grants: 1 });
+    expect(await ledger(a.workspace)).toEqual({ balance: 2, charges: 4, refunds: 0, grants: 1 });
   }, 60_000);
 
   it("creates one run for one idempotency key however many parallel requests carry it", async () => {
@@ -131,7 +139,7 @@ describe.runIf(enabled)("a script calling the local Supabase stack directly", ()
       (
         await admin.query(
           "select count(*)::int as n from public.generation_runs where owner_id = $1 and idempotency_key = $2",
-          [a.id, key],
+          [a.workspace, key],
         )
       ).rows,
     ).toEqual([{ n: 1 }]);
@@ -146,7 +154,7 @@ describe.runIf(enabled)("a script calling the local Supabase stack directly", ()
   it("refuses forged parameters, other owners' projects, a paused engine and a reached cost cap", async () => {
     const mine = await project(a),
       theirs = await project(b, "B's private brand");
-    const before = { a: await ledger(a.id), b: await ledger(b.id) };
+    const before = { a: await ledger(a.workspace), b: await ledger(b.workspace) };
     // No price, owner or plan parameter exists; PostgREST finds no such function.
     const extra = await a.client.rpc("start_generation", {
       p_project_id: mine,
@@ -179,18 +187,18 @@ describe.runIf(enabled)("a script calling the local Supabase stack directly", ()
     } finally {
       await admin.query("update fluid_private.engine_settings set global_daily_cost_cap_microusd = 50000000");
     }
-    expect({ a: await ledger(a.id), b: await ledger(b.id) }).toEqual(before);
+    expect({ a: await ledger(a.workspace), b: await ledger(b.workspace) }).toEqual(before);
   }, 60_000);
 
   it("cannot reach engine, credit or account deletion functions through the API", async () => {
     const theirs = await project(b);
     const run = (await start(b, theirs, KINDS.free)).data as { id: string };
-    const before = { a: await ledger(a.id), b: await ledger(b.id) };
+    const before = { a: await ledger(a.workspace), b: await ledger(b.workspace) };
     // The private schema is not exposed at all.
     for (const [fn, args] of [
       ["engine_finish", { p_run_id: run.id, p_status: "succeeded", p_error: null }],
       ["finish_generation_run", { p_run_id: run.id, p_status: "cancelled", p_error: null }],
-      ["ensure_credit_period", { p_owner: a.id }],
+      ["ensure_credit_period", { p_owner: a.workspace }],
       ["engine_save_output", { p_run_id: run.id, p_key: "x", p_output: {}, p_response_id: null, p_cost: 0 }],
     ] as const) {
       const result = await a.client.schema("fluid_private").rpc(fn, args);
@@ -220,7 +228,7 @@ describe.runIf(enabled)("a script calling the local Supabase stack directly", ()
         )
       ).rows,
     ).toEqual([{ n: 0 }]);
-    expect({ a: await ledger(a.id), b: await ledger(b.id) }).toEqual(before);
+    expect({ a: await ledger(a.workspace), b: await ledger(b.workspace) }).toEqual(before);
   }, 60_000);
 
   it("cannot write credits, runs, outputs or B's projects through the tables, and reads only its own rows", async () => {
@@ -228,18 +236,18 @@ describe.runIf(enabled)("a script calling the local Supabase stack directly", ()
       theirs = await project(b, "B's private brand");
     const ownRun = (await start(a, mine, KINDS.free)).data as { id: string };
     const before = {
-      a: await ledger(a.id),
-      b: await ledger(b.id),
+      a: await ledger(a.workspace),
+      b: await ledger(b.workspace),
       spend: (await admin.query("select coalesce(sum(cost_microusd),0)::text as n from public.generation_outputs"))
         .rows[0].n,
     };
     const attempts = [
-      a.client.from("credit_entries").insert({ owner_id: a.id, delta: 1000, kind: "grant", note: "free money" }),
-      a.client.from("credit_entries").update({ delta: 1000 }).eq("owner_id", a.id),
-      a.client.from("credit_entries").delete().eq("owner_id", a.id),
-      a.client.from("credit_accounts").update({ plan_id: "studio" }).eq("owner_id", a.id),
+      a.client.from("credit_entries").insert({ owner_id: a.workspace, delta: 1000, kind: "grant", note: "free money" }),
+      a.client.from("credit_entries").update({ delta: 1000 }).eq("owner_id", a.workspace),
+      a.client.from("credit_entries").delete().eq("owner_id", a.workspace),
+      a.client.from("credit_accounts").update({ plan_id: "studio" }).eq("owner_id", a.workspace),
       a.client.from("generation_runs").insert({
-        owner_id: a.id,
+        owner_id: a.workspace,
         project_id: mine,
         kind: KINDS.seven,
         idempotency_key: `abuse-${randomUUID()}`,
@@ -249,24 +257,25 @@ describe.runIf(enabled)("a script calling the local Supabase stack directly", ()
       a.client.from("generation_runs").update({ status: "failed", credits: 0 }).eq("id", ownRun.id),
       a.client
         .from("generation_outputs")
-        .insert({ run_id: ownRun.id, owner_id: a.id, output_key: "forged", output: {}, cost_microusd: 0 }),
-      a.client.from("generation_outputs").update({ cost_microusd: 0 }).eq("owner_id", a.id),
+        .insert({ run_id: ownRun.id, owner_id: a.workspace, output_key: "forged", output: {}, cost_microusd: 0 }),
+      a.client.from("generation_outputs").update({ cost_microusd: 0 }).eq("owner_id", a.workspace),
       a.client.from("projects").update({ title: "taken" }).eq("id", theirs),
       a.client.from("projects").delete().eq("id", theirs),
-      a.client.from("projects").insert({ owner_id: b.id, scope: "complete_brand", title: "planted" }),
+      a.client.from("projects").insert({ owner_id: b.workspace, scope: "complete_brand", title: "planted" }),
     ];
     for (const [index, result] of (await Promise.all(attempts)).entries())
       expect(result.error?.code, `attempt ${index}`).toBe("42501");
     // B has rows in every one of these tables by now.
     for (const table of ["projects", "generation_runs", "generation_outputs", "credit_entries", "credit_accounts"]) {
       expect(
-        (await admin.query(`select count(*)::int as n from public.${table} where owner_id = $1`, [b.id])).rows[0].n,
+        (await admin.query(`select count(*)::int as n from public.${table} where owner_id = $1`, [b.workspace])).rows[0]
+          .n,
         table,
       ).toBeGreaterThan(0);
       const { data, error } = await a.client.from(table).select("owner_id");
       expect(error, table).toBeNull();
       expect(
-        (data ?? []).filter((row) => (row as { owner_id: string }).owner_id !== a.id),
+        (data ?? []).filter((row) => (row as { owner_id: string }).owner_id !== a.workspace),
         table,
       ).toEqual([]);
     }
@@ -275,8 +284,8 @@ describe.runIf(enabled)("a script calling the local Supabase stack directly", ()
       { title: "B's private brand" },
     ]);
     const after = {
-      a: await ledger(a.id),
-      b: await ledger(b.id),
+      a: await ledger(a.workspace),
+      b: await ledger(b.workspace),
       spend: (await admin.query("select coalesce(sum(cost_microusd),0)::text as n from public.generation_outputs"))
         .rows[0].n,
     };
@@ -287,15 +296,15 @@ describe.runIf(enabled)("a script calling the local Supabase stack directly", ()
     const theirs = await project(b),
       asset = randomUUID(),
       version = randomUUID();
-    const path = `${b.id}/${theirs}/${asset}/${version}`;
+    const path = `${b.workspace}/${theirs}/${asset}/${version}`;
     await admin.query(
       "insert into public.assets(id, owner_id, project_id, kind) values ($1, $2, $3, 'abuse_fixture')",
-      [asset, b.id, theirs],
+      [asset, b.workspace, theirs],
     );
     await admin.query(
       `insert into public.asset_versions(id, owner_id, project_id, asset_id, version, input_revision, input_hash, content_hash, mime_type, provenance, storage_path)
       values ($1, $2, $3, $4, 1, 1, $5, $5, 'image/png', '{"source":"abuse_local_fixture"}', $6)`,
-      [version, b.id, theirs, asset, HASH, path],
+      [version, b.workspace, theirs, asset, HASH, path],
     );
     const service = createClient(apiUrl, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const bytes = new Uint8Array(randomBytes(64));
@@ -307,13 +316,13 @@ describe.runIf(enabled)("a script calling the local Supabase stack directly", ()
     expect((await bucket.download(path)).data).toBeNull();
     expect((await bucket.createSignedUrl(path, 60)).data).toBeNull();
     expect((await bucket.createSignedUrls([path], 60)).data?.every((entry) => !entry.signedUrl) ?? true).toBe(true);
-    expect((await bucket.list(`${b.id}/${theirs}/${asset}`)).data ?? []).toEqual([]);
+    expect((await bucket.list(`${b.workspace}/${theirs}/${asset}`)).data ?? []).toEqual([]);
     expect(
       (await bucket.upload(path, new Uint8Array([1, 2, 3]), { contentType: "image/png", upsert: true })).error,
     ).not.toBeNull();
     expect(
       (
-        await bucket.upload(`${b.id}/${theirs}/${randomUUID()}/${randomUUID()}`, new Uint8Array([1]), {
+        await bucket.upload(`${b.workspace}/${theirs}/${randomUUID()}/${randomUUID()}`, new Uint8Array([1]), {
           contentType: "image/png",
         })
       ).error,
