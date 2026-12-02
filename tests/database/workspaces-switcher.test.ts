@@ -373,3 +373,24 @@ describe("deleting an account with workspaces", () => {
     expect(purged.tables).toMatchObject({ "public.workspace_members": 1, "public.workspaces": 1 });
   });
 });
+
+describe("billing a workspace", () => {
+  it("links a Stripe customer to a workspace with a random id, and to nothing that is not a workspace", async () => {
+    const { first } = await newAccount();
+    expect(await serviceValue("select public.billing_link_customer($1, 'cus_FixtureNew') as v", [first])).toBe(
+      "cus_FixtureNew",
+    );
+    // The first customer stays.
+    expect(await serviceValue("select public.billing_link_customer($1, 'cus_FixtureOther') as v", [first])).toBe(
+      "cus_FixtureNew",
+    );
+    expect(
+      (await failure(() => serviceValue("select public.billing_link_customer($1, 'cus_Fixture') as v", [randomUUID()])))
+        .code,
+    ).toBe("P0002");
+    expect(
+      (await failure(() => as(OWNER_A, () => db.query("select public.billing_link_customer($1, 'cus_X')", [first]))))
+        .code,
+    ).toBe("42501");
+  });
+});

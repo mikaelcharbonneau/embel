@@ -20,6 +20,7 @@
 --      function signatures keep working for new accounts. The account purge now refuses while
 --      the person still owns another workspace: the server deletes those first
 --      (src/server/account/deletion.ts).
+--   6. public.billing_link_customer accepts any workspace (not only one whose id is an account's).
 --
 -- Every new function is private by default; grants are explicit.
 --
@@ -27,7 +28,8 @@
 -- 20261201200000_workspaces_foundation.sql, fluid_private.first_workspace from
 -- 20261202100000_workspace_access.sql, public.account_deletion_purge from
 -- 20261202100100_workspace_access_functions.sql, public.account_deletions_pending from
--- 20261110200000_account_deletion_and_export.sql and fluid_private.advance_account_profile_revision
+-- 20261110200000_account_deletion_and_export.sql, public.billing_link_customer from
+-- 20261111100000_stripe_billing.sql and fluid_private.advance_account_profile_revision
 -- from 20261110190000_baseline.sql; drop the functions created below, the columns
 -- account_profiles.current_workspace_id, workspaces.deletion_requested_at and
 -- account_deletion_receipts.subject_kind. Workspaces created with random ids must be deleted
@@ -531,5 +533,24 @@ language sql stable security definer set search_path = '' as $$
       '00000000-0000-0000-0000-000000000000'::uuid) end
 $$;
 revoke all on function fluid_private.first_workspace() from public, anon, authenticated, service_role;
+
+-- The Stripe customer belongs to the workspace that pays (billing checkout acts for the request's
+-- workspace, owner only). The body of 20261111100000_stripe_billing.sql, checking that the
+-- workspace exists instead of an account with that id.
+create or replace function public.billing_link_customer(p_owner uuid, p_customer text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare c text;
+begin
+  if p_owner is null or p_customer is null or p_customer !~ '^cus_[A-Za-z0-9]{1,250}$' then
+    raise exception 'invalid_input' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.workspaces where id = p_owner) then raise exception 'not_found' using errcode = 'P0002'; end if;
+  insert into fluid_private.billing_customers (owner_id, stripe_customer_id) values (p_owner, p_customer)
+    on conflict (owner_id) do nothing;
+  select stripe_customer_id into strict c from fluid_private.billing_customers where owner_id = p_owner;
+  return c;
+end $$;
+revoke all on function public.billing_link_customer(uuid, text) from public, anon, authenticated;
+grant execute on function public.billing_link_customer(uuid, text) to service_role;
 
 commit;
