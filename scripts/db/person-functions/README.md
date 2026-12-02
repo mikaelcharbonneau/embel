@@ -16,6 +16,9 @@ export const personTables = { "public.example_person_table": "why its owner colu
 // Functions only the workspace's owner may call (tests/database/workspace-isolation.test.ts then
 // expects a member to be refused exactly like an outsider, instead of answered like the owner):
 export const ownerOnlyFunctions = { "public.transfer_workspace_ownership(uuid,uuid)": "owner decision" };
+// Functions for members other than the owner (the owner is refused, a member is answered; only the
+// outsider is compared with a missing id):
+export const memberOnlyFunctions = { "public.leave_workspace(uuid)": "the owner must transfer first" };
 ```
 
 `scripts/db/workspace-convert.mjs` ignores this directory: it only converts what existed before

@@ -261,7 +261,9 @@ describe("a shared workspace: members reach its data, nobody else does", () => {
     const missing = Object.fromEntries(Object.keys(real).map((key) => [key, randomUUID()]));
     // Functions a later part reserves for the workspace's owner: a member is refused like an
     // outsider (scripts/db/person-functions/, ownerOnlyFunctions).
-    const ownerOnly = (await laterParts()).ownerOnlyFunctions;
+    // Functions for members other than the owner (leaving): the owner is refused and a member is
+    // answered, so only the outsider is compared (memberOnlyFunctions).
+    const { ownerOnlyFunctions: ownerOnly, memberOnlyFunctions: memberOnly } = await laterParts();
     const memberDiffers: string[] = [],
       outsiderLeaks: string[] = [],
       inconclusive: string[] = [];
@@ -273,7 +275,13 @@ describe("a shared workspace: members reach its data, nobody else does", () => {
         member = normalize(await as(C, sql, args(real))),
         outsider = normalize(await as(B, sql, args(real))),
         outsiderMissing = normalize(await as(B, sql, args(missing)));
-      if (ownerOnly.has(fn.signature) ? member !== outsider : member !== owner)
+      if (
+        memberOnly.has(fn.signature)
+          ? member === outsider
+          : ownerOnly.has(fn.signature)
+            ? member !== outsider
+            : member !== owner
+      )
         memberDiffers.push(`${fn.signature}\n  owner:  ${owner}\n  member: ${member}\n  outsider: ${outsider}`);
       if (outsider !== outsiderMissing)
         outsiderLeaks.push(`${fn.signature}\n  W:       ${outsider}\n  missing: ${outsiderMissing}`);
