@@ -12,7 +12,7 @@ import {
 } from "@/components/assets/account-assets-client";
 
 const id = (n: number) => `30000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const account = { status: "ready" as const, userId: id(1), generation: 1 };
+const account = { status: "ready" as const, userId: id(1), workspaceId: id(1), generation: 1 };
 const bytes = new Uint8Array([1, 2, 3]);
 const version = assetVersionDetailSchema.parse({
   ownerId: id(1),

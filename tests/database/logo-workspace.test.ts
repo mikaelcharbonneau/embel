@@ -266,6 +266,7 @@ describe("V2 workspace actual authenticated PostgreSQL persistence", () => {
     const facade = createLogoWorkspaceService();
     const context = {
       userId: OWNER_A,
+      workspaceId: OWNER_A,
       client: {
         rpc: async (name: string, args: Record<string, unknown>) => {
           try {

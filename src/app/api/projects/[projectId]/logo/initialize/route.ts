@@ -14,11 +14,11 @@ export async function POST(request: Request, context: { params: Promise<{ projec
   let scope: { ownerId: string; projectId: string; requestKey: string; inputHash: string } | null = null;
   try {
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const input = await readJson(request, initializeExistingBrandLogoInputSchema, LOGO_MUTATION_MAX_BYTES);
     const projectId = (await context.params).projectId.toLowerCase();
     scope = {
-      ownerId: auth.userId.toLowerCase(),
+      ownerId: auth.workspaceId.toLowerCase(),
       projectId,
       requestKey: input.requestKey,
       inputHash: createHash("sha256").update(serializeLogoInitialization(input)).digest("hex"),

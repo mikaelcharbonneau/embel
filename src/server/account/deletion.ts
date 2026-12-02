@@ -1,19 +1,20 @@
 import "server-only";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { z } from "zod";
-import { ACTIVE_RUN_STATUSES } from "@/domain/generation-run";
 import { getVerifiedAccountContext } from "../auth/context";
 import { ApiError, logServerError } from "../http/errors";
 import { cancelSubscriptionsForDeletion } from "../billing/account-deletion";
+import {
+  cancelActiveGenerations,
+  removeOwnedFiles,
+  runWorkspaceDeletion,
+  supabaseWorkspaceDeletionStore,
+  type WorkspaceDeletionStore,
+} from "../workspaces/deletion";
 import { accountAdminClient } from "./admin";
 
 /** Deleting an account needs a sign-in from the last 15 minutes. */
 export const FRESH_SIGN_IN_SECONDS = 15 * 60;
-const BUCKET = "fluid-assets";
-/** Storage API batch size, and the most pages one deletion walks (500 × 400 files). */
-const REMOVE_BATCH = 100;
-const LIST_PAGE = 500;
-const MAX_FILE_PAGES = 400;
 
 export const accountDeletionInputSchema = z.strictObject({ confirmEmail: z.string().trim().min(3).max(320) });
 
@@ -52,54 +53,51 @@ export async function getDeletionContext(signal?: AbortSignal) {
 }
 export type DeletionContext = Awaited<ReturnType<typeof getDeletionContext>>;
 
-/** The server-side steps of one deletion. Every step can be repeated safely. */
-export interface AccountDeletionStore {
+/** A workspace the account owns besides a first workspace whose id is the account's own. */
+export type OwnedWorkspace = { workspaceId: string; memberCount: number };
+
+/** The server-side steps of one deletion. Every step can be repeated safely. The workspace steps delete the account's
+ * other workspaces first (docs/workspaces.md); a first workspace with the account's own id goes with the account. */
+export interface AccountDeletionStore extends WorkspaceDeletionStore {
+  ownedWorkspaces(ownerId: string): Promise<OwnedWorkspace[]>;
   begin(ownerId: string): Promise<void>;
   purge(ownerId: string): Promise<number>;
-  listFiles(ownerId: string): Promise<string[]>;
-  removeFiles(paths: string[]): Promise<number>;
-  recordFilesRemoved(ownerId: string, count: number): Promise<void>;
   /** Resolves when the Auth user is gone, including when it already was. */
   deleteAuthUser(ownerId: string): Promise<void>;
   complete(ownerId: string): Promise<void>;
 }
 
+/** Account deletion is refused while the person owns a workspace that other people use (owner decision, December 1):
+ * they transfer it or remove the members first. */
+export function assertNoSharedWorkspaces(owned: readonly OwnedWorkspace[]) {
+  if (owned.some((workspace) => workspace.memberCount > 1)) throw new ApiError("workspace_has_members");
+}
+
 /**
- * Deletes one account: rows first (one database transaction, which also keeps
- * the anonymised accounting records), then every Storage object under the
- * account's prefix, then the Auth user, then the receipt is closed. A failure
- * at any point leaves a pending receipt, and running this again (by the person,
- * or by the cleanup job) continues from wherever the last attempt stopped.
+ * Deletes one account: each workspace it owns (rows, files, the workspace), then its own rows (one database
+ * transaction, which also keeps the anonymised accounting records), then every Storage object under the account's
+ * prefix, then the Auth user, then the receipt is closed. A failure at any point leaves pending receipts, and running
+ * this again (by the person, or by the cleanup job) continues from wherever the last attempt stopped.
  */
 export async function runAccountDeletion(ownerId: string, store: AccountDeletionStore) {
   if (!z.uuid().safeParse(ownerId).success) throw new ApiError("invalid_input");
+  const owned = await store.ownedWorkspaces(ownerId);
+  assertNoSharedWorkspaces(owned);
   await store.begin(ownerId);
-  const deletedRows = await store.purge(ownerId);
-  const deletedFiles = await removeAccountFiles(ownerId, store);
+  let deletedRows = 0,
+    deletedFiles = 0;
+  for (const { workspaceId } of owned) {
+    const result = await runWorkspaceDeletion(workspaceId, store);
+    deletedRows += result.deletedRows;
+    deletedFiles += result.deletedFiles;
+  }
+  deletedRows += await store.purge(ownerId);
+  // Always the first page: removed objects disappear from the listing, so an
+  // interrupted run resumes with whatever is still there.
+  deletedFiles += await removeOwnedFiles(ownerId, store);
   await store.deleteAuthUser(ownerId);
   await store.complete(ownerId);
   return { deletedRows, deletedFiles };
-}
-
-async function removeAccountFiles(ownerId: string, store: AccountDeletionStore) {
-  const prefix = `${ownerId.toLowerCase()}/`;
-  let removed = 0;
-  for (let page = 0; page < MAX_FILE_PAGES; page++) {
-    // Always the first page: removed objects disappear from the listing, so an
-    // interrupted run resumes with whatever is still there.
-    const names = await store.listFiles(ownerId);
-    if (!names.length) return removed;
-    if (names.some((name) => !name.startsWith(prefix))) throw new Error("account_file_outside_prefix");
-    let removedThisPage = 0;
-    for (let index = 0; index < names.length; index += REMOVE_BATCH) {
-      removedThisPage += await store.removeFiles(names.slice(index, index + REMOVE_BATCH));
-    }
-    // Storage reporting nothing removed for listed files would loop forever.
-    if (removedThisPage === 0) throw new Error("account_files_not_removed");
-    await store.recordFilesRemoved(ownerId, removedThisPage);
-    removed += removedThisPage;
-  }
-  throw new Error("account_files_too_many");
 }
 
 function rpcFailure(step: string, error: { code?: string; message?: string } | null) {
@@ -109,9 +107,19 @@ function rpcFailure(step: string, error: { code?: string; message?: string } | n
   });
 }
 
+const ownedSchema = z.array(z.object({ workspace_id: z.uuid(), member_count: z.number().int().positive() }));
+
 /** The store backed by Supabase with the server's secret key. */
 export function supabaseDeletionStore(admin: SupabaseClient): AccountDeletionStore {
   return {
+    ...supabaseWorkspaceDeletionStore(admin),
+    async ownedWorkspaces(ownerId) {
+      const { data, error } = await admin.rpc("account_owned_workspaces", { p_owner: ownerId });
+      rpcFailure("owned_workspaces", error);
+      return ownedSchema
+        .parse(data ?? [])
+        .map((row) => ({ workspaceId: row.workspace_id.toLowerCase(), memberCount: row.member_count }));
+    },
     async begin(ownerId) {
       const { error } = await admin.rpc("account_deletion_begin", { p_owner: ownerId });
       // A resumed deletion whose Auth user is already gone has no row to start from.
@@ -123,24 +131,6 @@ export function supabaseDeletionStore(admin: SupabaseClient): AccountDeletionSto
       const parsed = z.object({ deletedRows: z.number().int().nonnegative() }).safeParse(data);
       if (!parsed.success) throw new Error("account_deletion_purge_result");
       return parsed.data.deletedRows;
-    },
-    async listFiles(ownerId) {
-      const { data, error } = await admin.rpc("account_storage_objects", {
-        p_owner: ownerId,
-        p_after: null,
-        p_limit: LIST_PAGE,
-      });
-      rpcFailure("list_files", error);
-      return z.array(z.string()).parse(data ?? []);
-    },
-    async removeFiles(paths) {
-      const { data, error } = await admin.storage.from(BUCKET).remove(paths);
-      if (error) throw Object.assign(new Error("account_deletion_remove_files"), { code: "storage" });
-      return data?.length ?? 0;
-    },
-    async recordFilesRemoved(ownerId, count) {
-      const { error } = await admin.rpc("account_deletion_files_removed", { p_owner: ownerId, p_count: count });
-      rpcFailure("record_files", error);
     },
     async deleteAuthUser(ownerId) {
       const { error } = await admin.auth.admin.deleteUser(ownerId, false);
@@ -156,31 +146,6 @@ export function supabaseDeletionStore(admin: SupabaseClient): AccountDeletionSto
   };
 }
 
-/** Asks running and queued generations to stop, with the person's own login
- * (cancel_generation). Best effort: the purge removes their records either way. */
-async function cancelActiveGenerations(client: SupabaseClient, ownerId: string) {
-  const { data, error } = await client
-    .from("generation_runs")
-    .select("id")
-    .eq("owner_id", ownerId)
-    .in("status", ACTIVE_RUN_STATUSES)
-    .limit(200);
-  if (error) {
-    logServerError("account_deletion_cancel_list", error);
-    return 0;
-  }
-  let cancelled = 0;
-  for (const run of z
-    .array(z.object({ id: z.uuid() }))
-    .catch([])
-    .parse(data ?? [])) {
-    const result = await client.rpc("cancel_generation", { p_run_id: run.id });
-    if (result.error) logServerError("account_deletion_cancel_run", result.error);
-    else cancelled += 1;
-  }
-  return cancelled;
-}
-
 /** The whole request: confirmation, freshness, stopping work and billing, deleting, signing out. */
 export async function deleteSignedInAccount(
   context: DeletionContext,
@@ -190,11 +155,22 @@ export async function deleteSignedInAccount(
 ) {
   assertConfirmationEmail(context.user, confirmEmail);
   assertFreshSignIn(context.claims);
-  await cancelActiveGenerations(context.client, context.user.id);
-  // Before the purge removes the account's link to its Stripe customer.
-  await cancelBilling(admin, context.user.id);
+  const store = supabaseDeletionStore(admin);
+  let owned: OwnedWorkspace[];
   try {
-    await runAccountDeletion(context.user.id, supabaseDeletionStore(admin));
+    owned = await store.ownedWorkspaces(context.user.id);
+  } catch (error) {
+    logServerError("account_deletion_owned_workspaces", error);
+    throw new ApiError("integration_unavailable");
+  }
+  assertNoSharedWorkspaces(owned);
+  // The account's own id names its first workspace when it existed before workspaces had their own ids.
+  const owners = [context.user.id.toLowerCase(), ...owned.map((workspace) => workspace.workspaceId)];
+  await cancelActiveGenerations(context.client, owners);
+  // Before the purge removes each workspace's link to its Stripe customer.
+  for (const owner of owners) await cancelBilling(admin, owner);
+  try {
+    await runAccountDeletion(context.user.id, store);
   } catch (error) {
     logServerError("account_deletion_incomplete", error);
     throw new ApiError("deletion_incomplete");

@@ -8,7 +8,7 @@ import type { useAssetLibrary } from "@/components/assets/use-asset-library";
 
 const fixture = vi.hoisted(() => ({
   library: null as unknown as ReturnType<typeof useAssetLibrary>,
-  account: { status: "ready", userId: "fixture-owner", generation: 1 },
+  account: { status: "ready", userId: "fixture-owner", workspaceId: "fixture-owner", generation: 1 },
 }));
 vi.mock("@/components/workspace/account-session", () => ({
   useAccountSession: () => sessionStandIn({ session: fixture.account }),

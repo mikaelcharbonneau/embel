@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAccountSession } from "./account-session";
 import { isSignOutUnconfirmed, isSigningIn, isSigningOut, signOutLabel, signingInLabel } from "./session-view";
 import { useSignOutFlow } from "./account-access";
@@ -10,18 +10,36 @@ import { RecordedUsageSection } from "./recorded-usage";
 import { AccountProfileEditor } from "./account-profile-editor";
 import { AccountDataControls } from "./account-data-controls";
 import { PlanCreditsCard } from "@/components/billing/plan-credits-card";
+import { WorkspaceSettingsPanel } from "@/components/workspaces/workspace-settings-panel";
+import { settingsTabShown, useSettingsTabRequest } from "@/components/workspaces/settings-tab-signal";
 
-// Settings always opens on Account, so links to removed categories
-// (for example ?category=security) land there.
+// Settings opens on Account, so links to removed categories (for example ?category=security) land there. The
+// workspace switcher's "Workspace settings" (and a link with ?tab=workspace) opens Workspace.
 const categories = [
   ["account", "Account"],
+  ["workspace", "Workspace"],
   ["usage", "Usage"],
 ] as const;
 type Category = (typeof categories)[number][0];
+const isCategory = (value: unknown): value is Category => categories.some(([id]) => id === value);
 
 export function SettingsWorkspace() {
   const [category, setCategory] = useState<Category>("account");
   const [usageVisited, setUsageVisited] = useState(false);
+  const requested = useSettingsTabRequest();
+  const [handled, setHandled] = useState(0);
+  if (requested && requested.serial !== handled) {
+    setHandled(requested.serial);
+    if (isCategory(requested.tab)) setCategory(requested.tab);
+  }
+  useEffect(() => {
+    if (handled) settingsTabShown(handled);
+  }, [handled]);
+  // A link to /settings?tab=workspace opens that tab once the page runs (the server renders Account).
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (isCategory(tab)) queueMicrotask(() => setCategory(tab));
+  }, []);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   function selectCategory(next: Category) {
     if (next === "usage") setUsageVisited(true);
@@ -87,6 +105,7 @@ export function SettingsWorkspace() {
             aria-hidden={!active || undefined}
           >
             {active && id === "account" && <AccountSettings />}
+            {active && id === "workspace" && <WorkspaceSettingsPanel />}
             {/* Usage stays mounted after the first visit so returning keeps its rows. */}
             {id === "usage" && usageVisited && <RecordedUsageSection active={active} />}
           </div>

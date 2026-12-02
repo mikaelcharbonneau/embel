@@ -81,7 +81,7 @@ const calls = (method: string, path?: string) =>
 beforeEach(() => {
   vi.useFakeTimers();
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  account = { status: "ready", userId: crypto.randomUUID(), generation: 1 };
+  account = { status: "ready", userId: crypto.randomUUID(), workspaceId: crypto.randomUUID(), generation: 1 };
   mock.current
     .mockReset()
     .mockImplementation(
@@ -91,7 +91,7 @@ beforeEach(() => {
   mock.memory = createAccountDraftMemory();
   const project = accountProjectSchema.parse({
     id: projectId,
-    owner_id: account.userId,
+    owner_id: account.workspaceId,
     title: "Engine fixture",
     scope: "complete_brand",
     current_revision: 1,
@@ -99,7 +99,7 @@ beforeEach(() => {
     context: { description: "A neighborhood bakery" },
   });
   mock.memory.set({
-    ownerId: account.userId,
+    ownerId: account.workspaceId,
     generation: 1,
     saved: project,
     draft: accountProjectDraft(project),

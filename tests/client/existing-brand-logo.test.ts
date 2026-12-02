@@ -7,7 +7,7 @@ import { syntheticLogoWorkspace } from "../fixtures/logo-creation";
 describe("existing-brand logo entry", () => {
   it("loads an owned empty workspace as an uninitialized editable baseline without reads for an invented snapshot or writes", async () => {
     const workspace = syntheticLogoWorkspace(),
-      account = { status: "ready" as const, userId: workspace.ownerId, generation: 1 };
+      account = { status: "ready" as const, userId: workspace.ownerId, workspaceId: workspace.ownerId, generation: 1 };
     const memory = createLogoDraftMemory();
     memory.bind({ ownerId: account.userId, generation: 1 });
     const requests: { path: string; method: string }[] = [];
@@ -44,7 +44,7 @@ import { logoFixtureId as id } from "../fixtures/logo-creation";
 
 describe("initialization rejection proof", () => {
   const workspace = syntheticLogoWorkspace(),
-    account = { status: "ready" as const, userId: workspace.ownerId, generation: 1 };
+    account = { status: "ready" as const, userId: workspace.ownerId, workspaceId: workspace.ownerId, generation: 1 };
   const input = {
     requestKey: id(810),
     expected: workspace.heads,

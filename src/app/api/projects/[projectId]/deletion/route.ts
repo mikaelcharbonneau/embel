@@ -16,7 +16,7 @@ async function projectId(context: RouteContext) {
 async function mutate(request: Request, context: RouteContext, deleted: boolean) {
   try {
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     assertExpectedAccount(request, auth.userId);
     const id = await projectId(context);
     const input = await readJson(request, deleted ? projectStopDeletionInputSchema : projectDeletionInputSchema, 1024);
@@ -47,7 +47,7 @@ export async function DELETE(request: Request, context: RouteContext) {
 /** Read-only derived completion keeps polling independent of worker deployment. */
 export async function GET(request: Request, context: RouteContext) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     assertExpectedAccount(request, auth.userId);
     return privateJson({ project: await getProjectDeletion(auth, await projectId(context)) });
   } catch (error) {

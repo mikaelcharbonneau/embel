@@ -21,21 +21,20 @@ export async function getAssetLogoExport(auth: AuthenticatedContext, versionId: 
   const parsedId = z.uuid().safeParse(versionId);
   if (!parsedId.success) throw new ApiError("not_found");
   versionId = parsedId.data.toLowerCase();
-  const ownerId = auth.userId.toLowerCase();
   active(signal);
+  // The version's own workspace (row security limits the read to the person's workspaces), as for downloads.
   let query = auth.client
     .from("asset_versions")
     .select("id,owner_id,project_id,asset_id,content_hash,mime_type")
-    .eq("id", versionId)
-    .eq("owner_id", ownerId);
+    .eq("id", versionId);
   if (signal) query = query.abortSignal(signal);
   const stored = await query.maybeSingle();
   active(signal);
   if (stored.error) throw new ApiError("integration_unavailable");
   const parsed = versionSchema.safeParse(stored.data);
-  if (!parsed.success || parsed.data.id !== versionId || parsed.data.owner_id !== ownerId)
-    throw new ApiError("not_found");
+  if (!parsed.success || parsed.data.id !== versionId) throw new ApiError("not_found");
   const version = parsed.data;
+  const ownerId = version.owner_id.toLowerCase();
   let evidence = auth.client
     .from("logo_export_manifests")
     .select("record")

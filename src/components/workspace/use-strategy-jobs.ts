@@ -59,7 +59,7 @@ export function useStrategyJobs({
 }) {
   const { isCurrent, expire, drafts } = useAccountSession();
   const projectId = workspace.saved.id;
-  const identity = `${account.userId}:${account.generation}:${projectId}`;
+  const identity = `${account.workspaceId}:${account.generation}:${projectId}`;
   const [read, setRead] = useState<ReadState | null>(null);
   const [action, setActionState] = useState<ActionState | null>(null);
   // The same value, readable in the turn it was set: a second press in that turn sees the first request.
@@ -97,7 +97,7 @@ export function useStrategyJobs({
   const getWorkspace = useCallback(() => {
     if (!live.current || !isCurrent(account)) return null;
     const current = drafts.get(projectId);
-    return current?.ownerId === account.userId &&
+    return current?.ownerId === account.workspaceId &&
       current.generation === account.generation &&
       current.saved.id === projectId
       ? current
@@ -127,7 +127,7 @@ export function useStrategyJobs({
             signal: controller.signal,
           }));
         if (controller.signal.aborted || !getWorkspace()) return;
-        if (!verifyStrategyJobs(saved.jobs, account.userId, projectId)) {
+        if (!verifyStrategyJobs(saved.jobs, account.workspaceId, projectId)) {
           expire(account);
           return;
         }
@@ -137,7 +137,7 @@ export function useStrategyJobs({
           { signal: controller.signal },
         );
         if (controller.signal.aborted || !getWorkspace()) return;
-        const jobs = runs.flatMap((run) => engineStrategyJob(run, account.userId, projectId) ?? []);
+        const jobs = runs.flatMap((run) => engineStrategyJob(run, account.workspaceId, projectId) ?? []);
         engineRuns.current = new Set(jobs.map((job) => job.id));
         // A run admitted while its workflow failed to start stays queued. Sending the same
         // request again (same key) starts it once; it never creates a second run.
@@ -248,11 +248,11 @@ export function useStrategyJobs({
             },
           },
         );
-        const job = engineStrategyJob(run, account.userId, projectId);
+        const job = engineStrategyJob(run, account.workspaceId, projectId);
         if (job) engineRuns.current.add(job.id);
         if (controller.signal.aborted || !getWorkspace()) return null;
         if (!job) throw new AccountRequestError(502);
-        if (!verifyStrategyJobs([job], account.userId, projectId)) {
+        if (!verifyStrategyJobs([job], account.workspaceId, projectId)) {
           expire(account);
           return null;
         }
@@ -315,9 +315,9 @@ export function useStrategyJobs({
   const cancel = useCallback(
     async (job: StrategyJob) => {
       if (!getWorkspace() || latestAction.current?.sending || !strategyJobActive(job)) return;
-      forgetStrategyIntent(account.userId, projectId, job.input_revision);
+      forgetStrategyIntent(account.workspaceId, projectId, job.input_revision);
       if (job.operation === "strategy.competitors")
-        forgetStrategyIntent(account.userId, projectId, job.input_revision - 1);
+        forgetStrategyIntent(account.workspaceId, projectId, job.input_revision - 1);
       // Stop was already asked, here or in another tab: it is not asked again.
       if (job.state === "cancel_requested") return;
       const controller = new AbortController();
@@ -337,7 +337,7 @@ export function useStrategyJobs({
                   { method: "POST", body: {}, signal: controller.signal },
                 )
               ).run,
-              account.userId,
+              account.workspaceId,
               projectId,
             )
           : (
@@ -348,7 +348,7 @@ export function useStrategyJobs({
             ).job;
         if (controller.signal.aborted || !getWorkspace()) return;
         if (!updated) throw new AccountRequestError(502);
-        if (!verifyStrategyJobs([updated], account.userId, projectId)) {
+        if (!verifyStrategyJobs([updated], account.workspaceId, projectId)) {
           expire(account);
           return;
         }

@@ -17,6 +17,7 @@ import type { LogoConceptBatch } from "../../src/domain/logo-jobs";
 import type { LogoBriefDraft, LogoRasterSource, LogoWorkspaceV2 } from "../../src/domain/logo-workspace";
 import { DEFAULT_LOGO_CONCEPT_TYPES } from "../../src/domain/logo-saved-inputs";
 import { reviewedStrategy } from "../fixtures/reviewed-strategy";
+import { signedInSession } from "./account-check";
 
 // The Logo step of the brand conversation on the generation engine: /logo/engine says whether drawing is on
 // and lists the runs, and one POST to /generations starts a run. Every /api call is answered here; nothing
@@ -163,7 +164,7 @@ async function setup(page: Page, scenario: Scenario = "empty", savedSelection: L
     const path = target.pathname,
       request = route.request(),
       method = request.method();
-    if (path === "/api/session") return json(route, { user: { id: state.owner } });
+    if (path === "/api/session") return json(route, signedInSession(state.owner));
     if (path === "/api/account/profile")
       return json(route, {
         profile: {

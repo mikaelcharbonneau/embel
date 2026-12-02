@@ -9,11 +9,12 @@ import {
 import type { AuthenticatedContext } from "../../src/server/auth/context";
 import type { ClaimedJob } from "../../src/domain/jobs";
 import type { IdentityAssetPublication } from "../../src/domain/logo-deliverables";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   project = randomUUID();
 const bytes = new TextEncoder().encode('{"version":1}'),
   hash = createHash("sha256").update(bytes).digest("hex");
-const auth = { userId: owner } as AuthenticatedContext;
+const auth = { userId: SIGNED_IN_PERSON, workspaceId: owner } as AuthenticatedContext;
 const job = {
   id: randomUUID(),
   ownerId: owner,

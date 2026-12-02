@@ -9,7 +9,7 @@ import type { NamingPreferenceRevision } from "@/domain/project-naming";
 import { contextSnapshotSchema } from "@/domain/projects";
 const owner = "a0000000-0000-4000-8000-000000000001",
   projectId = "b0000000-0000-4000-8000-000000000001",
-  account = { userId: owner, generation: 1 };
+  account = { userId: owner, workspaceId: owner, generation: 1 };
 const context = contextSnapshotSchema.parse({
   description: "A synthetic coffee studio",
   personality: { sincerity: 60, excitement: 30, competence: 40, sophistication: 20, ruggedness: 10 },

@@ -268,7 +268,7 @@ function OwnedLogoCreation({
   const batchId = batchIds[0];
   const matchingBatchRead =
     client &&
-    saved?.ownerId === account.userId &&
+    saved?.ownerId === account.workspaceId &&
     saved.projectId === projectId &&
     isCurrent(account) &&
     isAccountLogoClientCurrent(client, account, projectId) &&
@@ -610,7 +610,7 @@ function OwnedLogoCreation({
     const current = () =>
       !controller.signal.aborted && isCurrent(account) && isAccountLogoClientCurrent(client, account, projectId);
     const result = await prepareSavedLogoConcepts({
-      ownerId: account.userId,
+      ownerId: account.workspaceId,
       projectId,
       signal: controller.signal,
       checkOnly: true,
@@ -667,7 +667,7 @@ function OwnedLogoCreation({
         }
       }
       const result = await prepareSavedLogoConcepts({
-        ownerId: account.userId,
+        ownerId: account.workspaceId,
         projectId,
         signal: controller.signal,
         isCurrent: current,

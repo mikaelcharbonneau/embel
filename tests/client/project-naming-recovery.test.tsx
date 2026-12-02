@@ -65,7 +65,7 @@ function candidate(index: number): ProjectNameEntry {
   return {
     candidate: {
       id: id(index),
-      ownerId: account.userId,
+      ownerId: account.workspaceId,
       projectId,
       value,
       identityKey: nameIdentityKey(value),
@@ -75,7 +75,7 @@ function candidate(index: number): ProjectNameEntry {
       strategyKey: namingStrategyKey(state.project.context),
       origin: {
         kind: "local_import",
-        ownerId: account.userId,
+        ownerId: account.workspaceId,
         projectId,
         candidateId: id(index),
         contextRevision: 1,
@@ -85,7 +85,7 @@ function candidate(index: number): ProjectNameEntry {
       createdAt,
     },
     retention: {
-      ownerId: account.userId,
+      ownerId: account.workspaceId,
       projectId,
       candidateId: id(index),
       revision: 0,
@@ -104,7 +104,7 @@ function overview(path = base) {
   return projectNamingOverviewSchema.parse({
     ...state,
     candidates: {
-      ownerId: account.userId,
+      ownerId: account.workspaceId,
       projectId,
       items,
       nextCursor: last && start + items.length < rows.length ? { id: last.id, createdAt: last.createdAt } : null,
@@ -114,7 +114,7 @@ function overview(path = base) {
 beforeEach(() => {
   vi.useFakeTimers();
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  account = { status: "ready", userId: crypto.randomUUID(), generation: 1 };
+  account = { status: "ready", userId: crypto.randomUUID(), workspaceId: crypto.randomUUID(), generation: 1 };
   mock.current
     .mockReset()
     .mockImplementation(
@@ -124,7 +124,7 @@ beforeEach(() => {
   mock.memory = createAccountDraftMemory();
   const project = accountProjectSchema.parse({
     id: projectId,
-    owner_id: account.userId,
+    owner_id: account.workspaceId,
     title: "Naming recovery fixture",
     scope: "complete_brand",
     current_revision: 1,
@@ -132,13 +132,13 @@ beforeEach(() => {
     context: reviewedStrategy({ description: "A neighborhood lunch kitchen" }),
   });
   mock.memory.set({
-    ownerId: account.userId,
+    ownerId: account.workspaceId,
     generation: 1,
     saved: project,
     draft: accountProjectDraft(project),
     conflict: false,
   });
-  const owned = { ownerId: account.userId, projectId };
+  const owned = { ownerId: account.workspaceId, projectId };
   state = projectNamingOverviewSchema.parse({
     project,
     readiness: getNamingReadiness(project.context, project.scope),
@@ -219,7 +219,7 @@ describe("Naming acknowledgement recovery", () => {
         };
         const selection = {
           id: id(999),
-          ownerId: account.userId,
+          ownerId: account.workspaceId,
           projectId,
           candidateId: id(1),
           projectRevision: 2,
@@ -311,7 +311,7 @@ describe("a Naming choice made while another is being saved", () => {
         };
         const selection = {
           id: id(999),
-          ownerId: account.userId,
+          ownerId: account.workspaceId,
           projectId,
           candidateId: chosen.id,
           projectRevision: project.current_revision,

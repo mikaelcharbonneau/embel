@@ -21,11 +21,15 @@ account always comes from the verified session; no request field can name anothe
 Steps, each safe to repeat:
 
 1. Check the typed email and the session's sign-in time (the `amr` timestamp in the access token).
-2. Ask running and queued generations to stop, with the person's own login (`cancel_generation`).
-   Then cancel the account's Stripe subscriptions at once (best effort, logged; see
-   [payments.md](payments.md#account-deletion)). The billing records are purged in step 4 like any
-   owner table.
-3. `account_deletion_begin`: open (or reopen) the deletion receipt.
+2. Refuse (409 `workspace_has_members`) while the person owns a workspace that other people use
+   (they transfer it or remove them first). Ask running and queued generations of the account and
+   of every workspace it owns to stop, with the person's own login (`cancel_generation`). Then
+   cancel those Stripe subscriptions at once (best effort, logged; see
+   [payments.md](payments.md#account-deletion)). The billing records are purged like any owner
+   table.
+3. `account_deletion_begin`: open (or reopen) the deletion receipt. Then each workspace the person
+   owns other than one whose id is the account's (`account_owned_workspaces`) is deleted with the
+   workspace steps below.
 4. `account_deletion_purge`: one database transaction that copies the accounting amounts (below),
    then deletes every row with the person's `owner_id` (or `auth_user_id`) in the `public` and
    `fluid_private` schemas, plus rows of tables without an owner column that point at them. It
@@ -105,16 +109,40 @@ No user id, email, project, input, output, file name or free text is kept. Every
 person owned is deleted, including request logs, export requests and the disabled
 `shared_accounts` row the production Auth trigger writes when the user is deleted.
 
+## Deleting a workspace
+
+Workspaces, part 3 (`src/server/workspaces/deletion.ts`, `20261202110000_workspaces_switcher.sql`).
+`DELETE /api/workspaces/[workspaceId]` (same origin, `X-Embel-Account`, body `{}`), from Settings →
+Workspace. Only the owner, and never their first workspace (the one with the Free allowance), which
+goes only with the account.
+
+1. `request_workspace_deletion`, with the person's login: checks they own it and that it is not their
+   first workspace, opens a receipt (`account_deletion_receipts`, `subject_kind = 'workspace'`, the
+   hash of the workspace id) and hides the workspace from every member at once
+   (`workspaces.deletion_requested_at`).
+2. Stop its runs (`cancel_generation`) and cancel its Stripe subscription (best effort).
+3. With the server key: `workspace_deletion_begin`, `workspace_deletion_purge` (one transaction: the
+   workspace's generation lock, the accounting copy into `deleted_account_usage`, then every row whose
+   `owner_id` is the workspace, through the same loop as the account purge,
+   `fluid_private.purge_owned_rows`; records about a person are left alone), the files under
+   `<workspace>/` (`account_storage_objects`, 100 at a time), then `workspace_deletion_complete`
+   (deletes the workspace and its memberships; profiles that chose it forget it; the receipt forgets
+   the id).
+
+Every step can be repeated. A deletion that stopped part-way is finished by asking again, by the
+account deletion, or by the cleanup job (`workspace_deletions_pending`).
+
 ## Data export
 
 `POST /api/account/export` (same origin, `X-Embel-Account`, body `{}`) streams a ZIP:
 
 - `account.json`: id, email and profile settings.
-- `data/<table>.json`: every row the person owns in each `public` table that has an `owner_id`
-  column and that the signed-in role may read (`account_export_tables`). Rows are read with the
+- `data/<table>.json`: every row of the person and of each workspace they own in each `public`
+  table that has an `owner_id` column and that the signed-in role may read (`account_export_tables`). Rows are read with the
   person's own login, so row security decides what is included. Internal fields (provider costs,
   leases, workflow and idempotency ids, internal plans, `sent.*` engine markers) are left out.
-- `files/…`: the person's Storage objects, with an extension from their type.
+- `files/…`: the person's Storage objects and those of the workspaces they own (a workspace whose id is
+  not the account's under `files/workspaces/<id>/`), with an extension from their type.
 - `files.json`: every file, and for any not included, why.
 
 **Why a streamed ZIP rather than JSON plus signed links:** private file links expire within a
@@ -135,7 +163,8 @@ Cron sends). Vercel Cron calls it once a day at 03:17 UTC (`vercel.json`, since 
 the production deployment only. It logs `account_cleanup_done` with its counts when it did something
 and `account_cleanup_deletions_failed` when a deletion could not be finished. It:
 
-- finishes deletions left pending for more than 15 minutes (the person already confirmed them);
+- finishes workspace deletions, then account deletions, left pending for more than 15 minutes (the
+  person already confirmed them);
 - deletes Storage objects older than a day whose workspace no longer exists (the first part of the
   path; for a person's first workspace that is their account id), or whose project row no longer
   exists (`orphaned_storage_objects`). Files of soft-deleted projects are kept, because those

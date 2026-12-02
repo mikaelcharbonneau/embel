@@ -22,7 +22,7 @@ import {
 } from "@/domain/inspiration-admin";
 import { referenceElements } from "@/domain/identity-references";
 import { accountAdminClient } from "@/server/account/admin";
-import type { AuthenticatedContext } from "@/server/auth/context";
+import type { PersonContext } from "@/server/auth/context";
 import { ApiError } from "@/server/http/errors";
 import { requireAdmin } from "./access";
 
@@ -45,13 +45,13 @@ function catalogState(data: unknown): InspirationCatalogState {
   if (!parsed.success) throw new ApiError("integration_unavailable");
   return parsed.data;
 }
-async function readState(auth: AuthenticatedContext) {
+async function readState(auth: PersonContext) {
   const result = await auth.client.rpc("get_inspiration_catalog_edits");
   if (result.error) fail(result.error);
   return catalogState(result.data);
 }
 
-export async function getAdminInspiration(auth: AuthenticatedContext): Promise<AdminInspiration> {
+export async function getAdminInspiration(auth: PersonContext): Promise<AdminInspiration> {
   await requireAdmin(auth);
   return { catalog: await readState(auth) };
 }
@@ -123,7 +123,7 @@ export async function prepareInspirationImage(bytes: Uint8Array, section: Inspir
 const objectName = (path: string) => path.slice("/inspiration/uploads/".length);
 
 export async function uploadInspirationImage(
-  auth: AuthenticatedContext,
+  auth: PersonContext,
   bytes: Uint8Array,
   section: InspirationSection,
 ): Promise<UploadedInspirationImage> {
@@ -170,7 +170,7 @@ const slugify = (value: string) =>
 const sectionEntries = (state: InspirationCatalogState, section: InspirationSection) =>
   resolveInspirationCatalog(state).entries.filter((entry) => entry.section === section);
 
-export async function addInspirationReference(auth: AuthenticatedContext, value: unknown): Promise<AdminInspiration> {
+export async function addInspirationReference(auth: PersonContext, value: unknown): Promise<AdminInspiration> {
   await requireAdmin(auth);
   const parsed = addInspirationSchema.safeParse(value);
   if (!parsed.success) throw new ApiError("invalid_input");
@@ -258,7 +258,7 @@ function changedOverrides(entry: InspirationEntry, overrides: InspirationOverrid
 }
 
 export async function updateInspirationReference(
-  auth: AuthenticatedContext,
+  auth: PersonContext,
   referenceId: string,
   value: unknown,
 ): Promise<AdminInspiration> {
@@ -296,10 +296,7 @@ export async function updateInspirationReference(
 
 /** The same change for several entries. Each entry is one database call; they are not one
  * transaction, so after a failure the caller reads the catalog again to see what was applied. */
-export async function updateInspirationReferences(
-  auth: AuthenticatedContext,
-  value: unknown,
-): Promise<AdminInspiration> {
+export async function updateInspirationReferences(auth: PersonContext, value: unknown): Promise<AdminInspiration> {
   await requireAdmin(auth);
   const parsed = bulkUpdateInspirationSchema.safeParse(value);
   if (!parsed.success) throw new ApiError("invalid_input");

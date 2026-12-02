@@ -7,7 +7,7 @@ import { batchState, generationIntent, ownerId, projectId } from "../fixtures/id
 function setup() {
   let current = true;
   const expire = vi.fn(),
-    account = { status: "ready" as const, userId: ownerId, generation: 1 };
+    account = { status: "ready" as const, userId: ownerId, workspaceId: ownerId, generation: 1 };
   const fetcher = vi.fn().mockResolvedValue(Response.json(batchState()));
   vi.stubGlobal("fetch", fetcher);
   const client = createAccountIdentityClient(account, projectId, () => current, expire);

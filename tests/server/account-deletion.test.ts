@@ -13,10 +13,17 @@ import {
 import { ApiError } from "@/server/http/errors";
 
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+// A workspace the account created later (a random id, docs/workspaces.md).
+const W = "3c3c3c3c-0000-4000-8000-00000000003c";
 const now = 1_800_000_000;
 
-/** An in-memory account: rows, files and an Auth user, with injectable failures. */
-function memoryStore(files: string[], failures: Partial<Record<keyof AccountDeletionStore, number>> = {}) {
+/** An in-memory account: rows, files and an Auth user, with injectable failures. `workspaces` are other workspaces
+ * the account owns, each with its rows and member count. */
+function memoryStore(
+  files: string[],
+  failures: Partial<Record<keyof AccountDeletionStore, number>> = {},
+  workspaces: { id: string; rows: number; members: number }[] = [],
+) {
   const state = {
     rows: 12,
     files: [...files],
@@ -24,6 +31,7 @@ function memoryStore(files: string[], failures: Partial<Record<keyof AccountDele
     receipt: "none" as "none" | "started" | "data_deleted" | "completed",
     calls: [] as string[],
     removedRecorded: 0,
+    workspaces: workspaces.map((workspace) => ({ ...workspace, receipt: "none" })),
   };
   const fail = (step: keyof AccountDeletionStore) => {
     if ((failures[step] ?? 0) > 0) {
@@ -32,6 +40,32 @@ function memoryStore(files: string[], failures: Partial<Record<keyof AccountDele
     }
   };
   const store: AccountDeletionStore = {
+    async ownedWorkspaces() {
+      state.calls.push("owned");
+      fail("ownedWorkspaces");
+      return state.workspaces.map((workspace) => ({ workspaceId: workspace.id, memberCount: workspace.members }));
+    },
+    async beginWorkspace(id) {
+      state.calls.push(`beginWorkspace:${id}`);
+      fail("beginWorkspace");
+      const workspace = state.workspaces.find((entry) => entry.id === id)!;
+      if (workspace.receipt === "none") workspace.receipt = "started";
+    },
+    async purgeWorkspace(id) {
+      state.calls.push(`purgeWorkspace:${id}`);
+      fail("purgeWorkspace");
+      const workspace = state.workspaces.find((entry) => entry.id === id)!;
+      const n = workspace.rows;
+      workspace.rows = 0;
+      workspace.receipt = "data_deleted";
+      return n;
+    },
+    async completeWorkspace(id) {
+      state.calls.push(`completeWorkspace:${id}`);
+      fail("completeWorkspace");
+      if (state.files.some((name) => name.startsWith(`${id}/`))) throw new Error("workspace_files_remaining");
+      state.workspaces = state.workspaces.filter((entry) => entry.id !== id);
+    },
     async begin() {
       state.calls.push("begin");
       fail("begin");
@@ -109,6 +143,26 @@ describe("deletion steps", () => {
     expect(stuck.state.authUser).toBe(true);
   });
 
+  it("deletes the other workspaces the account owns first, rows then files, and resumes them", async () => {
+    const workspaceFiles = Array.from({ length: 140 }, (_, index) => `${W}/project/asset/${index}`);
+    const { store, state } = memoryStore([...filesOf(5), ...workspaceFiles], { purge: 1 }, [
+      { id: W, rows: 7, members: 1 },
+    ]);
+    await expect(runAccountDeletion(A, store)).rejects.toThrow("purge failed");
+    // The workspace went before the account's own rows; a retry finds it gone and finishes.
+    expect(state.workspaces).toEqual([]);
+    expect(state.files.some((name) => name.startsWith(`${W}/`))).toBe(false);
+    expect(state.calls.indexOf(`completeWorkspace:${W}`)).toBeLessThan(state.calls.indexOf("purge"));
+    expect(await runAccountDeletion(A, store)).toEqual({ deletedRows: 12, deletedFiles: 5 });
+    expect(state).toMatchObject({ files: [], authUser: false, receipt: "completed" });
+  });
+
+  it("refuses while the account owns a workspace that other people use, before anything is deleted", async () => {
+    const { store, state } = memoryStore(filesOf(3), {}, [{ id: W, rows: 7, members: 2 }]);
+    await expect(runAccountDeletion(A, store)).rejects.toMatchObject({ code: "workspace_has_members" });
+    expect(state.calls).toEqual(["owned"]);
+  });
+
   it("rejects a malformed owner before any step", async () => {
     const { store, state } = memoryStore([]);
     await expect(runAccountDeletion("not-a-uuid", store)).rejects.toMatchObject({ code: "invalid_input" });
@@ -159,6 +213,7 @@ describe("the signed-in deletion", () => {
     const admin = {
       rpc: vi.fn(async (name: string, args: { p_owner: string }) => {
         calls.push(`${name}:${args.p_owner}`);
+        if (name === "account_owned_workspaces") return { data: [], error: null };
         if (name === "account_deletion_purge") {
           const n = rows;
           rows = 0;
@@ -194,7 +249,7 @@ describe("the signed-in deletion", () => {
     const runs = [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }];
     const client = {
       from: () => ({
-        select: () => ({ eq: () => ({ in: () => ({ limit: async () => ({ data: runs, error: null }) }) }) }),
+        select: () => ({ in: () => ({ in: () => ({ limit: async () => ({ data: runs, error: null }) }) }) }),
       }),
       rpc: vi.fn(async () => ({ data: {}, error: null })),
       auth: { signOut: vi.fn(async () => ({ error: null })) },

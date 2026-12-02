@@ -14,12 +14,12 @@ import { readProjectJourneyEvidence } from "./project-continuation";
 export function useProjectNextStep(account: VerifiedAccount, project: AccountProject | null): JourneyEvidence | null {
   const { isCurrent, expire } = useAccountSession();
   const [state, setState] = useState<{ key: string; evidence: JourneyEvidence } | null>(null);
-  const { userId, generation } = account;
-  const key = project ? `${userId}:${generation}:${project.id}:${project.current_revision}` : null;
+  const { userId, workspaceId, generation } = account;
+  const key = project ? `${userId}:${workspaceId}:${generation}:${project.id}:${project.current_revision}` : null;
 
   useEffect(() => {
     if (!project || !key) return;
-    const captured: VerifiedAccount = { status: "ready", userId, generation };
+    const captured: VerifiedAccount = { status: "ready", userId, workspaceId, generation };
     const controller = new AbortController();
     const clients = {
       logo: createAccountLogoClient(captured, project.id, isCurrent, expire),
@@ -40,7 +40,7 @@ export function useProjectNextStep(account: VerifiedAccount, project: AccountPro
       clients.logo?.dispose();
       clients.identity?.dispose();
     };
-  }, [expire, generation, isCurrent, key, project, userId]);
+  }, [expire, generation, isCurrent, key, project, userId, workspaceId]);
 
   return state?.key === key ? state.evidence : null;
 }

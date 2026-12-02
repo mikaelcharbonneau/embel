@@ -74,7 +74,7 @@ import { loadLogoWorkspaceBaseline } from "../../src/components/identity/use-log
 import { logoWorkspaceV2Schema } from "../../src/domain/logo-workspace";
 
 const fixtureId = (n: number) => `60000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const fixtureAccount = { status: "ready" as const, userId: fixtureId(1), generation: 1 },
+const fixtureAccount = { status: "ready" as const, userId: fixtureId(1), workspaceId: fixtureId(1), generation: 1 },
   fixtureProject = fixtureId(2);
 function baselineFixture() {
   const heads = {

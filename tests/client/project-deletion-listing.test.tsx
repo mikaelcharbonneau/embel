@@ -122,7 +122,7 @@ async function click(label: string) {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  mock.session = { status: "ready", userId: owner, generation: 1 };
+  mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
   mock.current
     .mockReset()
     .mockImplementation(
@@ -263,7 +263,7 @@ describe("active and deleted account collection reads", () => {
     mock.session = { status: "checking", generation: 2 };
     await render();
     expect(fetcher.mock.calls[0]![1].signal.aborted).toBe(true);
-    mock.session = { status: "ready", userId: other, generation: 3 };
+    mock.session = { status: "ready", userId: other, workspaceId: other, generation: 3 };
     await render();
     await act(async () => wait.resolve(page([a])));
     expect(host.textContent).toContain(b.title);

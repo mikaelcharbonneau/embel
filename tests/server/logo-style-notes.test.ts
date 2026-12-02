@@ -24,6 +24,7 @@ import type { AuthenticatedContext } from "@/server/auth/context";
 import { buildLogoConceptPrompt } from "@/server/ai/logo-image-prompts";
 import { planSixConcepts } from "../fixtures/logo-concept-plan";
 import { syntheticResolvedLogoConcept } from "../fixtures/logo-creation";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -342,7 +343,7 @@ describe("liked upload note status", () => {
           }
         : { data: null, error: { message: "function does not exist" } };
     };
-    return { userId: ownerId, client: { from, rpc } } as unknown as AuthenticatedContext;
+    return { userId: SIGNED_IN_PERSON, workspaceId: ownerId, client: { from, rpc } } as unknown as AuthenticatedContext;
   }
   let runs = 0;
   const run = (status: string, contentHash = hash) => ({

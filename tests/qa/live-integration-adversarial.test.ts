@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 const doubles = vi.hoisted(() => ({ cookies: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: doubles.cookies }));
-import { getAuthenticatedContext } from "../../src/server/auth/context";
+import { getVerifiedAccountContext } from "../../src/server/auth/context";
+
+// The person's identity is what this attacks; which workspace a request acts in is covered in tests/server/auth.test.ts.
+const getAuthenticatedContext = async () => {
+  const { client, user } = await getVerifiedAccountContext();
+  return { client, userId: user.id };
+};
 
 // The installed Supabase SSR/Auth SDKs are real. Fetch is always replaced with
 // local responses; these unsigned fixtures cannot authenticate to any provider.

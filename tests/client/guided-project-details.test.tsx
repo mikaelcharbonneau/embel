@@ -67,7 +67,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   HTMLElement.prototype.scrollTo = vi.fn();
-  mock.account = { status: "ready", userId: crypto.randomUUID(), generation: 1 };
+  mock.account = { status: "ready", userId: crypto.randomUUID(), workspaceId: crypto.randomUUID(), generation: 1 };
   mock.memory = createAccountDraftMemory();
   mock.refresh.mockReset();
   mock.enqueue.mockReset();
@@ -77,7 +77,7 @@ beforeEach(() => {
   );
   project = accountProjectSchema.parse({
     id: projectId,
-    owner_id: mock.account.userId,
+    owner_id: mock.account.workspaceId,
     title: "Saved brand",
     scope: "complete_brand",
     current_revision: 1,

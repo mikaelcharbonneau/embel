@@ -5,6 +5,7 @@ import { contextSnapshotSchema } from "../../src/domain/projects";
 import { strategyJobSchema, type StrategyJob, type StrategyOperation } from "../../src/domain/strategy-jobs";
 import { generationRunSchema } from "../../src/domain/generations";
 import { emptyLogoWorkspace } from "../fixtures/empty-logo-workspace";
+import { signedInSession } from "./account-check";
 
 // Every provider, account and job response is a synthetic intercepted fixture. No live inference.
 // Strategy is the guided interview; the managed (uncapped) policy below is the current availability shape.
@@ -119,7 +120,7 @@ async function fixtures(page: Page) {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     const availability = { status: "available", operations };
-    if (path === "/api/session") return reply(route, { user: { id: state.owner } });
+    if (path === "/api/session") return reply(route, signedInSession(state.owner));
     if (path === "/api/strategy") return reply(route, { availability });
     if (state.owner !== owner) return reply(route, { error: "Synthetic unavailable account" }, 404);
     if (path === `/api/projects/${projectId}/logo` && request.method() === "GET")

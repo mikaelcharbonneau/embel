@@ -54,7 +54,7 @@ async function call(
     state && data && typeof data === "object" ? { ...data, catalog: state } : data,
   );
   if (!parsed.success) throw new ApiError("integration_unavailable");
-  if (parsed.data.ownerId !== auth.userId || parsed.data.projectId !== projectId) throw new ApiError("not_found");
+  if (parsed.data.ownerId !== auth.workspaceId || parsed.data.projectId !== projectId) throw new ApiError("not_found");
   return parsed.data;
 }
 export async function getProjectInspiration(auth: AuthenticatedContext, id: string) {

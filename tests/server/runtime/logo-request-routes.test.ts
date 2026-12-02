@@ -97,7 +97,7 @@ describe("actual HTTP logo consumers with a trusted synthetic bootstrap", () => 
     expect(fixture.objects.get(pathFor(result.asset))?.bytes).toEqual(fixture.raster.bytes);
     expect(fixture.getUser).toHaveBeenCalledOnce();
     expect(resolve).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: fixture.ownerId }),
+      expect.objectContaining({ workspaceId: fixture.ownerId }),
       fixture.projectId,
       request.signal,
     );

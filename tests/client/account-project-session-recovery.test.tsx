@@ -11,6 +11,7 @@ import { accountProjectSchema, type AccountProject } from "@/domain/project-api"
 import { guidedMessageContext } from "@/components/workspace/guided-interview-client";
 import { strategyJobSchema, type StrategyOverview } from "@/domain/strategy-jobs";
 import { contextSnapshotSchema } from "@/domain/projects";
+import { sessionReply } from "../helpers/session-reply";
 
 const owner = "aaaaaaaa-1111-4111-8111-111111111111";
 const projectId = "bbbbbbbb-1111-4111-8111-111111111111";
@@ -113,7 +114,7 @@ beforeEach(() => {
     context: { description: "A neighborhood lunch kitchen" },
   });
   fetcher = vi.fn(async (path: string, init: RequestInit) => {
-    if (path === "/api/session") return Response.json({ user: { id: owner } });
+    if (path === "/api/session") return Response.json(sessionReply(owner));
     if (path === `/api/projects/${projectId}` && init.method === "GET") return Response.json({ project });
     throw new Error("Unexpected synthetic request");
   });
@@ -143,13 +144,13 @@ it.each([0, 1])(
     expect(account.drafts.hasUnsaved()).toBe(true);
     const reads: ReturnType<typeof deferred<Response>>[] = [];
     fetcher.mockImplementation(async (path: string) => {
-      if (path === "/api/session") return Response.json({ user: { id: owner } });
+      if (path === "/api/session") return Response.json(sessionReply(owner));
       const read = deferred<Response>();
       reads.push(read);
       return read.promise;
     });
     await act(async () => account.refresh());
-    expect(account.session).toMatchObject({ status: "ready", userId: owner, generation: 2 });
+    expect(account.session).toMatchObject({ status: "ready", userId: owner, workspaceId: owner, generation: 2 });
     expect(reads).toHaveLength(2);
     // The child editor starts read 0, then the parent shell starts read 1.
     await act(async () => reads[first]!.resolve(Response.json({ project })));
@@ -174,7 +175,7 @@ it("keeps unsent conversation text through same-owner verification and protects 
   window.dispatchEvent(beforeUnload);
   expect(beforeUnload.defaultPrevented).toBe(true);
   await act(async () => account.refresh());
-  expect(account.session).toMatchObject({ status: "ready", userId: owner, generation: 2 });
+  expect(account.session).toMatchObject({ status: "ready", userId: owner, workspaceId: owner, generation: 2 });
   expect(host.querySelector<HTMLTextAreaElement>(":is(.conversation-composer, .workspace-reply) textarea")!.value).toBe(
     "Please keep my unsent message",
   );
@@ -187,7 +188,7 @@ it("acknowledges an exact committed guided answer on retry without another PATCH
   await mount();
   let patches = 0;
   fetcher.mockImplementation(async (path: string, init: RequestInit) => {
-    if (path === "/api/session") return Response.json({ user: { id: owner } });
+    if (path === "/api/session") return Response.json(sessionReply(owner));
     if (init.method === "GET") return Response.json({ project });
     patches++;
     if (patches > 1) return new Response(null, { status: 409 });
@@ -344,7 +345,7 @@ it.each([0, 1])(
     });
     const reads: ReturnType<typeof deferred<Response>>[] = [];
     fetcher.mockImplementation(async (path: string) => {
-      if (path === "/api/session") return Response.json({ user: { id: owner } });
+      if (path === "/api/session") return Response.json(sessionReply(owner));
       const read = deferred<Response>();
       reads.push(read);
       return read.promise;
@@ -380,7 +381,7 @@ it("keeps a newer acknowledged project when an earlier editor GET settles after 
   });
   const reads: ReturnType<typeof deferred<Response>>[] = [];
   fetcher.mockImplementation(async (path: string) => {
-    if (path === "/api/session") return Response.json({ user: { id: owner } });
+    if (path === "/api/session") return Response.json(sessionReply(owner));
     const read = deferred<Response>();
     reads.push(read);
     return read.promise;
@@ -407,13 +408,13 @@ it("hides an unsent message while identity is checking and restores only the sam
   expect(host.querySelector<HTMLTextAreaElement>(":is(.conversation-composer, .workspace-reply) textarea")).toBeNull();
   expect(host.textContent).not.toContain("Private unsent text");
   expect(account.drafts.hasUnsaved()).toBe(true);
-  await act(async () => verification.resolve(Response.json({ user: { id: owner } })));
+  await act(async () => verification.resolve(Response.json(sessionReply(owner))));
   expect(host.querySelector<HTMLTextAreaElement>(":is(.conversation-composer, .workspace-reply) textarea")!.value).toBe(
     "Private unsent text",
   );
   const otherOwner = "dddddddd-1111-4111-8111-111111111111";
   fetcher.mockImplementation(async (path: string) =>
-    path === "/api/session" ? Response.json({ user: { id: otherOwner } }) : new Response(null, { status: 404 }),
+    path === "/api/session" ? Response.json(sessionReply(otherOwner)) : new Response(null, { status: 404 }),
   );
   await act(async () => account.refresh());
   expect(account.session).toMatchObject({ status: "ready", userId: otherOwner });
@@ -421,7 +422,7 @@ it("hides an unsent message while identity is checking and restores only the sam
   expect(account.drafts.hasUnsaved()).toBe(false);
   expect(host.textContent).not.toContain("Private unsent text");
   fetcher.mockImplementation(async (path: string) =>
-    path === "/api/session" ? Response.json({ user: { id: owner } }) : Response.json({ project }),
+    path === "/api/session" ? Response.json(sessionReply(owner)) : Response.json({ project }),
   );
   await act(async () => account.refresh());
   expect(host.querySelector<HTMLTextAreaElement>(":is(.conversation-composer, .workspace-reply) textarea")!.value).toBe(
@@ -442,7 +443,7 @@ it("cannot republish a late guided PATCH after another owner has been verified",
   expect(account.drafts.hasUnsaved()).toBe(true);
   const otherOwner = "dddddddd-1111-4111-8111-111111111111";
   fetcher.mockImplementation(async (path: string) =>
-    path === "/api/session" ? Response.json({ user: { id: otherOwner } }) : new Response(null, { status: 404 }),
+    path === "/api/session" ? Response.json(sessionReply(otherOwner)) : new Response(null, { status: 404 }),
   );
   await act(async () => account.refresh());
   await act(async () => {

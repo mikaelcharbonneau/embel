@@ -151,7 +151,7 @@ export async function buildLogoRefineRunInput(
     ? await auth.client
         .from("asset_versions")
         .select("id,mime_type")
-        .eq("owner_id", auth.userId)
+        .eq("owner_id", auth.workspaceId)
         .eq("project_id", projectId)
         .in("id", versions)
     : { data: [], error: null };
@@ -191,7 +191,7 @@ async function uploadSources(
   const sources = await auth.client
     .from("logo_reference_sources")
     .select("reference_id,asset_id,version_id,content_hash")
-    .match({ owner_id: auth.userId, project_id: projectId, source_kind: "upload" })
+    .match({ owner_id: auth.workspaceId, project_id: projectId, source_kind: "upload" })
     .in("reference_id", [...ids]);
   readFailure(sources.error);
   return z
@@ -246,7 +246,7 @@ export async function engineUploadNotes(
   const runs = await auth.client
     .from("generation_runs")
     .select("id,status,input")
-    .match({ owner_id: auth.userId, project_id: projectId, kind: "logo.style_note" })
+    .match({ owner_id: auth.workspaceId, project_id: projectId, kind: "logo.style_note" })
     .order("created_at", { ascending: false })
     .limit(60);
   readFailure(runs.error);
@@ -261,7 +261,7 @@ export async function engineUploadNotes(
     ? await auth.client
         .from("generation_outputs")
         .select("run_id,output_key,output")
-        .match({ owner_id: auth.userId })
+        .match({ owner_id: auth.workspaceId })
         .in(
           "run_id",
           rows.map((run) => run.id),
@@ -327,7 +327,7 @@ export async function buildLogoStyleNoteRunInput(
   const types = await auth.client
     .from("asset_versions")
     .select("id,mime_type")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .in(
       "id",
@@ -350,7 +350,7 @@ export async function buildLogoStyleNoteRunInput(
           referenceId,
           mimeType: mimeOf.get(source.version_id),
           asset: {
-            ownerId: auth.userId,
+            ownerId: auth.workspaceId,
             projectId,
             assetId: source.asset_id,
             versionId: source.version_id,

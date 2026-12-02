@@ -11,7 +11,7 @@ import type { AssetLibraryPage, AssetLibraryQuery } from "@/domain/asset-library
 type Library = ReturnType<typeof useAssetLibrary>;
 const fixture = vi.hoisted(() => ({
   library: null as unknown as Library,
-  account: { status: "ready", userId: "owner-a", generation: 1 },
+  account: { status: "ready", userId: "owner-a", workspaceId: "owner-a", generation: 1 },
 }));
 vi.mock("@/components/workspace/account-session", () => ({
   useAccountSession: () => sessionStandIn({ session: fixture.account }),
@@ -112,7 +112,7 @@ beforeEach(() => {
   // The Library keeps its view in the address (D-097); start every case from a plain one.
   window.history.replaceState(null, "", "/assets");
   measuredHeight = 1234;
-  fixture.account = { status: "ready", userId: "owner-a", generation: 1 };
+  fixture.account = { status: "ready", userId: "owner-a", workspaceId: "owner-a", generation: 1 };
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -299,10 +299,10 @@ it.each(["checking", "signed_out", "new owner", "new generation"] as const)(
     expectReservation();
     fixture.account =
       boundary === "new owner"
-        ? { status: "ready", userId: "owner-b", generation: 2 }
+        ? { status: "ready", userId: "owner-b", workspaceId: "owner-b", generation: 2 }
         : boundary === "new generation"
-          ? { status: "ready", userId: "owner-a", generation: 2 }
-          : { status: boundary, userId: "owner-a", generation: 2 };
+          ? { status: "ready", userId: "owner-a", workspaceId: "owner-a", generation: 2 }
+          : { status: boundary, userId: "owner-a", workspaceId: "owner-a", generation: 2 };
     fixture.library = { ...fixture.library, client: client(), page: null, status: "loading" };
     await render();
     expect(host.innerHTML).not.toContain("1234px");

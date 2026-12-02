@@ -13,7 +13,12 @@ import NewLogoPage from "@/app/brands/logo/new/page";
 
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const mock = vi.hoisted(() => ({
-  account: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 } as VerifiedAccount,
+  account: {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  } as VerifiedAccount,
   memory: null as HomeInputSession | null,
   current: vi.fn(),
   expire: vi.fn(),
@@ -68,7 +73,7 @@ beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   clearLocalDrafts();
-  mock.account = { status: "ready", userId: owner, generation: 1 };
+  mock.account = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
   mock.memory = createHomeInputSession();
   mock.memory.bind(mock.account);
   mock.current

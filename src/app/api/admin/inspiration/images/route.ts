@@ -1,5 +1,5 @@
 import { INSPIRATION_UPLOAD_MAX_BYTES, INSPIRATION_UPLOAD_TYPES } from "@/domain/inspiration-admin";
-import { getAuthenticatedContext } from "@/server/auth/context";
+import { getPersonContext } from "@/server/auth/context";
 import { requireAdmin } from "@/server/admin/access";
 import { uploadInspirationImage } from "@/server/admin/inspiration";
 import { assertMutationOrigin, readBoundedBytes } from "@/server/http/request";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext();
+    const auth = await getPersonContext();
     // Refuse before reading megabytes from an account that may not upload.
     await requireAdmin(auth);
     const type = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();

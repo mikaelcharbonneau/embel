@@ -16,7 +16,7 @@ export async function changeProjectDeletion(
   account: VerifiedAccount,
   signal: AbortSignal,
 ): Promise<LifecycleProject> {
-  if (project.owner_id !== account.userId || (project.deletion_state !== "active") !== (action === "restore"))
+  if (project.owner_id !== account.workspaceId || (project.deletion_state !== "active") !== (action === "restore"))
     throw new AccountRequestError(409);
   const { project: saved } = await accountRequest(
     `/api/projects/${project.id}/deletion`,
@@ -32,7 +32,7 @@ export async function changeProjectDeletion(
       signal,
     },
   );
-  if (saved.owner_id !== account.userId) throw new AccountRequestError(401);
+  if (saved.owner_id !== account.workspaceId) throw new AccountRequestError(401);
   if (
     saved.id !== project.id ||
     saved.current_revision !== project.current_revision ||
@@ -80,7 +80,7 @@ export async function readProjectDeletion(
     projectDeletionResponseSchema,
     { signal, expectedOwnerId: account.userId },
   );
-  if (saved.owner_id !== account.userId) throw new AccountRequestError(401);
+  if (saved.owner_id !== account.workspaceId) throw new AccountRequestError(401);
   if (
     saved.id !== project.id ||
     saved.lifecycle_version < project.lifecycle_version ||

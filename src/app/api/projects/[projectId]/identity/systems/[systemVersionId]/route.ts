@@ -7,7 +7,7 @@ export async function GET(
   context: { params: Promise<{ projectId: string; systemVersionId: string }> },
 ) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     if (new URL(request.url).search) throw new ApiError("invalid_input");
     const { projectId, systemVersionId } = await context.params;
     return privateJson(await getIdentitySystem(auth, projectId, systemVersionId));

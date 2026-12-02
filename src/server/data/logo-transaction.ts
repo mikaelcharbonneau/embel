@@ -29,9 +29,10 @@ export function logoDatabaseError(error: unknown): ApiError {
     return new ApiError("invalid_input");
   return new ApiError("integration_unavailable");
 }
-export function logoOwner(auth: Pick<AuthenticatedContext, "userId">): string {
-  if (!z.uuid().safeParse(auth.userId).success) throw new ApiError("unauthenticated");
-  return auth.userId.toLowerCase();
+/** The workspace that owns the brand's logo data: the `owner_id` of its rows and the first segment of its paths. */
+export function logoOwner(auth: Pick<AuthenticatedContext, "workspaceId">): string {
+  if (!z.uuid().safeParse(auth.workspaceId).success) throw new ApiError("unauthenticated");
+  return auth.workspaceId.toLowerCase();
 }
 export function logoId(value: string): string {
   if (!z.uuid().safeParse(value).success) throw new ApiError("not_found");

@@ -17,7 +17,8 @@ export function notifyCreditsChanged() {
 }
 
 /**
- * The signed-in person's plan and credit balance, read once per account (and again when `refreshKey` changes). The
+ * The plan and credit balance of the workspace the person works in, read once per workspace (and again when
+ * `refreshKey` changes). The
  * sidebar shows it on every page, so it is read again after work that may have spent credits
  * (`notifyCreditsChanged`) and when the window comes back (another tab may have spent some). A failed re-read keeps
  * the balance already shown. Credits only, never money.
@@ -25,6 +26,7 @@ export function notifyCreditsChanged() {
 export function useBillingSummary(refreshKey = 0): BillingState {
   const { session } = useAccountSession();
   const userId = session.status === "ready" ? session.userId : null;
+  const workspaceId = session.status === "ready" ? session.workspaceId : undefined;
   const [loaded, setLoaded] = useState<{ key: string; state: BillingState } | null>(null);
   const [reads, setReads] = useState(0);
   useEffect(() => {
@@ -40,11 +42,11 @@ export function useBillingSummary(refreshKey = 0): BillingState {
       document.removeEventListener("visibilitychange", again);
     };
   }, []);
-  const key = `${userId}:${refreshKey}`;
+  const key = `${userId}:${workspaceId}:${refreshKey}`;
   useEffect(() => {
     if (!userId) return;
     const controller = new AbortController();
-    accountRequest("/api/billing", billingSummaryResponseSchema, { signal: controller.signal }).then(
+    accountRequest("/api/billing", billingSummaryResponseSchema, { signal: controller.signal, workspaceId }).then(
       ({ billing }) => setLoaded({ key, state: { status: "ready", summary: billing } }),
       () => {
         if (controller.signal.aborted) return;
@@ -56,7 +58,7 @@ export function useBillingSummary(refreshKey = 0): BillingState {
       },
     );
     return () => controller.abort();
-  }, [userId, key, reads]);
+  }, [userId, workspaceId, key, reads]);
   if (!userId) return { status: session.status === "checking" ? "loading" : "signed_out", summary: null };
   return loaded?.key === key ? loaded.state : { status: "loading", summary: null };
 }

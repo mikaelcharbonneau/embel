@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  * Logo kinds are off this reports `engine: false` and the screens use the old path. */
 export async function GET(_request: Request, context: { params: Promise<{ projectId: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const { projectId } = await context.params;
     const engine = await logoEngineEnabled(auth);
     const runs = engine

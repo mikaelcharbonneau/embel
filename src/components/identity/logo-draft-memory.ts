@@ -58,7 +58,9 @@ const recordSchema = z.strictObject({
 });
 export type LogoDraftRecord = Omit<z.infer<typeof recordSchema>, "brief"> & { brief: LogoBriefDraft };
 export interface LogoDraftMemory {
-  bind(binding: { ownerId: string; generation: number } | null): void;
+  /** `ownerId` is the workspace whose logo data the drafts belong to. With `personId`, switching workspaces keeps
+   * the drafts (they belong to the person) and only another person clears them. */
+  bind(binding: { ownerId: string; generation: number; personId?: string } | null): void;
   clear(): void;
   hasUnsaved(): boolean;
   subscribe(listener: () => void): () => void;
@@ -73,7 +75,11 @@ const unsaved = (value: LogoDraftRecord) =>
   !!value.directionDraft ||
   !!(value.pendingExport || value.pendingMutation);
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
-const bindingSchema = z.strictObject({ ownerId: logoUuidSchema, generation: logoCounterSchema });
+const bindingSchema = z.strictObject({
+  ownerId: logoUuidSchema,
+  generation: logoCounterSchema,
+  personId: logoUuidSchema.optional(),
+});
 const MAX_RECORD_BYTES = 524_288,
   MAX_TOTAL_BYTES = 8_388_608,
   MAX_RECORDS = 20;
@@ -105,8 +111,9 @@ export function createLogoDraftMemory(): LogoDraftMemory {
   return {
     bind(input) {
       const next = input === null ? null : bindingSchema.parse(input);
-      if (next && owner !== null && next.ownerId !== owner) records.clear();
-      if (next) owner = next.ownerId;
+      const holder = next ? (next.personId ?? next.ownerId) : null;
+      if (holder && owner !== null && holder !== owner) records.clear();
+      if (holder) owner = holder;
       if (same(next, verified)) return;
       verified = next;
       notify();

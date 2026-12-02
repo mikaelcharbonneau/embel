@@ -49,7 +49,7 @@ function fixture() {
       async () => resolvedFixture(approved.logoDocument, computeLogoVariantRenderHash).resolved,
     ),
   };
-  const auth = { userId: approved.ownerId } as AuthenticatedContext;
+  const auth = { userId: approved.ownerId, workspaceId: approved.ownerId } as AuthenticatedContext;
   return { approved, frozen, services, store, writes, auth };
 }
 describe("trusted variant preparation and review evidence", () => {

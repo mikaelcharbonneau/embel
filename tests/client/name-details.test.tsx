@@ -14,7 +14,12 @@ import {
   type ProjectNameEntry,
 } from "@/domain/project-naming";
 
-const account: VerifiedAccount = { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 };
+const account: VerifiedAccount = {
+  status: "ready",
+  userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  generation: 1,
+};
 const isCurrent = (current: VerifiedAccount) =>
   current.userId === account.userId && current.generation === account.generation;
 vi.mock("@/components/workspace/account-session", () => ({ useAccountSession: () => sessionStandIn({ isCurrent }) }));

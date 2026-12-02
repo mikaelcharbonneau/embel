@@ -22,6 +22,7 @@ import {
   type TestDatabase,
 } from "../database/local-supabase";
 import { seedIdentityRoot, identityDalAuth } from "../database/identity-system-database";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 describe("Identity preference DAL through actual local SQL", () => {
   let db: TestDatabase;
   let projectId: string;
@@ -34,7 +35,8 @@ describe("Identity preference DAL through actual local SQL", () => {
   });
   function context(owner = OWNER_A): AuthenticatedContext {
     return {
-      userId: owner,
+      userId: SIGNED_IN_PERSON,
+      workspaceId: owner,
       client: {
         rpc: async (name: string, args: Record<string, unknown>) => {
           try {

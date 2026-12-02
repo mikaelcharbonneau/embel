@@ -27,7 +27,8 @@ import type { NamingFeedEntry, NamingGenerationFeed, StartNamingRunRequest } fro
 import { createProjectInputSchema, type ContextSnapshot, type CreateProjectInput } from "@/domain/projects";
 import type { NamingChatCheckpoint } from "@/domain/naming-chat-checkpoint";
 
-export type NamingAccount = { userId: string; generation: number };
+/** The person and generation fence the memory; `workspaceId` owns the naming data it holds. */
+export type NamingAccount = { userId: string; workspaceId: string; generation: number };
 type NamingPreferenceDraft = {
   saved: NamingPreferenceRevision | null;
   draft: NamingPreferencesV2;
@@ -371,9 +372,9 @@ export function createNamingBrainMemory(
       );
       if (!operationCurrent(account, operation, controller)) return false;
       if (
-        reply.session.ownerId !== account.userId ||
+        reply.session.ownerId !== account.workspaceId ||
         reply.session.projectId !== projectId ||
-        reply.preferences.ownerId !== account.userId ||
+        reply.preferences.ownerId !== account.workspaceId ||
         reply.preferences.projectId !== projectId ||
         reply.preferences.version !== pending.expectedPreferencesVersion + 1 ||
         !equal(reply.preferences.preferences, pending.preferences)
@@ -537,7 +538,8 @@ export function createNamingBrainMemory(
       context: ContextSnapshot,
       checkpoint?: NamingChatCheckpoint,
     ) {
-      if (!current(account) || (saved && (saved.ownerId !== account.userId || saved.projectId !== projectId))) return;
+      if (!current(account) || (saved && (saved.ownerId !== account.workspaceId || saved.projectId !== projectId)))
+        return;
       const previous = get(account, projectId)?.preferences;
       if (previous && (saved?.version ?? 0) < (previous.saved?.version ?? 0)) return;
       if (previous && equal(previous.saved, saved) && get(account, projectId)?.chatProgress) return;
@@ -652,7 +654,7 @@ export function createNamingBrainMemory(
         ...record.steeringDraft.candidateIds,
         ...record.feed.entries
           .filter(
-            (row) => row.entry.candidate.ownerId === account.userId && row.entry.candidate.projectId === projectId,
+            (row) => row.entry.candidate.ownerId === account.workspaceId && row.entry.candidate.projectId === projectId,
           )
           .map((row) => row.entry.candidate.id),
       ]);
@@ -674,7 +676,7 @@ export function createNamingBrainMemory(
       replace(account, projectId, (record) => ({ ...record, feed: update(record.feed) }));
     },
     applyRetention(account: NamingAccount, projectId: string, next: ProjectNameEntry) {
-      if (next.candidate.ownerId !== account.userId || next.candidate.projectId !== projectId) return;
+      if (next.candidate.ownerId !== account.workspaceId || next.candidate.projectId !== projectId) return;
       replace(account, projectId, (record) => ({
         ...record,
         feed: {

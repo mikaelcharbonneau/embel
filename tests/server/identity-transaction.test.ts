@@ -26,7 +26,9 @@ describe("Identity shared validation in one actual local PostgreSQL transaction"
     project: string,
     root: Awaited<ReturnType<typeof seedIdentityRoot>>,
     fixture: ReturnType<typeof createIdentityTransactionFixture>;
-  const auth = { userId: OWNER_A };
+  // The writer lane binds the person's own session; OWNER_A is an account from before part 3, whose first
+  // workspace has its id. The prepared state is checked against the workspace.
+  const auth = { userId: OWNER_A, workspaceId: OWNER_A };
   beforeAll(async () => {
     db = await createTestDatabase();
   }, 30_000);
@@ -410,7 +412,9 @@ describe("Identity shared validation in one actual local PostgreSQL transaction"
     });
   });
   it("rejects foreign authenticated owner and preacquisition abort; releases a lease aborted during acquisition", async () => {
-    await expect(service().select({ userId: OWNER_B }, project, select())).rejects.toMatchObject({ code: "not_found" });
+    await expect(service().select({ userId: OWNER_B, workspaceId: OWNER_B }, project, select())).rejects.toMatchObject({
+      code: "not_found",
+    });
     expect(fixture.releases).toEqual([false]);
     fixture.events.length = 0;
     const abort = new AbortController();

@@ -50,16 +50,22 @@ The owner may revisit any of these:
   `member`. There is exactly one owner per workspace.
 - **`fluid_private.free_allowance_claims`**: who has received the free credits, kept forever.
 - **`fluid_private.plans.max_members`**: 1, 3 and 10.
-- **`owner_id` means the owning workspace.** The columns keep their name. Every account's first
-  workspace has **the account's own id**. So every existing `owner_id`, storage path
-  (`<owner>/<project>/…`), credit account and billing row already names the right workspace, with
-  no data rewritten. Workspaces created later get random ids.
+- **`owner_id` means the owning workspace.** The columns keep their name. Every account that
+  existed before part 3 has a first workspace with **the account's own id**, so every existing
+  `owner_id`, storage path (`<owner>/<project>/…`), credit account and billing row already names
+  the right workspace, with no data rewritten. From part 3 on, a new account's first workspace and
+  every workspace created later get random ids: never assume a workspace id equals a person id.
+- **The current workspace.** `account_profiles.current_workspace_id` remembers the workspace the
+  person last chose; each browser tab names the one it works in (`X-Embel-Workspace`,
+  [workspaces-part3-contract.md](workspaces-part3-contract.md)).
 - **Workspace tables vs person tables.** The data of a workspace points at `public.workspaces`:
   brands, Home files, runs, credits and billing. Tables about a person keep pointing at
   `auth.users`: the profile, the admin list, and sign-in and worker principals.
 - **Accounts still go only through the purge.** Memberships and `created_by` refer to `auth.users`
   without cascade. An account disappears only through the account purge, which removes its
-  memberships and first workspace ([account-deletion.md](account-deletion.md)).
+  memberships and first workspace ([account-deletion.md](account-deletion.md)). Since part 3 the
+  server first deletes every other workspace the person owns (the same steps as deleting one
+  workspace), and the purge refuses while one remains.
 
 ## Parts and status
 
@@ -70,7 +76,7 @@ Each part is its own pull request and leaves the app working.
 | 0 | Production email (Resend for Supabase Auth; a sending-only `RESEND_API_KEY` on Vercel Production for the app's own emails) | Done December 1 |
 | 1 | Foundation: tables, a first workspace per account, foreign keys to workspaces, orphaned-file cleanup and account purge aware of workspaces (`20261201200000_workspaces_foundation.sql`) | Done |
 | 2 | Access by membership: policies, storage rules and ~100 functions check membership instead of `owner_id = auth.uid()`; `start_generation` records who asked and keeps daily limits per person (`20261202100000` to `20261202100200`; contract in [workspaces-part2-contract.md](workspaces-part2-contract.md)) | This change |
-| 3 | Switcher in the sidebar, create, rename and delete a workspace, Workspace settings; Projects, Library and Home scoped to the current workspace | To do |
+| 3 | Switcher in the sidebar, create, rename and delete a workspace, Workspace settings; Projects, Library and Home scoped to the current workspace; a new account's first workspace gets a random id (`20261202110000_workspaces_switcher.sql`; contract in [workspaces-part3-contract.md](workspaces-part3-contract.md)) | This change |
 | 4 | Billing per workspace: one Stripe customer per workspace, owner-only checkout and portal, free credits on the first workspace only, member limits | To do |
 | 5 | Members and invitations: email (the app's mail module, Resend in production, Mailpit locally) and invite links, accept page, remove and leave | To do |
 | 6 | Transfer ownership; move a brand between workspaces | To do |

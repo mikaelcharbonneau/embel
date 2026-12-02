@@ -14,6 +14,7 @@ import {
 import { syntheticLogoBrief, syntheticLogoWorkspace, logoFixtureId as id } from "../fixtures/logo-creation";
 import { publishInspirationLikes } from "../../src/components/workspace/inspiration-likes-signal";
 import { logoInspirationHeading } from "../../src/domain/logo-saved-inputs";
+import { sessionReply } from "../helpers/session-reply";
 
 /** Mounted React, real owner-scoped client/hook/memory; synthetic same-origin
  * HTTP only. No browser, provider, storage, or live database is exercised. */
@@ -51,7 +52,7 @@ function fixture() {
   const fetcher: typeof fetch = async (url, options) => {
     const path = String(url),
       method = options?.method ?? "GET";
-    if (path === "/api/session") return Response.json({ user: { id: state.owner } });
+    if (path === "/api/session") return Response.json(sessionReply(state.owner));
     if (state.owner !== original.ownerId) return new Response(null, { status: 404 });
     // The Logo step reads the saved brand and inspiration and prepares its brief by itself.
     if (path.endsWith("/saved-inputs"))

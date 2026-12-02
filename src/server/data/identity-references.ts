@@ -42,7 +42,7 @@ function invariant(value: boolean): asserts value {
   if (!value) throw new ApiError("integration_unavailable");
 }
 function scope(auth: AuthenticatedContext, projectId: string, value: { ownerId: string; projectId: string }): void {
-  if (value.ownerId !== auth.userId || value.projectId !== projectId) throw new ApiError("not_found");
+  if (value.ownerId !== auth.workspaceId || value.projectId !== projectId) throw new ApiError("not_found");
 }
 function databaseError(error: { code?: unknown } | null): void {
   if (!error) return;
@@ -57,10 +57,10 @@ async function ownedProject(auth: AuthenticatedContext, projectId: string): Prom
     .from("projects")
     .select("id,owner_id")
     .eq("id", projectId)
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .maybeSingle();
   if (error) throw new ApiError("integration_unavailable");
-  if (!data || data.id !== projectId || data.owner_id !== auth.userId) throw new ApiError("not_found");
+  if (!data || data.id !== projectId || data.owner_id !== auth.workspaceId) throw new ApiError("not_found");
 }
 
 /** Persisted rows remain visible if discovery is disconnected. GET never imports

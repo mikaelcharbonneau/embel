@@ -35,7 +35,7 @@ const mock = vi.hoisted(() => ({
   expire: vi.fn(),
 }));
 const id = (n: number) => `e0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const account = { status: "ready" as const, userId: id(1), generation: 1 },
+const account = { status: "ready" as const, userId: id(1), workspaceId: id(1), generation: 1 },
   projectId = id(2),
   runId = id(7),
   jobId = id(6),

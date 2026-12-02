@@ -58,7 +58,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   reads = [];
-  fixture.session = { status: "ready", userId: fixtureOwner, generation: 1 };
+  fixture.session = { status: "ready", userId: fixtureOwner, workspaceId: fixtureOwner, generation: 1 };
   fixture.drafts = createAccountDraftMemory();
   fixture.identityDrafts = createIdentityDraftMemory();
   fixture.isCurrent
@@ -361,7 +361,7 @@ describe("saved Identity read stability", () => {
     expect(api.overview).toBeNull();
     expect(api.system).toBeNull();
     expect(reads[1]!.signal.aborted).toBe(true);
-    fixture.session = { status: "ready", userId: fixtureOwner, generation: 2 };
+    fixture.session = { status: "ready", userId: fixtureOwner, workspaceId: fixtureOwner, generation: 2 };
     hint = { ...hint, generation: 2 };
     await render();
     await tick();

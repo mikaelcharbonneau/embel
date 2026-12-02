@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { listJobActivity } from "../../src/server/data/job-activity";
 import type { AuthenticatedContext } from "../../src/server/auth/context";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 // Synthetic database responses only. No provider or live account connection.
 const owner = "aaaaaaaa-1111-4111-8111-111111111111";
@@ -57,7 +58,13 @@ function fixture(
       return query;
     }),
   };
-  return { auth: { userId: owner, client } as unknown as AuthenticatedContext, owners, filters, tables, client };
+  return {
+    auth: { userId: SIGNED_IN_PERSON, workspaceId: owner, client } as unknown as AuthenticatedContext,
+    owners,
+    filters,
+    tables,
+    client,
+  };
 }
 
 describe("global job activity read boundary", () => {

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AuthenticatedContext } from "../../src/server/auth/context";
 vi.mock("server-only", () => ({}));
 import { getPrivateAssetPreview } from "../../src/server/data/asset-previews";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 // A local one-pixel fixture. These tests do not upload or access live Storage.
 const bytes = Buffer.from(
@@ -33,7 +34,8 @@ function fixture(record: unknown = manifest, blob: Blob | null = new Blob([bytes
     maybeSingle: vi.fn().mockResolvedValue({ data: record, error: null }),
   };
   const auth = {
-    userId: owner,
+    userId: SIGNED_IN_PERSON,
+    workspaceId: owner,
     client: {
       from: vi.fn().mockReturnValue(query),
       storage: { from: vi.fn().mockReturnValue({ download, createSignedUrl: sign }) },
@@ -47,7 +49,9 @@ describe("private raster preview", () => {
     const result = await getPrivateAssetPreview(f.auth, version);
     expect(result.mimeType).toBe("image/png");
     expect(Buffer.from(result.bytes)).toEqual(bytes);
-    expect(f.query.eq).toHaveBeenCalledWith("owner_id", owner);
+    // Read by its id (row security limits it to the person's workspaces); its own workspace names the path.
+    expect(f.query.eq).toHaveBeenCalledWith("id", version);
+    expect(f.query.eq).not.toHaveBeenCalledWith("owner_id", owner);
     expect(f.download).toHaveBeenCalledWith(path);
     expect(f.sign).not.toHaveBeenCalled();
   });

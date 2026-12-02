@@ -36,7 +36,7 @@ export async function prepareIdentityReferenceUpload(
   if (
     !state.success ||
     state.data.status === "not_found" ||
-    state.data.ownerId !== auth.userId ||
+    state.data.ownerId !== auth.workspaceId ||
     state.data.projectId !== projectId ||
     !isDeepStrictEqual(state.data.request, request.data)
   )
@@ -74,7 +74,7 @@ export async function identityReferenceUploadRecord(
   const entry = identityReferenceEntrySchema.safeParse(data);
   if (
     !entry.success ||
-    entry.data.reference.ownerId !== auth.userId ||
+    entry.data.reference.ownerId !== auth.workspaceId ||
     entry.data.reference.projectId !== projectId ||
     entry.data.reference.source !== "user_supplied"
   )

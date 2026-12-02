@@ -8,6 +8,7 @@ import {
 import { createHomeAttachmentService, type HomeAttachmentBackend } from "@/server/home-attachments";
 import type { AuthenticatedContext } from "@/server/auth/context";
 import { PROPOSED_HOME_ATTACHMENT_POLICY, type OwnedAttachmentRef } from "@/domain/attachments";
+import { SIGNED_IN_PERSON } from "../../helpers/workspace-person";
 
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -141,7 +142,7 @@ describe("exact-request Home reconciliation still requires verified immutable by
     const f = fixture();
     expect(
       await f.service.stageHomeAttachment(
-        { userId: ownerId } as AuthenticatedContext,
+        { userId: SIGNED_IN_PERSON, workspaceId: ownerId } as AuthenticatedContext,
         { requestKey, name: f.ref.name, mimeType: "text/plain", contentHash: f.ref.contentHash },
         bytes,
       ),
@@ -155,7 +156,7 @@ describe("exact-request Home reconciliation still requires verified immutable by
       const f = fixture(contentType);
       await expect(
         f.service.stageHomeAttachment(
-          { userId: ownerId } as AuthenticatedContext,
+          { userId: SIGNED_IN_PERSON, workspaceId: ownerId } as AuthenticatedContext,
           { requestKey, name: f.ref.name, mimeType: "text/plain", contentHash: f.ref.contentHash },
           bytes,
         ),
@@ -169,7 +170,7 @@ describe("exact-request Home reconciliation still requires verified immutable by
     const f = fixture("text/plain; charset=UTF-8", corrupted);
     await expect(
       f.service.stageHomeAttachment(
-        { userId: ownerId } as AuthenticatedContext,
+        { userId: SIGNED_IN_PERSON, workspaceId: ownerId } as AuthenticatedContext,
         { requestKey, name: f.ref.name, mimeType: "text/plain", contentHash: f.ref.contentHash },
         bytes,
       ),

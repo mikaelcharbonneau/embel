@@ -63,7 +63,7 @@ export function ProjectRenameDialog({
       signal,
       expectedOwnerId: account.userId,
     });
-    if (saved.id !== project.id || saved.owner_id !== account.userId) throw new AccountRequestError(502);
+    if (saved.id !== project.id || saved.owner_id !== account.workspaceId) throw new AccountRequestError(502);
     latest.current = saved;
     return saved;
   }
@@ -105,7 +105,7 @@ export function ProjectRenameDialog({
         signal: controller.signal,
       });
       if (!live()) return;
-      if (revision.owner_id !== account.userId || revision.project_id !== project.id) {
+      if (revision.owner_id !== account.workspaceId || revision.project_id !== project.id) {
         expire(account);
         return;
       }

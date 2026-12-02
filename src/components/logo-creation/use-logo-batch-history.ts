@@ -25,7 +25,7 @@ export function useLogoBatchHistory(client: AccountLogoClient | null, account: V
     if (!client || !projectId || !isAccountLogoClientCurrent(client, account, projectId)) return;
     let closed = false;
     const current = () => !closed && isCurrent(account) && isAccountLogoClientCurrent(client, account, projectId);
-    const controller = createLogoBatchHistory({ client, ownerId: account.userId, projectId, isCurrent: current });
+    const controller = createLogoBatchHistory({ client, ownerId: account.workspaceId, projectId, isCurrent: current });
     queueMicrotask(() => {
       if (current()) {
         setEntry({ client, projectId, generation: account.generation, controller });

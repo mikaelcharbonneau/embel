@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signedInSession } from "./account-check";
 
 // The Brand references screen is retired: the old /identity address lands on the Inspiration step, where a person's
 // own images sit in the gallery ("Your images"). The reference client, its recovery rules and its previews are
@@ -12,7 +13,7 @@ test("references fixture: invalid route identifiers do not read private referenc
     const request = route.request(),
       path = new URL(request.url()).pathname;
     requests.push(`${request.method()} ${path}`);
-    if (path === "/api/session") return route.fulfill({ json: { user: { id: ownerId } } });
+    if (path === "/api/session") return route.fulfill({ json: signedInSession(ownerId) });
     return route.fulfill({ status: 503, json: {} });
   });
   await page.goto("/brands/account/not-a-project/identity");

@@ -16,6 +16,7 @@ import {
   seedLibraryAsset,
   seedLibraryVersion,
 } from "../database/asset-library-fixture";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 describe("Assets DAL with actual local database boundaries", () => {
   let db: TestDatabase;
@@ -31,7 +32,8 @@ describe("Assets DAL with actual local database boundaries", () => {
   });
   function context(ownerId = OWNER_A): AuthenticatedContext {
     return {
-      userId: ownerId,
+      userId: SIGNED_IN_PERSON,
+      workspaceId: ownerId,
       client: {
         rpc: async (name: string, args: Record<string, unknown>) => {
           try {

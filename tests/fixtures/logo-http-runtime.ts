@@ -171,8 +171,28 @@ export function logoHttpFixture(ownerId = randomUUID(), projectId = randomUUID()
     data: { user: { id: ownerId, is_anonymous: false, email_confirmed_at: "2026-10-13T10:00:00Z" } },
     error: null,
   }));
-  const client = { rpc, auth: { getUser } },
-    auth = { userId: ownerId, client } as unknown as AuthenticatedContext;
+  /** The brand routes read which workspace the brand belongs to (row security decides) before anything else. */
+  function from(table: string) {
+    if (table !== "projects") throw Error("Unexpected synthetic table read");
+    let id: string | undefined;
+    const chain = {
+      select(columns: string) {
+        if (columns !== "id,owner_id") throw Error("Unexpected synthetic project columns");
+        return chain;
+      },
+      eq(column: string, value: unknown) {
+        if (column === "id") id = String(value).toLowerCase();
+        return chain;
+      },
+      maybeSingle: async () => ({
+        data: id === projectId.toLowerCase() ? { id: projectId, owner_id: ownerId } : null,
+        error: null,
+      }),
+    };
+    return chain;
+  }
+  const client = { rpc, from, auth: { getUser } },
+    auth = { userId: ownerId, workspaceId: ownerId, client } as unknown as AuthenticatedContext;
   function receiptFor(command: LogoManualCommand, evidence: Record<string, unknown>) {
     const stageName = command.method === "saveLogoEdit" ? "refinements" : "vector",
       id = randomUUID();

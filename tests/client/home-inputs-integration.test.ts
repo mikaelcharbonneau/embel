@@ -18,8 +18,12 @@ import type { VerifiedAccount } from "@/components/workspace/account-session";
 import { NewProjectForm } from "@/components/workspace/project-editor";
 import { forgetReceipt, readReceipt, rememberReceipt } from "@/components/workspace/account-project-start-recovery";
 const mock = vi.hoisted(() => ({
-  session: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 } as
-    VerifiedAccount | { status: "checking"; generation: number },
+  session: {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  } as VerifiedAccount | { status: "checking"; generation: number },
   memory: null as HomeInputSession | null,
   create: vi.fn(),
   update: vi.fn(),
@@ -71,7 +75,7 @@ vi.mock("@/components/workspace/local-drafts", async (importOriginal) => ({
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   projectId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   fileId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-const account: VerifiedAccount = { status: "ready", userId: owner, generation: 1 };
+const account: VerifiedAccount = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
 const draft = accountProjectDraft({
   id: projectId,
   owner_id: owner,
@@ -527,7 +531,12 @@ describe("mounted Home attached brief integration", () => {
     });
     await render();
     expect(host.textContent).not.toContain(rejected.name);
-    const other = { ...account, userId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", generation: 3 };
+    const other = {
+      ...account,
+      userId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      workspaceId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      generation: 3,
+    };
     await act(async () => {
       mock.session = other;
       mock.memory!.bind(other);
