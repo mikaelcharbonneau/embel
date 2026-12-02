@@ -110,6 +110,8 @@ nothing. The switcher's "Workspace settings" opens that tab (`openSettingsTab("w
 
 - Hash-pinned functions: part 3 changes none of them. Part 2's old hashes stay accepted until a later release.
 - Billing: `POST /api/billing/checkout` and `/api/billing/portal` already act for the request's workspace, owner only
-  (`assertWorkspaceOwner`); the Stripe customer's metadata `embel_owner_id` is the workspace.
+  (`assertWorkspaceOwner`); the Stripe customer's metadata `embel_owner_id` is the workspace. Part 4 replaced the
+  check with `public.authorize_workspace_billing`, which answers a member 403 `workspace_owner_required`
+  ([payments.md](payments.md), "The workspace pays").
 - `fluid_private.first_workspace()` finds the person's first workspace by lookup (their Free-allowance workspace they
   created, while they belong to it), so part 2's old signatures keep working for new accounts with random ids.
