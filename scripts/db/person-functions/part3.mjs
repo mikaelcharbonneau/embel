@@ -9,3 +9,9 @@ export const personFunctions = {
   "public.request_workspace_deletion(uuid)": "only the signed-in owner may delete their workspace",
   "fluid_private.my_workspace_role(uuid,boolean)": "the signed-in person's own membership of a workspace",
 };
+
+// Only the workspace's owner may call these: a member is refused exactly like an outsider.
+export const ownerOnlyFunctions = {
+  "public.rename_workspace(uuid,text)": "owner decision: the owner renames the workspace",
+  "public.request_workspace_deletion(uuid)": "owner decision: the owner deletes the workspace",
+};
