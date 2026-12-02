@@ -10,6 +10,7 @@ import { isSigningIn } from "@/components/workspace/session-view";
 import { requestSignIn, SignInRequestError, signInErrorMessage } from "./sign-in-request";
 import { requestSignUp, signUpErrorMessage } from "./sign-up-request";
 import { hasPromptRecovery } from "@/components/workspace/prompt-recovery";
+import { afterSignInPath } from "@/components/invitations/pending-invitation";
 import { readCaptcha, TurnstileWidget, type TurnstileHandle } from "./turnstile-widget";
 import { AuthCard } from "./auth-card";
 import { AuthField, fieldDescription } from "./auth-field";
@@ -28,6 +29,7 @@ type FormErrors = {
 };
 
 const ideaKept = "Your idea is kept. It will be waiting when you’re signed in.";
+const invitationKept = "Your invitation is kept. You can accept it once you’re signed in.";
 
 function emailError(input: HTMLInputElement | null): string | undefined {
   const email = input?.value.trim() ?? "";
@@ -93,6 +95,8 @@ export function SignInForm({
   const [resend, setResend] = useState(false);
   const [resent, setResent] = useState(false);
   const [hasPrompt, setHasPrompt] = useState(false);
+  // Where signing in leads: a kept workspace invitation, a kept prompt, or Projects.
+  const [next, setNext] = useState<"/invite" | "/" | "/brands">("/brands");
   // Shown only while the person asks; every submit and clear masks it again.
   const [passwordsShown, setPasswordsShown] = useState(false);
   const signingUp = mode === "sign-up";
@@ -147,6 +151,7 @@ export function SignInForm({
     // Only recovery metadata enters state. Credentials remain in uncontrolled inputs.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setHasPrompt(hasPromptRecovery());
+    setNext(afterSignInPath(hasPromptRecovery()));
   }, []);
   useEffect(() => {
     mounted.current = true;
@@ -218,7 +223,7 @@ export function SignInForm({
       if (emailInput.current) emailInput.current.value = "";
       if (result.confirmationRequired) return;
       // Fresh provider verification begins before this internal navigation.
-      router.replace(hasPromptRecovery() ? "/" : "/brands");
+      router.replace(afterSignInPath(hasPromptRecovery()));
       router.refresh();
     } else if (result.reason === "failed") {
       if (signingUp) setErrors({ form: signUpErrorMessage(result.error) });
@@ -287,7 +292,9 @@ export function SignInForm({
       titleId={ids.title}
       titleRef={titleElement}
       title={title}
-      intro={!signedIn && !confirming && hasPrompt ? ideaKept : undefined}
+      intro={
+        !signedIn && !confirming ? (next === "/invite" ? invitationKept : hasPrompt ? ideaKept : undefined) : undefined
+      }
     >
       {confirmation === "failed" && (
         <InlineMessage tone="warning">
@@ -302,8 +309,12 @@ export function SignInForm({
         </InlineMessage>
       )}
       {signedIn ? (
-        <ButtonLink variant="primary" block arrow href={hasPrompt ? "/" : "/brands"}>
-          {hasPrompt ? "Continue your prompt" : "Go to Projects"}
+        <ButtonLink variant="primary" block arrow href={next}>
+          {next === "/invite"
+            ? "Continue to your invitation"
+            : next === "/"
+              ? "Continue your prompt"
+              : "Go to Projects"}
         </ButtonLink>
       ) : (
         <>
@@ -314,12 +325,7 @@ export function SignInForm({
             </InlineMessage>
           )}
           {providerRow && (
-            <ProviderButtons
-              providers={providers}
-              next={hasPrompt ? "/" : "/brands"}
-              disabled={disabled}
-              onLeave={clearPasswords}
-            />
+            <ProviderButtons providers={providers} next={next} disabled={disabled} onLeave={clearPasswords} />
           )}
           {confirming ? (
             <InlineMessage>
@@ -328,7 +334,7 @@ export function SignInForm({
                   If this address is eligible, a confirmation email will arrive shortly. Open its link in this browser.
                   Check your spam folder too.
                 </p>
-                {hasPrompt && <p>{ideaKept}</p>}
+                {next === "/invite" ? <p>{invitationKept}</p> : hasPrompt && <p>{ideaKept}</p>}
               </div>
             </InlineMessage>
           ) : (

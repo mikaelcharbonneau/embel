@@ -11,6 +11,7 @@ import { AccountProfileEditor } from "./account-profile-editor";
 import { AccountDataControls } from "./account-data-controls";
 import { WorkspaceSettingsPanel } from "@/components/workspaces/workspace-settings-panel";
 import { WorkspacePlanSection } from "@/components/workspaces/workspace-plan-section";
+import { WorkspaceMembersSection } from "@/components/workspaces/workspace-members-section";
 import { settingsTabShown, useSettingsTabRequest } from "@/components/workspaces/settings-tab-signal";
 
 // Settings opens on Account, so links to removed categories (for example ?category=security) land there. The
@@ -106,7 +107,10 @@ export function SettingsWorkspace() {
           >
             {active && id === "account" && <AccountSettings />}
             {active && id === "workspace" && (
-              <WorkspaceSettingsPanel plan={(props) => <WorkspacePlanSection {...props} />} />
+              <WorkspaceSettingsPanel
+                plan={(props) => <WorkspacePlanSection {...props} />}
+                members={(props) => <WorkspaceMembersSection {...props} />}
+              />
             )}
             {/* Usage stays mounted after the first visit so returning keeps its rows. */}
             {id === "usage" && usageVisited && <RecordedUsageSection active={active} />}

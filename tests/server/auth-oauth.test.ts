@@ -267,7 +267,7 @@ describe("POST /api/auth/oauth/[provider]", () => {
 });
 
 describe("GET /auth/callback after a provider sign-in", () => {
-  async function begin(destination: "/" | "/brands") {
+  async function begin(destination: "/" | "/brands" | "/invite") {
     const response = await startRequest("google", new URLSearchParams({ next: destination }).toString());
     const target = new URL(response.headers.get("location")!);
     return {
@@ -276,18 +276,22 @@ describe("GET /auth/callback after a provider sign-in", () => {
     };
   }
 
-  it.each(["/", "/brands"] as const)("exchanges the code with this browser's verifier and lands on %s", async (to) => {
-    const { redirectTo, challenge } = await begin(to);
-    const response = await callback(new Request(`${redirectTo}&code=${code}`));
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe(`${origin}${to}#`);
-    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
-    expect(exchanges).toHaveLength(1);
-    expect(exchanges[0]!.code).toBe(code);
-    expect(createHash("sha256").update(exchanges[0]!.verifier).digest("base64url")).toBe(challenge);
-    expect(jar.get(storageKey)?.options).toMatchObject({ httpOnly: true, secure: true, sameSite: "lax", path: "/" });
-    expect([...jar.keys()].some((name) => name.includes("-flow-"))).toBe(false); // Verifier and destination are spent.
-  });
+  // "/invite" continues a workspace invitation the browser kept (the token stays in the browser).
+  it.each(["/", "/brands", "/invite"] as const)(
+    "exchanges the code with this browser's verifier and lands on %s",
+    async (to) => {
+      const { redirectTo, challenge } = await begin(to);
+      const response = await callback(new Request(`${redirectTo}&code=${code}`));
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe(`${origin}${to}#`);
+      expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(exchanges).toHaveLength(1);
+      expect(exchanges[0]!.code).toBe(code);
+      expect(createHash("sha256").update(exchanges[0]!.verifier).digest("base64url")).toBe(challenge);
+      expect(jar.get(storageKey)?.options).toMatchObject({ httpOnly: true, secure: true, sameSite: "lax", path: "/" });
+      expect([...jar.keys()].some((name) => name.includes("-flow-"))).toBe(false); // Verifier and destination are spent.
+    },
+  );
 
   it("reports a refused or cancelled provider sign-in without repeating what the provider said", async () => {
     const { redirectTo } = await begin("/brands");

@@ -29,8 +29,9 @@ export function parseAuthProvider(value: unknown): AuthProvider | null {
   return authProviders.find((provider) => provider === value) ?? null;
 }
 
-/** Where a provider sign-in may land afterwards. Nothing else is ever accepted as a destination. */
-export const providerDestinations = ["/brands", "/"] as const;
+/** Where a provider sign-in may land afterwards. Nothing else is ever accepted as a destination.
+ * `/invite` continues a workspace invitation kept in the browser (docs/workspace-invitations.md). */
+export const providerDestinations = ["/brands", "/", "/invite"] as const;
 export type ProviderDestination = (typeof providerDestinations)[number];
 
 export function parseProviderDestination(value: unknown): ProviderDestination | null {
