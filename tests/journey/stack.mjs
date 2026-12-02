@@ -71,6 +71,8 @@ export function journeyStack() {
     adminDatabaseUrl: status.DB_URL,
     enginePassword: ENGINE_PASSWORD,
     fakeProviderOrigin: `http://127.0.0.1:${fakeProviderPort}`,
+    /** The stack's Mailpit, where the app's own emails (workspace invitations) land instead of being sent. */
+    mailOrigin: `http://127.0.0.1:${settings.mailPort}`,
     /** The app server's environment (development mode: the app accepts loopback http only there). */
     appEnvironment: {
       ...Object.fromEntries(SHARED_KEYS.filter((key) => Object.hasOwn(shared, key)).map((key) => [key, shared[key]])),
@@ -88,6 +90,7 @@ export function journeyStack() {
       EMBEL_OPENAI_BASE_URL: `http://127.0.0.1:${fakeProviderPort}`,
       WORKFLOW_LOCAL_DATA_DIR: path.join(state, "journey-workflow-data"),
       WORKFLOW_LOCAL_BASE_URL: appOrigin,
+      EMBEL_LOCAL_MAILPIT_URL: `http://127.0.0.1:${settings.mailPort}`,
     },
   };
   return cached;

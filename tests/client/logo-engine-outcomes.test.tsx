@@ -366,3 +366,51 @@ describe("S2: a Logo run that ends without its result", () => {
     expect(chat.textContent).not.toContain("didn’t finish");
   }, 30_000);
 });
+
+describe("S3: the end of a round", () => {
+  it("keeps the concepts unchoosable until the round has ended and its saved work is read again", async () => {
+    const f = await syntheticRefinementWorkspaceHttp(),
+      projectId = f.workspace.projectId,
+      base = `/api/projects/${projectId}/logo`;
+    let status: RunStatus = "running",
+      reloads = 0;
+    const held: (() => void)[] = [];
+    const fetcher: typeof fetch = async (input, init) => {
+      const path = String(input).split("?")[0]!;
+      if (path === `${base}/engine`)
+        return Response.json({
+          engine: true,
+          runs: [
+            engineRun(id(5200), "logo.concepts", status, {
+              outputs: [{ key: "batch", output: { batchId: f.batch.id } }],
+            }),
+          ],
+        });
+      // Once the round has ended, the screen reads the saved logo work again: hold that answer.
+      if (path === base && status === "succeeded" && (init?.method ?? "GET") === "GET") {
+        reloads++;
+        await new Promise<void>((resolve) => held.push(resolve));
+      }
+      return f.fetcher(input, init);
+    };
+    const concept = () => grid()?.querySelector<HTMLButtonElement>('button[aria-label="Concept 1"]');
+    await render(projectId, fetcher);
+    await until(() => {
+      drawn();
+      expect(concept()).toBeTruthy();
+    });
+    // The concepts are on screen while the round finishes: it still says it is drawing, and none can be chosen.
+    expect(concept()!.disabled).toBe(true);
+    expect(host.textContent).toContain("Drawing your concepts");
+    status = "succeeded";
+    await until(() => expect(reloads).toBeGreaterThan(0));
+    // The round has ended and its saved work is being read again: still none can be chosen, so a click now
+    // can't land on a button that the reload disables a moment later.
+    expect(concept()!.disabled).toBe(true);
+    held.forEach((release) => release());
+    await until(() => {
+      expect(concept()!.disabled).toBe(false);
+      expect(host.textContent).not.toContain("Drawing your concepts");
+    });
+  }, 30_000);
+});

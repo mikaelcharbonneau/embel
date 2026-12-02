@@ -381,18 +381,38 @@ function OwnedLogoCreation({
   }, [account, activeConceptRunId, batchId, batchReload, client, isCurrent, memory, projectId, workspaceRevision]);
 
   const endedRound = useRef<string | null>(null);
+  // A round that ends reloads the saved logo work (below), which briefly disables choosing. Until that reload
+  // has answered, the round is still settling and its concepts can't be chosen: otherwise a click on a concept
+  // that had just appeared could land on a button the reload disables in the same moment, and be lost. Set
+  // while rendering, so no frame shows the concepts choosable in between.
+  const [roundEnd, setRoundEnd] = useState({ run: activeConceptRunId, settling: false });
+  if (roundEnd.run !== activeConceptRunId)
+    setRoundEnd({ run: activeConceptRunId, settling: roundEnd.run !== null && activeConceptRunId === null });
+  const roundSettled = useCallback(
+    () =>
+      setRoundEnd((previous) =>
+        previous.run === null && previous.settling ? { ...previous, settling: false } : previous,
+      ),
+    [],
+  );
   useEffect(() => {
     if (activeConceptRunId) {
       endedRound.current = activeConceptRunId;
       return;
     }
-    if (!endedRound.current) return;
+    if (!endedRound.current) {
+      roundSettled();
+      return;
+    }
     endedRound.current = null;
     void batchHistory?.refresh();
     setBatchReload((value) => value + 1);
     const retained = memory.get(projectId);
-    if (retained && !retained.dirty) void reloadWorkspace(false);
-  }, [activeConceptRunId, batchHistory, memory, projectId, reloadWorkspace]);
+    if (retained && !retained.dirty) void reloadWorkspace(false).finally(roundSettled);
+    else roundSettled();
+  }, [activeConceptRunId, batchHistory, memory, projectId, reloadWorkspace, roundSettled]);
+  // The concepts are being drawn, or the round that drew them is still finishing.
+  const roundFinishing = activeConceptRunId !== null || roundEnd.settling;
 
   const editing = workspace.canEdit && !savedInputsBusy && !selectionState.busy;
   const pendingSave = draft?.pendingMutation?.command;
@@ -997,7 +1017,8 @@ function OwnedLogoCreation({
     hasBatch: Boolean(activeBatch),
     savedBatchLoading,
     savedBatchUnavailable,
-    drawingNow,
+    // All six can be on screen while the round finishes: it still says it is drawing until they can be chosen.
+    drawingNow: drawingNow || (Boolean(activeBatch) && roundFinishing),
     drawingSlotCount: drawingSlotIds.size,
     readyCount,
     failedCount: failedSlotIds.length,
@@ -1114,6 +1135,7 @@ function OwnedLogoCreation({
       : undefined;
   const canChoose =
     batchReady &&
+    !roundFinishing &&
     saved?.capabilities.save.status === "available" &&
     !workspace.pending &&
     !workspace.dirty &&

@@ -79,7 +79,7 @@ technical dependencies when changing them.
   Each direction shows the logo, colors, typography and example uses. Choosing
   a direction leads to the final brand board and downloadable logo files, color
   palette, font links, social profile images, post templates and banners.
-- Workspaces (December 1, being built in parts; `docs/workspaces.md`): people share brands,
+- Workspaces (December 1, built December 2; release order in `docs/workspaces.md`): people share brands,
   credits and a plan in a workspace. The workspace pays (its own plan and credits); roles are owner
   (billing, members, rename, transfer, delete) and member (brands and credits); people join by email
   invitation or an invite link (7 days, revocable); members per plan counting the owner: Free 1,

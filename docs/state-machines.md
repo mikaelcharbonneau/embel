@@ -201,7 +201,10 @@ Other reported defects:
 - **S2.** **Fixed.** Inside the Workspace a refused Logo request now shows its reason, and a refinement
   or a round that failed, timed out or was stopped says so (`logoRunEndSentence` in
   `src/domain/logo-engine.ts`), outside the Workspace too.
-- **S3.** **Fixed.** A failed read while concepts are drawing keeps polling.
+- **S3.** **Fixed.** A failed read while concepts are drawing keeps polling. The concepts can be chosen
+  only once their round has ended and the saved logo work has been read again (December 2): before, the
+  six were choosable while the round finished, then disabled for a moment by that reload, so a click in
+  between was lost without a word.
 - **S1.** **Fixed.** Leaving the Naming step mid-request no longer leaves "Stopping…" or "Generating
   names…" stuck; an unanswered start comes back as "couldn't be confirmed" with Try again, which repeats
   the same request.
