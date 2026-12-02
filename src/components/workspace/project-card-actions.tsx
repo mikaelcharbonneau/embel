@@ -5,6 +5,7 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Menu } from "@/components/ui/menu";
 import { InlineMessage } from "@/components/ui/message";
+import { BrandMoveDialog } from "@/components/workspaces/brand-move-dialog";
 import { useAccountSession, type VerifiedAccount } from "./account-session";
 import { useProjectDeletion, type LifecycleProject, type ProjectDeletionAction } from "./project-deletion-client";
 import { ProjectRenameDialog } from "./project-rename-dialog";
@@ -29,9 +30,13 @@ export function ProjectCardActions({
   /** Rename saved `name` as `revision`; the card and its lists show it from then on. */
   onRenamed?: (name: string, revision: number) => void;
 }) {
-  const { isCurrent } = useAccountSession();
+  const { isCurrent, workspaces } = useAccountSession();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [moving, setMoving] = useState(false);
+  // Only the owner of the brand's workspace moves it (docs/workspaces.md, part 6).
+  const workspace = workspaces.find((entry) => entry.id === account.workspaceId) ?? null;
+  const canMove = workspace?.role === "owner" && project.owner_id === account.workspaceId;
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -106,9 +111,21 @@ export function ProjectCardActions({
                       if (isCurrent(account) && !busy) setRenaming(true);
                     },
                   },
-                  { kind: "separator" as const },
                 ]
               : []),
+            ...(canMove
+              ? [
+                  {
+                    kind: "action" as const,
+                    label: "Move to workspace",
+                    icon: "arrow-right" as const,
+                    onSelect: () => {
+                      if (isCurrent(account) && !busy) setMoving(true);
+                    },
+                  },
+                ]
+              : []),
+            ...(onRenamed || canMove ? [{ kind: "separator" as const }] : []),
             { kind: "action", label: "Delete", icon: "trash", danger: true, onSelect: openAction },
           ]}
           trigger={(props) => (
@@ -131,6 +148,18 @@ export function ProjectCardActions({
         <Button size="sm" icon="refresh" onClick={openAction} disabled={pending}>
           {pending ? "Restoring…" : "Restore"}
         </Button>
+      )}
+      {moving && workspace && (
+        <BrandMoveDialog
+          account={account}
+          project={{ id: project.id, name }}
+          source={{ id: workspace.id, name: workspace.name }}
+          workspaces={workspaces}
+          onClose={() => setMoving(false)}
+          // The brand now belongs to another workspace: this one's lists drop it.
+          onMoved={() => void onReload()}
+          openHref={`/brands/account/${project.id}`}
+        />
       )}
       {renaming && onRenamed && (
         <ProjectRenameDialog

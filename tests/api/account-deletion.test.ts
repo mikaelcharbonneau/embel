@@ -72,4 +72,14 @@ describe("account deletion route", () => {
     expect(hidden.status).toBe(500);
     expect(await hidden.text()).not.toContain("PRIVATE");
   });
+
+  it("names the workspaces other people use when it refuses for them (part 6)", async () => {
+    const { WorkspaceHasMembersError } = await import("@/server/account/deletion");
+    const studio = { id: "11111111-1111-4111-8111-111111111111", name: "Studio", memberCount: 3 };
+    mock.remove.mockRejectedValueOnce(new WorkspaceHasMembersError([studio]));
+    const response = await POST(request());
+    expect(response.status).toBe(409);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect((await response.json()).error).toMatchObject({ code: "workspace_has_members", workspaces: [studio] });
+  });
 });

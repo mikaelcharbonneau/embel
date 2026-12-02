@@ -7,6 +7,7 @@ import {
   FRESH_SIGN_IN_SECONDS,
   runAccountDeletion,
   sessionSignedInAt,
+  WorkspaceHasMembersError,
   type AccountDeletionStore,
   type DeletionContext,
 } from "@/server/account/deletion";
@@ -23,6 +24,7 @@ function memoryStore(
   files: string[],
   failures: Partial<Record<keyof AccountDeletionStore, number>> = {},
   workspaces: { id: string; rows: number; members: number }[] = [],
+  options: { blockers?: { id: string; name: string; memberCount: number }[]; keepsFirstWorkspace?: boolean } = {},
 ) {
   const state = {
     rows: 12,
@@ -40,6 +42,13 @@ function memoryStore(
     }
   };
   const store: AccountDeletionStore = {
+    async blockers() {
+      state.calls.push("blockers");
+      return options.blockers ?? [];
+    },
+    async keepsFirstWorkspace() {
+      return options.keepsFirstWorkspace ?? false;
+    },
     async ownedWorkspaces() {
       state.calls.push("owned");
       fail("ownedWorkspaces");
@@ -160,7 +169,24 @@ describe("deletion steps", () => {
   it("refuses while the account owns a workspace that other people use, before anything is deleted", async () => {
     const { store, state } = memoryStore(filesOf(3), {}, [{ id: W, rows: 7, members: 2 }]);
     await expect(runAccountDeletion(A, store)).rejects.toMatchObject({ code: "workspace_has_members" });
-    expect(state.calls).toEqual(["owned"]);
+    expect(state.calls).toEqual(["owned", "blockers"]);
+  });
+
+  it("refuses for a first workspace that other people use too, naming it (part 6)", async () => {
+    const studio = { id: A, name: "Ada’s workspace", memberCount: 2 };
+    const { store, state } = memoryStore(filesOf(3), {}, [], { blockers: [studio] });
+    const refusal = await runAccountDeletion(A, store).catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(WorkspaceHasMembersError);
+    expect(refusal).toMatchObject({ code: "workspace_has_members", workspaces: [studio] });
+    expect(state.calls).not.toContain("begin");
+  });
+
+  it("keeps the files of a first workspace that was handed to someone else (part 6)", async () => {
+    const { store, state } = memoryStore(filesOf(4), {}, [], { keepsFirstWorkspace: true });
+    expect(await runAccountDeletion(A, store)).toEqual({ deletedRows: 12, deletedFiles: 0 });
+    expect(state.files).toHaveLength(4);
+    expect(state).toMatchObject({ rows: 0, authUser: false, receipt: "completed" });
+    expect(state.calls).not.toContain("list");
   });
 
   it("rejects a malformed owner before any step", async () => {
@@ -206,7 +232,7 @@ describe("confirmation and fresh sign-in", () => {
 });
 
 describe("the signed-in deletion", () => {
-  function fakeAdmin(files: string[]) {
+  function fakeAdmin(files: string[], options: { keepsFirstWorkspace?: boolean } = {}) {
     const calls: string[] = [];
     let rows = 5,
       authUser = true;
@@ -214,6 +240,8 @@ describe("the signed-in deletion", () => {
       rpc: vi.fn(async (name: string, args: { p_owner: string }) => {
         calls.push(`${name}:${args.p_owner}`);
         if (name === "account_owned_workspaces") return { data: [], error: null };
+        if (name === "account_deletion_blockers") return { data: [], error: null };
+        if (name === "account_first_workspace_kept") return { data: options.keepsFirstWorkspace ?? false, error: null };
         if (name === "account_deletion_purge") {
           const n = rows;
           rows = 0;
@@ -288,6 +316,22 @@ describe("the signed-in deletion", () => {
     );
     expect(cancelBilling).toHaveBeenCalledWith(admin, A);
     expect(calls.indexOf(`cancelBilling:${A}`)).toBeLessThan(calls.indexOf(`account_deletion_purge:${A}`));
+  });
+
+  it("leaves the work and plan of a first workspace handed to someone else alone (part 6)", async () => {
+    const context = contextFor(30);
+    const { admin, calls } = fakeAdmin(filesOf(3), { keepsFirstWorkspace: true });
+    const cancelBilling = vi.fn(async () => 0);
+    await deleteSignedInAccount(
+      context as unknown as DeletionContext,
+      "owner@example.invalid",
+      admin as never,
+      cancelBilling,
+    );
+    expect(cancelBilling).not.toHaveBeenCalled();
+    expect(context.client.rpc).not.toHaveBeenCalledWith("cancel_generation", expect.anything());
+    expect(calls).not.toContain(`account_storage_objects:${A}`);
+    expect(calls).toContain(`deleteUser:${A}`);
   });
 
   it("does nothing for a wrong email or an old sign-in", async () => {

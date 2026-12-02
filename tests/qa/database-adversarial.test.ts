@@ -447,6 +447,19 @@ describe("independent database boundary attacks", () => {
       "public.account_owned_workspaces(uuid)",
       // 20261202130000_workspace_invitations: the accept page's preview, before sign-in (server only).
       "public.workspace_invitation_preview(text)",
+      // 20261202140000_brand_move: the server's steps of a brand move and the daily clean-up's list.
+      "public.brand_move_status(uuid)",
+      "public.brand_move_pending_copies(uuid, integer)",
+      "public.brand_move_record_copies(uuid, integer)",
+      "public.brand_move_rekey(uuid)",
+      "public.brand_move_pending_removals(uuid, integer)",
+      "public.brand_move_record_removals(uuid, integer)",
+      "public.brand_move_finish(uuid)",
+      "public.brand_moves_pending(interval, integer)",
+      // 20261202140100_workspace_transfer: what blocks deleting an account, and a first workspace
+      // handed to someone else that stays (server only).
+      "public.account_deletion_blockers(uuid)",
+      "public.account_first_workspace_kept(uuid)",
       // 20261111100000_stripe_billing: the billing routes and the Stripe webhook (service_role only).
       "public.billing_link_customer(uuid, text)",
       "public.billing_owner_state(uuid)",

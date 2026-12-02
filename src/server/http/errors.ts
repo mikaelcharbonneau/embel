@@ -32,6 +32,16 @@ export type ApiErrorCode =
   | "reauthentication_required"
   | "confirmation_mismatch"
   | "deletion_incomplete"
+  // Workspaces, part 6: moving a brand, transferring a workspace.
+  | "brand_busy"
+  | "brand_deleted"
+  | "brand_linked_names"
+  | "brand_moving"
+  | "brand_move_active"
+  | "move_target_unavailable"
+  | "move_incomplete"
+  | "transfer_member_required"
+  | "transfer_owner_limit"
   | "export_rate_limited"
   | "workspace_full"
   | "invitation_limit"
@@ -93,6 +103,15 @@ const failures = {
     503,
     "Account deletion didn’t finish. Some of your data may already be deleted. Try again to finish it.",
   ],
+  brand_busy: [409, "A step is running on this brand. Try again once it finishes."],
+  brand_deleted: [409, "This brand is in the trash. Restore it before moving it."],
+  brand_linked_names: [409, "This brand has names copied from or to another brand, so it can’t be moved."],
+  brand_moving: [409, "This brand is being moved to another workspace. Try again in a minute."],
+  brand_move_active: [409, "This brand is already being moved. Try again in a few minutes."],
+  move_target_unavailable: [409, "This brand can’t be moved to that workspace."],
+  move_incomplete: [503, "The move didn’t finish. Your brand is safe. Try again to finish it."],
+  transfer_member_required: [422, "Choose someone who is already a member of this workspace."],
+  transfer_owner_limit: [409, "That person already owns 5 workspaces, the most anyone can own."],
   export_rate_limited: [429, "You can download your data 3 times a day. Try again tomorrow."],
   // Members and invitations (docs/workspace-invitations.md).
   workspace_full: [409, "This workspace has no free place on its plan."],

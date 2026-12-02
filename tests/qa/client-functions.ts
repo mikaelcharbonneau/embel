@@ -167,6 +167,20 @@ export const workspaceMemberFunctions = [
   "public.accept_workspace_invitation(text)",
 ] as const;
 
+// Workspaces, part 6 (20261202140000_brand_move.sql, 20261202140100_workspace_transfer.sql,
+// docs/workspaces.md): each acts for auth.uid() and checks that person's membership itself.
+// Moving a brand and transferring a workspace are owner-only (a member is refused like an
+// outsider); reading a brand's move needs membership of the workspace it left or joined. The
+// export's list of person tables is catalog data only. The move's steps, what blocks an account
+// deletion and the kept first workspace are server-only (service_role).
+export const workspaceTransferFunctions = [
+  "public.request_brand_move(uuid, uuid)",
+  "public.get_brand_move(uuid)",
+  "public.workspace_transfer_candidates(uuid)",
+  "public.transfer_workspace_ownership(uuid, uuid)",
+  "public.account_export_person_tables()",
+] as const;
+
 // Exact reviewed signatures: a newly introduced overload must not inherit an
 // allowlist entry merely because it shares the name of a safe client RPC.
 // The two old worker identity helpers reveal only the actual session's binding
@@ -197,6 +211,7 @@ export const userFunctions = new Set([
   ...workspaceOverloadFunctions,
   ...workspaceSwitcherFunctions,
   ...workspaceMemberFunctions,
+  ...workspaceTransferFunctions,
   "public.create_project(text, text, jsonb, text)",
   "public.append_project_revision(uuid, integer, jsonb, text, text)",
   "public.request_job_cancel(uuid)",

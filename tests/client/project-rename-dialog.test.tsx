@@ -146,8 +146,10 @@ describe("renaming a project from its card", () => {
     await render();
     await click("Project options for Persimmon");
     const rows = [...host.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] [role="separator"]')];
+    // The owner of the brand's workspace can also move it (workspaces, part 6).
     expect(rows.map((row) => row.getAttribute("role") === "separator" || row.textContent)).toEqual([
       "Rename",
+      "Move to workspace",
       true,
       "Delete",
     ]);

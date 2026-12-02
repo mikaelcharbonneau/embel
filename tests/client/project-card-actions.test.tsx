@@ -140,14 +140,15 @@ describe("project card contextual actions", () => {
     await click(confirmLabel);
     expect(changed).toHaveBeenCalledExactlyOnceWith({ ...deleted, title: "Launchpad" }, "delete");
   });
-  it("opens by keyboard, focuses Delete, closes with Escape, Tab and outside click without nested controls", async () => {
+  it("opens by keyboard, focuses the first action, closes with Escape, Tab and outside click without nested controls", async () => {
     await render();
     const trigger = button(`Project options for ${fixture.title}`);
     await act(async () => trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
-    expect(document.activeElement).toBe(button("Delete"));
+    // The owner of the brand's workspace sees Move to workspace first (part 6), then Delete.
+    expect(document.activeElement).toBe(button("Move to workspace"));
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     await act(async () =>
-      button("Delete").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+      button("Move to workspace").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
     );
     expect(host.querySelector('[role="menu"]:not([hidden])')).toBeNull();
     expect(document.activeElement).toBe(trigger);
@@ -456,5 +457,24 @@ describe("project card contextual actions", () => {
       changeProjectDeletion(fixture, "restore", mock.session as VerifiedAccount, new AbortController().signal),
     ).rejects.toMatchObject({ status: 409 });
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("offers Move to workspace to the owner of the brand's workspace only, and opens its dialog (part 6)", async () => {
+    await render();
+    await click(`Project options for ${fixture.title}`);
+    await click("Move to workspace");
+    const dialog = host.querySelector("dialog")!;
+    expect(dialog.querySelector("h2")?.textContent).toBe(`Move “${fixture.title}”`);
+    // The person belongs to no other workspace in this session.
+    expect(dialog.textContent).toContain("You don’t belong to another workspace yet");
+    expect(fetcher).not.toHaveBeenCalled();
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    // A brand of another workspace than the one shown: no move from here.
+    await render({ ...fixture, owner_id: otherOwner });
+    await click(`Project options for ${fixture.title}`);
+    expect([...host.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).not.toContain(
+      "Move to workspace",
+    );
   });
 });

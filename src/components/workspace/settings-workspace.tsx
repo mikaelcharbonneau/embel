@@ -12,6 +12,7 @@ import { AccountDataControls } from "./account-data-controls";
 import { WorkspaceSettingsPanel } from "@/components/workspaces/workspace-settings-panel";
 import { WorkspacePlanSection } from "@/components/workspaces/workspace-plan-section";
 import { WorkspaceMembersSection } from "@/components/workspaces/workspace-members-section";
+import { WorkspaceTransferSection } from "@/components/workspaces/workspace-transfer-section";
 import { settingsTabShown, useSettingsTabRequest } from "@/components/workspaces/settings-tab-signal";
 
 // Settings opens on Account, so links to removed categories (for example ?category=security) land there. The
@@ -109,7 +110,9 @@ export function SettingsWorkspace() {
             {active && id === "workspace" && (
               <WorkspaceSettingsPanel
                 plan={(props) => <WorkspacePlanSection {...props} />}
-                members={(props) => <WorkspaceMembersSection {...props} />}
+                // Read again when the person's role changes (a transfer of ownership): an owner's controls go.
+                members={(props) => <WorkspaceMembersSection key={props.workspace.role} {...props} />}
+                transfer={(props) => <WorkspaceTransferSection {...props} />}
               />
             )}
             {/* Usage stays mounted after the first visit so returning keeps its rows. */}
