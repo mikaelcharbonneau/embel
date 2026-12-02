@@ -87,7 +87,7 @@ export async function assertOwnedProject(auth: AuthenticatedContext, projectId: 
     .from("projects")
     .select("id")
     .eq("id", projectId)
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .is("deleted_at", null)
     .is("deletion_requested_at", null)
     .maybeSingle();
@@ -105,7 +105,7 @@ async function legacyReplies(auth: AuthenticatedContext, projectId: string, revi
   const jobs = await auth.client
     .from("jobs")
     .select("id,owner_id,project_id,operation,input_revision")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .eq("state", "succeeded")
     .lt("input_revision", revision)
@@ -128,7 +128,7 @@ async function legacyReplies(auth: AuthenticatedContext, projectId: string, revi
   const steps = await auth.client
     .from("job_steps")
     .select("job_id,step_key,output,completed_at")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .eq("state", "succeeded")
     .in(
@@ -165,7 +165,7 @@ async function engineReplies(auth: AuthenticatedContext, projectId: string, revi
   const runs = await auth.client
     .from("generation_runs")
     .select("id,owner_id,project_id,kind,input_revision:input->revision")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .eq("status", "succeeded")
     .like("kind", "strategy.%")
@@ -192,7 +192,7 @@ async function engineReplies(auth: AuthenticatedContext, projectId: string, revi
   const outputs = await auth.client
     .from("generation_outputs")
     .select("run_id,output_key,output,created_at")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("output_key", "result")
     .in(
       "run_id",
@@ -228,7 +228,7 @@ export async function engineCompetitorResults(auth: AuthenticatedContext, projec
   const runs = await auth.client
     .from("generation_runs")
     .select("id")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .eq("status", "succeeded")
     .eq("kind", "strategy.competitors")
@@ -243,7 +243,7 @@ export async function engineCompetitorResults(auth: AuthenticatedContext, projec
   const outputs = await auth.client
     .from("generation_outputs")
     .select("output")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("output_key", "result")
     .in("run_id", ids)
     .limit(20);

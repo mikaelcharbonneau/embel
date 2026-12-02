@@ -7,7 +7,7 @@ import { resolveLogoRequestServices } from "@/server/runtime/logo-request-servic
 export const dynamic = "force-dynamic";
 export async function POST(request: Request, context: { params: Promise<{ projectId: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     assertMutationOrigin(request);
     const { projectId } = await context.params;
     const input = await readJson(request, approveIdentityDirectionInputSchema, LOGO_MUTATION_MAX_BYTES);

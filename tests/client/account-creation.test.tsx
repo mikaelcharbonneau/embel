@@ -12,6 +12,7 @@ vi.mock("next/link", () => ({
 vi.mock("../../src/components/workspace/prompt-recovery", () => ({ hasPromptRecovery: () => Boolean(mocks.prompt()) }));
 import { AccountSessionProvider } from "../../src/components/workspace/account-session";
 import { SignInForm } from "../../src/components/auth/sign-in-form";
+import { sessionReply } from "../helpers/session-reply";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -84,7 +85,7 @@ beforeEach(() => {
       const path = String(input);
       if (path === "/api/session")
         return authed
-          ? Response.json({ user: { id: "aaaaaaaa-1111-4111-8111-111111111111" } })
+          ? Response.json(sessionReply("aaaaaaaa-1111-4111-8111-111111111111"))
           : Response.json({ error: { code: "unauthenticated" } }, { status: 401 });
       requestBodies.push({ path, body: JSON.parse(String(init?.body)) });
       if (path === "/api/auth/sign-up") return createResponse();

@@ -90,7 +90,7 @@ export function ProjectCard({
   hidden?: boolean;
 }) {
   const deleted = project.deletion_state !== "active";
-  const owned = project.owner_id === account.userId;
+  const owned = project.owner_id === account.workspaceId;
   const { drafts } = useAccountSession();
   const sentenceId = useId();
   const recovering = useSyncExternalStore(
@@ -98,7 +98,9 @@ export function ProjectCard({
     () => {
       const draft = drafts.get(project.id);
       return (
-        draft?.ownerId === account.userId && draft.generation === account.generation && needsStrategyRecovery(draft)
+        draft?.ownerId === account.workspaceId &&
+        draft.generation === account.generation &&
+        needsStrategyRecovery(draft)
       );
     },
     () => false,

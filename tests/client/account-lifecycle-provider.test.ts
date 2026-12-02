@@ -9,6 +9,7 @@ import {
 } from "@/components/workspace/account-session";
 import { contextSnapshotSchema } from "@/domain/projects";
 import { initialNamingPreferencesV2 } from "@/domain/naming-brain-preferences";
+import { sessionReply } from "../helpers/session-reply";
 const id = (n: number) => `d0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 let root: Root | null = null;
 afterEach(async () => {
@@ -43,7 +44,7 @@ it("guards sign-out for a retained logo input file and clears it only after conf
         posts++;
         return new Response(JSON.stringify({ authenticated: false }), { status: 200 });
       }
-      return new Response(JSON.stringify({ user: { id: id(1) } }), { status: 200 });
+      return new Response(JSON.stringify(sessionReply(id(1))), { status: 200 });
     }),
   );
   function Probe() {
@@ -96,7 +97,7 @@ it("keeps Naming edits private through verification and includes them in confirm
         posts++;
         return Response.json({ authenticated: false });
       }
-      return Response.json({ user: { id: id(1) } });
+      return Response.json(sessionReply(id(1)));
     }),
   );
   function Probe() {

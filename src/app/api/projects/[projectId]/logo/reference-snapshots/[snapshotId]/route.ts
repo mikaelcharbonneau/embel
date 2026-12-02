@@ -6,7 +6,7 @@ import { readLogoReferenceSnapshot } from "@/server/data/logo-workspace";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request, context: { params: Promise<{ projectId: string; snapshotId: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const { projectId, snapshotId } = await context.params;
     return privateJson(await readLogoReferenceSnapshot(auth, projectId, snapshotId));
   } catch (error) {

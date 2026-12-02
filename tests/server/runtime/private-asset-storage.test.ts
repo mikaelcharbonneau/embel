@@ -13,6 +13,7 @@ import {
 import type { AuthenticatedContext } from "../../../src/server/auth/context";
 import { ApiError } from "../../../src/server/http/errors";
 import { createClient } from "@supabase/supabase-js";
+import { SIGNED_IN_PERSON } from "../../helpers/workspace-person";
 
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -490,7 +491,7 @@ describe("outer immutable publication verification", () => {
     const store = createIdentityAssetStore({ backend, storage: f.storage });
     await expect(
       store.stageOwnedAsset(
-        { userId: ownerId } as AuthenticatedContext,
+        { userId: SIGNED_IN_PERSON, workspaceId: ownerId } as AuthenticatedContext,
         projectId,
         {
           requestKey,

@@ -145,7 +145,7 @@ export function createAccountIdentityClient(
   expire: (account: VerifiedAccount) => void,
 ) {
   const projectId = z.uuid().parse(inputProjectId).toLowerCase(),
-    ownerId = z.uuid().parse(account.userId).toLowerCase();
+    ownerId = z.uuid().parse(account.workspaceId).toLowerCase();
   const prefix = `/api/projects/${projectId}/identity`;
   let closed = false,
     previews = 0;

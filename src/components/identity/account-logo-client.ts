@@ -167,8 +167,10 @@ export function createAccountLogoClient(
   fetcher: typeof fetch = fetch,
 ) {
   const captured = Object.freeze({ ...account });
+  // ownerId is the workspace that owns the brand's logo data; the person signs writes (X-Embel-Account).
   const binding = Object.freeze({
-    ownerId: parse(V.logoUuidSchema, captured.userId),
+    ownerId: parse(V.logoUuidSchema, captured.workspaceId),
+    personId: parse(V.logoUuidSchema, captured.userId),
     generation: parse(V.logoCounterSchema, captured.generation),
     projectId: parse(V.logoUuidSchema, projectId),
   });
@@ -239,7 +241,7 @@ export function createAccountLogoClient(
         headers: {
           Accept: "application/json",
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-          ...(options.method && options.method !== "GET" ? { "X-Embel-Account": binding.ownerId } : {}),
+          ...(options.method && options.method !== "GET" ? { "X-Embel-Account": binding.personId } : {}),
         },
         ...(options.form ? { body: options.form } : body === undefined ? {} : { body }),
       });
@@ -815,7 +817,7 @@ export function isAccountLogoClientCurrent(
   const binding = clientBindings.get(client);
   return (
     !!binding &&
-    binding.ownerId === account.userId &&
+    binding.ownerId === account.workspaceId &&
     binding.generation === account.generation &&
     binding.projectId === projectId &&
     binding.current()

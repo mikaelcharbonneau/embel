@@ -5,6 +5,7 @@ vi.mock("../../src/server/auth/context", () => ({ getAuthenticatedContext: mock.
 import { POST, DELETE, GET } from "../../src/app/api/projects/[projectId]/deletion/route";
 import { ApiError } from "../../src/server/http/errors";
 import { setProjectDeleted } from "../../src/server/data/project-deletion";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const id = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -23,14 +24,14 @@ const project = {
   deletion_state: "deleted",
   lifecycle_version: 3,
 };
-const auth = () => ({ userId: owner, client: { rpc: mock.rpc } });
+const auth = () => ({ userId: SIGNED_IN_PERSON, workspaceId: owner, client: { rpc: mock.rpc } });
 const request = (body: unknown = stopInput, method = "POST", headers: Record<string, string> = {}) =>
   new Request(`http://127.0.0.1:3106/api/projects/${id}/deletion`, {
     method,
     headers: {
       origin: "http://127.0.0.1:3106",
       "content-type": "application/json",
-      "X-Embel-Account": owner,
+      "X-Embel-Account": SIGNED_IN_PERSON,
       ...headers,
     },
     body: JSON.stringify(body),
@@ -178,7 +179,9 @@ describe("reversible project deletion API", () => {
   });
   it("reads derived completion with the same verified account fence and no mutation", async () => {
     const response = await GET(
-      new Request(`http://127.0.0.1:3106/api/projects/${id}/deletion`, { headers: { "X-Embel-Account": owner } }),
+      new Request(`http://127.0.0.1:3106/api/projects/${id}/deletion`, {
+        headers: { "X-Embel-Account": SIGNED_IN_PERSON },
+      }),
       context,
     );
     expect(response.status).toBe(200);

@@ -5,10 +5,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({
-  session: { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 } as Record<
-    string,
-    unknown
-  >,
+  session: {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  } as Record<string, unknown>,
 }));
 vi.mock("next/link", () => ({
   default: ({ children, href, onClick, className }: ComponentProps<"a">) =>
@@ -42,7 +44,12 @@ const assign = vi.fn();
 beforeEach(() => {
   requests = [];
   summary = freeSummary;
-  fixture.session = { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 };
+  fixture.session = {
+    status: "ready",
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    generation: 1,
+  };
   assign.mockReset();
   vi.stubGlobal("location", { ...window.location, assign });
   vi.stubGlobal(

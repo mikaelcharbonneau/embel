@@ -3,6 +3,7 @@ vi.mock("server-only", () => ({}));
 import { initializeExistingBrandLogo } from "../../src/server/data/existing-brand-logo";
 import { syntheticLogoWorkspace, logoFixtureId as id } from "../fixtures/logo-creation";
 import type { AuthenticatedContext } from "../../src/server/auth/context";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const workspace = syntheticLogoWorkspace(),
   brief = {
     name: "Exact name",
@@ -42,7 +43,7 @@ function receipt() {
   };
 }
 const auth = (rpc: (...args: unknown[]) => unknown) =>
-  ({ userId: workspace.ownerId, client: { rpc } }) as unknown as AuthenticatedContext;
+  ({ userId: SIGNED_IN_PERSON, workspaceId: workspace.ownerId, client: { rpc } }) as unknown as AuthenticatedContext;
 describe("existing-brand initialization DAL", () => {
   it("uses only the fixed authenticated RPC and verifies the exact first-stage receipt", async () => {
     const rpc = vi.fn(async () => ({ data: receipt(), error: null }));

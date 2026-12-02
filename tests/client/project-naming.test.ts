@@ -15,7 +15,7 @@ import { reviewedStrategy } from "../fixtures/reviewed-strategy";
 
 const ownerId = "aaaaaaaa-1111-4111-8111-111111111111";
 const projectId = "bbbbbbbb-1111-4111-8111-111111111111";
-const account = { status: "ready" as const, userId: ownerId, generation: 1 };
+const account = { status: "ready" as const, userId: ownerId, workspaceId: ownerId, generation: 1 };
 const responseSchema = z.strictObject({ ownerId: z.uuid(), projectId: z.uuid(), value: z.string() });
 const response = { ownerId, projectId, value: "Private account name" };
 const isOwned = (value: z.infer<typeof responseSchema>) => namingOwned(value, ownerId, projectId);
@@ -205,7 +205,8 @@ describe("naming admission and view", () => {
     ).toBe(true);
     expect(namingDraftBlocked({ ...workspace, conflict: true }, account, projectId)).toBe(true);
     expect(namingDraftBlocked(workspace, { ...account, generation: 2 }, projectId)).toBe(true);
-    expect(namingDraftBlocked(workspace, { ...account, userId: projectId }, projectId)).toBe(true);
+    // A draft kept for another workspace's brand never counts for this one.
+    expect(namingDraftBlocked(workspace, { ...account, workspaceId: projectId }, projectId)).toBe(true);
     expect(namingDraftBlocked(workspace, account, ownerId)).toBe(true);
     expect(namingDraftBlocked(null, account, projectId)).toBe(true);
   });

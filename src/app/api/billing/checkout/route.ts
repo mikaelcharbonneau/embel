@@ -1,5 +1,10 @@
 import { checkoutRequestSchema } from "@/domain/billing";
-import { getVerifiedAccountContext } from "@/server/auth/context";
+import {
+  assertWorkspaceOwner,
+  getVerifiedAccountContext,
+  requestedWorkspace,
+  resolveWorkspace,
+} from "@/server/auth/context";
 import { billingDependencies } from "@/server/billing/dependencies";
 import { startCheckout } from "@/server/billing/sessions";
 import { assertExpectedAccount } from "@/server/http/account-fence";
@@ -9,17 +14,20 @@ import { assertMutationOrigin, readJson } from "@/server/http/request";
 
 export const dynamic = "force-dynamic";
 
-/** Starts Stripe Checkout for a paid plan. The account always comes from the verified
- * session; the body only names the plan. Answers with the Checkout page to open. */
+/** Starts Stripe Checkout for a paid plan of the workspace the request acts in (its owner only). The person always
+ * comes from the verified session; the body only names the plan. Answers with the Checkout page to open. */
 export async function POST(request: Request) {
   try {
     await assertNotBot();
     assertMutationOrigin(request);
     if (new URL(request.url).search) throw new ApiError("invalid_input");
     const { plan } = await readJson(request, checkoutRequestSchema, 1024);
-    const { user } = await getVerifiedAccountContext(request.signal);
+    const { client, user } = await getVerifiedAccountContext(request.signal);
     assertExpectedAccount(request, user.id);
-    const url = await startCheckout(billingDependencies(), { id: user.id, email: user.email ?? null }, plan);
+    const workspaceId = await resolveWorkspace(client, await requestedWorkspace());
+    await assertWorkspaceOwner({ client, workspaceId });
+    // The workspace is the Stripe customer; the owner's email is where Stripe sends receipts.
+    const url = await startCheckout(billingDependencies(), { id: workspaceId, email: user.email ?? null }, plan);
     return privateJson({ url });
   } catch (error) {
     return errorResponse(error);

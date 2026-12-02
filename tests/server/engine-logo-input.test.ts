@@ -26,6 +26,7 @@ import {
   buildLogoStyleNoteRunInput,
   logoEngineEnabled,
 } from "@/server/engine/logo";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 // The server freezes each Logo run from the person's own saved Logo work; the browser only names what to draw.
 const owner = "aaaaaaaa-1111-4111-8111-111111111111",
@@ -123,7 +124,8 @@ function auth(
     return query;
   };
   return {
-    userId: owner,
+    userId: SIGNED_IN_PERSON,
+    workspaceId: owner,
     client: { from, rpc: async () => ({ data: { plans: [], kinds: catalog }, error: null }) },
   } as unknown as AuthenticatedContext;
 }
@@ -181,7 +183,8 @@ describe("the Logo engine switch", () => {
     ).toBe(false);
     expect(await logoEngineEnabled(auth({}, []))).toBe(false);
     const broken = {
-      userId: owner,
+      userId: SIGNED_IN_PERSON,
+      workspaceId: owner,
       client: { rpc: async () => ({ data: null, error: { message: "function does not exist" } }) },
     } as unknown as AuthenticatedContext;
     expect(await logoEngineEnabled(broken)).toBe(false);

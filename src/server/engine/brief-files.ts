@@ -25,7 +25,7 @@ async function projectBriefFileRefs(auth: AuthenticatedContext, projectId: strin
   const rows = await auth.client
     .from("home_attachments")
     .select("id,blob_version_id,name,mime_type,content_hash,byte_length")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .eq("verified", true)
     .order("id")
@@ -56,7 +56,7 @@ async function savedBriefFileNotes(
   const runs = await auth.client
     .from("generation_runs")
     .select("id")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("project_id", projectId)
     .or(`kind.like.strategy.%,kind.eq.${BRIEF_FILES_KIND}`)
     .order("created_at", { ascending: false })
@@ -70,7 +70,7 @@ async function savedBriefFileNotes(
   const outputs = await auth.client
     .from("generation_outputs")
     .select("output,created_at")
-    .eq("owner_id", auth.userId)
+    .eq("owner_id", auth.workspaceId)
     .eq("output_key", BRIEF_FILES_OUTPUT_KEY)
     .in("run_id", ids)
     .order("created_at", { ascending: false })

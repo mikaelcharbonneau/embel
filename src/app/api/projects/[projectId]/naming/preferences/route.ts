@@ -9,7 +9,7 @@ type RouteContext = { params: Promise<{ projectId: string }> };
 export async function PATCH(request: Request, context: RouteContext) {
   try {
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const input = await readJson(request, updateNamingPreferencesSchema, 32_768);
     if (request.headers.has("X-Embel-Account") || input.preferences.version === 2)
       assertExpectedAccount(request, auth.userId);

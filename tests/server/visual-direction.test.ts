@@ -5,6 +5,7 @@ vi.mock("@/server/auth/context", () => ({ getAuthenticatedContext: mocks.auth })
 import { GET, POST } from "@/app/api/projects/[projectId]/visual-direction/route";
 import { ApiError } from "@/server/http/errors";
 import { visualOverview, visualOwner, visualProject } from "../fixtures/visual-direction";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const overview = visualOverview({ likes: true, reviewed: true }),
   params = { params: Promise.resolve({ projectId: visualProject }) };
 const input = {
@@ -23,7 +24,7 @@ const request = (body: unknown = input, origin = "https://fluid.example.invalid"
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("APP_ORIGIN", "https://fluid.example.invalid");
-  mocks.auth.mockResolvedValue({ userId: visualOwner, client: { rpc: mocks.rpc } });
+  mocks.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: visualOwner, client: { rpc: mocks.rpc } });
   mocks.rpc.mockResolvedValue({ data: overview, error: null });
 });
 it("returns only a verified owned review with private headers and checks exact saves", async () => {

@@ -1,0 +1,91 @@
+/* The workspace switcher (December 1 design): a plain sidebar row under the brand, with the workspace's initial in a
+   small ink square (6 px corners), its name and a chevron. Flat: a fill on hover, no shadow. Its menu opens below it,
+   as wide as the row. */
+.anchor:global(.e-anchor) {
+  display: flex;
+  width: 100%;
+  margin-bottom: var(--space-2);
+}
+.anchor > :global(.e-menu) {
+  left: 0;
+  right: auto;
+  min-width: 232px;
+  max-width: min(320px, calc(100vw - 2 * var(--space-4)));
+  max-height: min(420px, 70svh);
+  overflow-y: auto;
+  transform-origin: top left;
+}
+.anchor > :global(.e-menu) :global(.e-menu__item) {
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-paper);
+  color: var(--color-text);
+  font: var(--text-label);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: var(--color-bg-hover);
+  }
+}
+.row[aria-expanded="true"] {
+  background: var(--color-bg-selected);
+}
+
+.initial {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-small);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: var(--text-caption);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+}
+.name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chevron {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+/* The icon strip: the initial alone, centred; the name stays the accessible name and the tooltip. */
+@media (min-width: 1024px) {
+  :global(#app-sidebar[data-collapsed]) .row {
+    justify-content: center;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+  }
+  :global(#app-sidebar[data-collapsed]) .name,
+  :global(#app-sidebar[data-collapsed]) .chevron {
+    display: none;
+  }
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  :global(#app-sidebar[data-collapsed]) .row:hover {
+    background: var(--color-bg-hover);
+  }
+}

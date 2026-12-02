@@ -12,7 +12,7 @@ type RouteContext = { params: Promise<{ projectId: string }> };
 /** The files attached to this brand's first prompt, each with what Embel read in it (if read yet). */
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const { projectId } = await context.params;
     await assertOwnedProject(auth, projectId);
     let files;
@@ -34,7 +34,7 @@ const attachSchema = z.strictObject({ attachmentIds: z.array(z.uuid()).min(1).ma
 export async function POST(request: Request, context: RouteContext) {
   try {
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const { projectId } = await context.params;
     const body = await readJson(request, attachSchema, 4_096);
     await assertOwnedProject(auth, projectId);

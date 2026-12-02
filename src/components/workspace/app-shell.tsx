@@ -42,6 +42,7 @@ import {
 import { keepPromptForSignIn } from "@/components/auth/signed-out-actions";
 import { OutOfCreditsPrompt } from "@/components/billing/out-of-credits-prompt";
 import { SiteFooter } from "./site-footer";
+import { WorkspaceSwitcher } from "@/components/workspaces/workspace-switcher";
 
 const ACCOUNT_PAGES = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
 
@@ -141,6 +142,7 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
         sidebar={sidebar}
         pathname={pathname}
         items={primary}
+        switcher={<WorkspaceSwitcher />}
         footer={<WorkspaceAccount pathname={currentPathname} activePath={pathname} accountPage={accountPage} />}
       />
       {/* While the drawer is open (below 1024 px) the page behind it is inert. */}

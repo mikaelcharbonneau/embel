@@ -79,7 +79,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   visibility = "visible";
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
-  mock.session = { status: "ready", userId: owner, generation: 1 };
+  mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
   mock.current
     .mockReset()
     .mockImplementation(
@@ -300,7 +300,7 @@ describe("deleted project presentation and read-only work status", () => {
     expect(host.textContent).toBe("Checking account");
     await advance(60_000);
     expect(fetcher).toHaveBeenCalledTimes(1);
-    mock.session = { status: "ready", userId: owner, generation: 3 };
+    mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 3 };
     await render();
     await advance(5_000);
     expect(updated).toHaveBeenCalledExactlyOnceWith(awaiting);
@@ -314,7 +314,7 @@ describe("deleted project presentation and read-only work status", () => {
     fetcher.mockReturnValueOnce(stale.promise);
     await render();
     await advance(5_000);
-    mock.session = { status: "ready", userId: owner, generation: 2 };
+    mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 2 };
     await act(async () => stale.resolve(response(completed)));
     await advance(120_000);
     expect(updated).not.toHaveBeenCalled();

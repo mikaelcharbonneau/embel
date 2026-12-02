@@ -11,7 +11,7 @@ import { assertMutationOrigin, readJson } from "@/server/http/request";
 export const dynamic = "force-dynamic";
 export async function PUT(request: Request, context: { params: Promise<{ projectId: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     assertMutationOrigin(request);
     const { projectId } = await context.params;
     const input = await readJson(request, saveLogoReferencesInputSchema, LOGO_MUTATION_MAX_BYTES);
@@ -23,7 +23,7 @@ export async function PUT(request: Request, context: { params: Promise<{ project
 
 export async function GET(request: Request, context: { params: Promise<{ projectId: string }> }) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const projectId = logoInputId((await context.params).projectId);
     const query = readLogoInputQuery(request, logoPageQuerySchema);
     return privateJson(await productionLogoInputService.listLogoReferences(auth, projectId, query, request.signal));

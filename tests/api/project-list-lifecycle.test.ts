@@ -6,6 +6,7 @@ vi.mock("@/server/auth/context", () => ({ getAuthenticatedContext: mock.auth }))
 import { GET } from "@/app/api/projects/page/route";
 import { listProjects, getProject } from "@/server/data/projects";
 import { accountProjectPageSchema } from "@/domain/project-pages";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const projectId = "11111111-1111-4111-8111-111111111111";
@@ -43,7 +44,7 @@ beforeEach(() => vi.resetAllMocks());
 describe("active and deleted project listings", () => {
   it("defaults to only active rows with explicit authenticated ownership and lifecycle fields", async () => {
     const database = client([row]);
-    mock.auth.mockResolvedValue({ userId: owner, client: database });
+    mock.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: owner, client: database });
     const response = await reply();
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ownerId: owner, items: [row], nextCursor: null });
@@ -58,7 +59,7 @@ describe("active and deleted project listings", () => {
   it("lists owned deleted projects for recovery while retaining created-at pagination", async () => {
     const deleted = { ...row, deleted_at: "2026-10-15T01:00:00Z", deletion_state: "deleted", lifecycle_version: 1 };
     const database = client([deleted]);
-    mock.auth.mockResolvedValue({ userId: owner, client: database });
+    mock.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: owner, client: database });
     const response = await reply("?state=deleted&limit=20");
     expect(response.status).toBe(200);
     expect((await response.json()).items).toEqual([deleted]);
@@ -72,7 +73,7 @@ describe("active and deleted project listings", () => {
     async (deletion_state) => {
       const pending = { ...row, deletion_requested_at: "2026-10-15T01:00:00Z", deletion_state, lifecycle_version: 1 };
       const database = client([pending]);
-      mock.auth.mockResolvedValue({ userId: owner, client: database });
+      mock.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: owner, client: database });
       const response = await reply("?state=deleted");
       expect(response.status).toBe(200);
       expect((await response.json()).items).toEqual([pending]);
@@ -90,7 +91,7 @@ describe("active and deleted project listings", () => {
       lifecycle_version: 1,
     };
     const database = client([pending]);
-    mock.auth.mockResolvedValue({ userId: owner, client: database });
+    mock.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: owner, client: database });
     database.rpc.mockResolvedValue({ data: [{ ...row, lifecycle_version: 2 }], error: null });
     expect((await reply("?state=deleted")).status).toBe(503);
   });
@@ -103,7 +104,7 @@ describe("active and deleted project listings", () => {
       lifecycle_version: 1,
     };
     const database = client([pending]);
-    mock.auth.mockResolvedValue({ userId: owner, client: database });
+    mock.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: owner, client: database });
     const cursorCreatedAt = "2026-10-16T00:00:00Z";
     expect((await reply(`?state=deleted&cursorCreatedAt=${cursorCreatedAt}&cursorId=${projectId}`)).status).toBe(200);
     expect(database.query.or).toHaveBeenNthCalledWith(
@@ -116,7 +117,7 @@ describe("active and deleted project listings", () => {
     "rejects invalid listing options %s",
     async (query) => {
       const database = client([]);
-      mock.auth.mockResolvedValue({ userId: owner, client: database });
+      mock.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: owner, client: database });
       expect((await reply(query)).status).toBe(422);
       expect(database.from).not.toHaveBeenCalled();
     },
@@ -131,7 +132,7 @@ describe("active and deleted project listings", () => {
     ["", { ...row, deletion_requested_at: "2026-10-15T01:00:00Z", deletion_state: "stopping", lifecycle_version: 1 }],
   ])("rejects inconsistent or stale database listing state", async (query, invalid) => {
     const database = client([invalid]);
-    mock.auth.mockResolvedValue({ userId: owner, client: database });
+    mock.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: owner, client: database });
     const response = await reply(query as string);
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("Synthetic lifecycle fixture");
@@ -170,10 +171,12 @@ describe("active and deleted project listings", () => {
 
   it("excludes deleted projects from legacy list and detail entrypoints", async () => {
     const database = client([]);
-    await listProjects({ userId: owner, client: database } as never);
+    await listProjects({ userId: SIGNED_IN_PERSON, workspaceId: owner, client: database } as never);
     expect(database.query.is).toHaveBeenCalledWith("deleted_at", null);
     database.query.maybeSingle.mockResolvedValue({ data: null, error: null });
-    await expect(getProject({ userId: owner, client: database } as never, projectId)).rejects.toMatchObject({
+    await expect(
+      getProject({ userId: SIGNED_IN_PERSON, workspaceId: owner, client: database } as never, projectId),
+    ).rejects.toMatchObject({
       code: "not_found",
     });
     expect(database.query.is).toHaveBeenCalledTimes(4);

@@ -17,7 +17,7 @@ import {
 } from "@/components/naming/naming-chat-progress";
 
 const id = (n: number) => `b0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const account = { userId: id(1), generation: 1 },
+const account = { userId: id(1), workspaceId: id(1), generation: 1 },
   projectId = id(2),
   when = "2026-10-18T03:00:00Z";
 const context = contextSnapshotSchema.parse({ description: "Synthetic reload continuity project" });
@@ -289,7 +289,7 @@ it("does not publish a checkpoint acknowledgement after the verified account cha
       }),
   });
   await continueAnswer();
-  const other = { userId: id(8), generation: 2 };
+  const other = { userId: id(8), workspaceId: id(8), generation: 2 };
   await act(async () => f.memory.bind(other));
   await act(async () => finish(true));
   expect(f.memory.get(other, projectId)).toBeNull();

@@ -103,7 +103,7 @@ async function flush() {
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  mock.session = { status: "ready", userId: owner, generation: 1 };
+  mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
   mock.current
     .mockReset()
     .mockImplementation(

@@ -7,10 +7,12 @@ import { AppShell } from "@/components/workspace/app-shell";
 import { AppSidebar, SidebarMenuButton, useAppSidebar } from "@/components/journey/app-sidebar";
 import { setJourneyPanelOpen } from "@/components/workspace/shell-signals";
 import { DEFAULT_PROFILE_VALUES } from "@/domain/account-profile";
+import { sessionReply } from "../helpers/session-reply";
 
 const route = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => route.pathname,
+  useRouter: () => ({ push: () => undefined, replace: () => undefined, prefetch: () => undefined }),
   useSelectedLayoutSegment: () => null,
   useSelectedLayoutSegments: () => [],
 }));
@@ -78,7 +80,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (path: string) => {
-      if (path === "/api/session") return Response.json({ user: { id: owner } });
+      if (path === "/api/session") return Response.json(sessionReply(owner));
       if (path === "/api/billing")
         return Response.json({
           billing: { planId: "pro", balance: 112, periodEnd: "2026-12-01T00:00:00Z", subscription: null, plans: [] },
@@ -119,6 +121,7 @@ describe("sidebar contents", () => {
     expect(focusable).toEqual([
       "Embel home",
       "Collapse the sidebar",
+      "Workspace: My workspace. Switch workspace",
       "New brand",
       "Home",
       "Projects",

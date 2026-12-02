@@ -8,7 +8,12 @@ function fixture() {
   vi.stubGlobal("crypto", webcrypto);
   const base = syntheticLogoWorkspace(),
     workspace = { ...base, capabilities: { ...base.capabilities, upload: { status: "available" as const } } };
-  const account = { status: "ready", userId: workspace.ownerId, generation: 2 } as VerifiedAccount;
+  const account = {
+    status: "ready",
+    userId: workspace.ownerId,
+    workspaceId: workspace.ownerId,
+    generation: 2,
+  } as VerifiedAccount;
   const session = createLogoInputSession();
   session.bind(account);
   const requests: unknown[] = [];
@@ -80,7 +85,7 @@ describe("provider-lifetime owner-bound input session", () => {
       fontFile: new File([new Uint8Array(12)], "sample.ttf", { type: "font/ttf" }),
       license: "Owned terms",
     });
-    f.session.bind({ ...f.account, userId: id(909), generation: 3 });
+    f.session.bind({ ...f.account, userId: id(909), workspaceId: id(909), generation: 3 });
     expect(f.session.hasUnsaved()).toBe(false);
     expect(f.controller.getSnapshot().pending).toBeNull();
     expect(f.session.get(f.account, f.workspace.projectId)).toBeNull();

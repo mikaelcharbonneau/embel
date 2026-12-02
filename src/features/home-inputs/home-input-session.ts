@@ -48,7 +48,7 @@ function verifyFile(account: VerifiedAccount, file: HomeInputIntent["files"][num
   if (ref) {
     ownedAttachmentRefSchema.parse(ref);
     if (
-      ref.ownerId !== account.userId.toLowerCase() ||
+      ref.ownerId !== account.workspaceId.toLowerCase() ||
       ref.contentHash !== file.upload.contentHash ||
       ref.name !== file.file.name ||
       ref.mimeType !== file.file.type ||
@@ -61,6 +61,7 @@ function verifyFile(account: VerifiedAccount, file: HomeInputIntent["files"][num
 }
 export type HomePendingSelection = { id: string; fileCount: number; status: "reading" | "interrupted" };
 export function createHomeInputSession() {
+  // Home files are staged in a workspace: another person, or another workspace, starts afresh.
   let owner: string | null = null,
     verified: VerifiedAccount | null = null,
     intent: HomeInputIntent | null = null,
@@ -79,11 +80,11 @@ export function createHomeInputSession() {
         // A session fence invalidates the reader, not the user's pending file choice.
         if (selection) selection = Object.freeze({ ...selection, status: "interrupted" });
       }
-      if (account && owner !== null && account.userId !== owner) {
+      if (account && owner !== null && `${account.userId}:${account.workspaceId}` !== owner) {
         intent = null;
         selection = null;
       }
-      if (account) owner = account.userId;
+      if (account) owner = `${account.userId}:${account.workspaceId}`;
       verified = account ? { ...account } : null;
       publish();
     },
@@ -120,7 +121,7 @@ export function createHomeInputSession() {
           input = next.saveIntent;
         if (
           !input ||
-          receipt.ownerId !== account.userId.toLowerCase() ||
+          receipt.ownerId !== account.workspaceId.toLowerCase() ||
           receipt.requestKey !== input.requestKey ||
           receipt.project.current_revision !== 1 ||
           receipt.project.title !== input.project.title ||

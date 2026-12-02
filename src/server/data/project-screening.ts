@@ -43,7 +43,7 @@ async function rpc<T>(
   return value.data;
 }
 function scope(auth: AuthenticatedContext, projectId: string, value: { ownerId: string; projectId: string }) {
-  if (value.ownerId !== auth.userId || value.projectId !== projectId) throw new ApiError("not_found");
+  if (value.ownerId !== auth.workspaceId || value.projectId !== projectId) throw new ApiError("not_found");
 }
 export async function getProjectScreening(auth: AuthenticatedContext, rawId: string, cursor?: ScreeningCursor) {
   const projectId = id(rawId);

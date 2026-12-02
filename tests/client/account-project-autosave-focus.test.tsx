@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountSessionProvider, useAccountSession } from "@/components/workspace/account-session";
 import { AccountProjectEditor } from "@/components/workspace/account-project-editor";
 import { accountProjectSchema, type AccountProject } from "@/domain/project-api";
+import { sessionReply } from "../helpers/session-reply";
 
 vi.mock("@/components/workspace/use-strategy-jobs", async () => {
   const { withStrategyView } = await import("./guided-strategy-hook");
@@ -115,7 +116,7 @@ beforeEach(() => {
     created_at: "2026-10-20T00:00:00Z",
     context: { description: "A synthetic neighborhood lunch kitchen" },
   });
-  sessionRead = async () => Response.json({ user: { id: owner } });
+  sessionRead = async () => Response.json(sessionReply(owner));
   vi.stubGlobal(
     "fetch",
     vi.fn((path: string, init: RequestInit) => {

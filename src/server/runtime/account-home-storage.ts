@@ -14,13 +14,17 @@ export async function createAccountHomeStorageTransport(
   dependencies: { publishableKey: string; fetch: typeof fetch; sharedSupabaseOrigin?: string },
   requestSignal?: AbortSignal,
 ): Promise<SupabasePrivateAssetTransport> {
-  const owner = z.uuid().safeParse(auth.userId);
+  const person = z.uuid().safeParse(auth.userId);
+  const owner = z.uuid().safeParse(auth.workspaceId);
   if (
+    !person.success ||
     !owner.success ||
     requestSignal?.aborted ||
     !/^sb_publishable_[A-Za-z0-9_-]{1,500}$/u.test(dependencies.publishableKey)
   )
     throw unavailable();
+  // The token is the person's; the files belong to the workspace (the first segment of their paths).
+  const personId = person.data.toLowerCase();
   const ownerId = owner.data.toLowerCase();
   let token: string;
   try {
@@ -29,7 +33,7 @@ export async function createAccountHomeStorageTransport(
     if (
       error ||
       !session ||
-      session.user.id.toLowerCase() !== ownerId ||
+      session.user.id.toLowerCase() !== personId ||
       session.user.is_anonymous ||
       !session.user.email_confirmed_at ||
       typeof session.access_token !== "string" ||
@@ -43,7 +47,7 @@ export async function createAccountHomeStorageTransport(
       !verified.data.user ||
       verified.data.user.is_anonymous ||
       !verified.data.user.email_confirmed_at ||
-      verified.data.user.id.toLowerCase() !== ownerId ||
+      verified.data.user.id.toLowerCase() !== personId ||
       requestSignal?.aborted
     )
       throw unavailable();

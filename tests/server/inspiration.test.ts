@@ -6,6 +6,7 @@ import { GET } from "@/app/api/projects/[projectId]/inspiration/route";
 import { PATCH } from "@/app/api/projects/[projectId]/inspiration/[referenceId]/route";
 import { ApiError } from "@/server/http/errors";
 import { inspirationCatalog, INSPIRATION_CATALOG_VERSION } from "@/domain/inspiration";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   referenceId = inspirationCatalog[0]!.id;
@@ -36,7 +37,7 @@ const request = (body: unknown = input, origin = "https://fluid.example.invalid"
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("APP_ORIGIN", "https://fluid.example.invalid");
-  mocks.auth.mockResolvedValue({ userId: ownerId, client: { rpc: mocks.rpc } });
+  mocks.auth.mockResolvedValue({ userId: SIGNED_IN_PERSON, workspaceId: ownerId, client: { rpc: mocks.rpc } });
   mocks.rpc.mockResolvedValue({ data: overview, error: null });
 });
 it("returns a private authenticated overview and denies missing or foreign owners", async () => {

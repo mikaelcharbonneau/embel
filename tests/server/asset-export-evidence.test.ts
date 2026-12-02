@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { getAssetLogoExport } from "@/server/data/asset-export-evidence";
 import type { AuthenticatedContext } from "@/server/auth/context";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const id = (n: number) => `97000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const asset = {
   id: id(9),
@@ -48,7 +49,8 @@ beforeEach(() => {
 });
 function auth() {
   return {
-    userId: id(1),
+    userId: SIGNED_IN_PERSON,
+    workspaceId: id(1),
     client: {
       from(table: string) {
         const q = {
@@ -79,7 +81,10 @@ it("resolves only a committed manifest matching the exact owned immutable file",
   const result = await getAssetLogoExport(auth(), id(4));
   expect(result.manifest?.id).toBe(id(10));
   expect(result).toMatchObject({ ownerId: id(1), projectId: id(2), versionId: id(4) });
-  expect(calls).toContainEqual(["asset_versions", "eq", "owner_id", id(1)]);
+  // The version is read by its id (row security limits it to the person's workspaces); its own workspace then
+  // scopes the evidence, whichever workspace the request named.
+  expect(calls).toContainEqual(["asset_versions", "eq", "id", id(4)]);
+  expect(calls).not.toContainEqual(["asset_versions", "eq", "owner_id", id(1)]);
   expect(calls).toContainEqual(["logo_export_manifests", "eq", "owner_id", id(1)]);
 });
 it("retains unknown evidence when there is no approved export manifest", async () => {
@@ -100,8 +105,22 @@ it("rejects foreign or different-byte evidence rather than upgrading labels", as
     await expect(getAssetLogoExport(auth(), id(4))).rejects.toMatchObject({ code: "integration_unavailable" });
   }
 });
-it("does not query export evidence after an invalid owned asset read", async () => {
-  row.owner_id = id(99);
+it("answers a version of another of the person's workspaces for that workspace", async () => {
+  row.owner_id = id(98);
+  records = [
+    {
+      record: {
+        ...manifest,
+        ownerId: id(98),
+        files: [{ ...manifest.files[0], asset: { ...asset, reference: { ...asset.reference, ownerId: id(98) } } }],
+      },
+    },
+  ];
+  expect(await getAssetLogoExport(auth(), id(4))).toMatchObject({ ownerId: id(98), versionId: id(4) });
+  expect(calls).toContainEqual(["logo_export_manifests", "eq", "owner_id", id(98)]);
+});
+it("does not query export evidence after an invalid asset read", async () => {
+  row.id = id(99);
   await expect(getAssetLogoExport(auth(), id(4))).rejects.toMatchObject({ code: "not_found" });
   expect(calls.some((c) => (c as unknown[])[0] === "logo_export_manifests")).toBe(false);
 });

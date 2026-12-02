@@ -158,7 +158,7 @@ function fixture(change: (document: LogoVectorDocument) => void = () => {}) {
       return stage;
     },
   });
-  const auth = { userId: ownerId } as AuthenticatedContext;
+  const auth = { userId: ownerId, workspaceId: ownerId } as AuthenticatedContext;
   return { producer, auth, projectId, a, b, expected, stages, workspace };
 }
 

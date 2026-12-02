@@ -266,8 +266,8 @@ function DeleteAccountDialog({ account, onClose }: { account: VerifiedAccount; o
     >
       <form id={ids.form} className="e-stack" onSubmit={(event) => void submit(event)}>
         <p>
-          Your account, every project, and every file you made or uploaded will be deleted for good, with the workspaces
-          only you belong to. This can’t be undone.
+          Your account, the workspaces you own with every project in them, and every file you made or uploaded will be
+          deleted for good. This can’t be undone.
         </p>
         <p>
           Any work in progress is stopped. A record of the credits you used is kept for our accounts, without your name

@@ -12,7 +12,7 @@ export async function POST(request: Request, context: RouteContext) {
   try {
     await assertNotBot();
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     assertExpectedAccount(request, auth.userId);
     const body = await readJson(request, startNamingRunRequestSchema, 4096);
     if (body.kind === "steer") throw new ApiError("invalid_input");

@@ -13,7 +13,12 @@ function setup() {
     original = syntheticLogoWorkspace(),
     batch = syntheticLogoBatch();
   const workspace = { ...original, capabilities: { ...original.capabilities, save: { status: "available" as const } } };
-  const account = { status: "ready" as const, userId: workspace.ownerId, generation: 1 },
+  const account = {
+      status: "ready" as const,
+      userId: workspace.ownerId,
+      workspaceId: workspace.ownerId,
+      generation: 1,
+    },
     projectId = workspace.projectId;
   const source = {
     kind: "concept" as const,
@@ -153,7 +158,12 @@ function pendingSelection() {
   const retained = f.memory.get(f.projectId)!,
     order: string[] = [],
     posts: unknown[] = [];
-  const account = { status: "ready" as const, userId: original.workspace!.ownerId, generation: 1 };
+  const account = {
+    status: "ready" as const,
+    userId: original.workspace!.ownerId,
+    workspaceId: original.workspace!.ownerId,
+    generation: 1,
+  };
   const controls: {
     generation: number;
     workspace: typeof f.receipt.workspace;

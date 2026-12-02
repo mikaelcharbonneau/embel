@@ -5,9 +5,10 @@ import { createLogoWorkspaceService } from "../../src/server/data/logo-workspace
 import { createLogoTransactionService } from "../../src/server/data/logo-transaction";
 import { OWNER_A, OWNER_B } from "../database/local-supabase";
 import type { AuthenticatedContext } from "../../src/server/auth/context";
+import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 const brief = { name: "Logo", activity: "Studio", audience: "Founders", personality: "Calm", logoTypes: ["wordmark"] };
 const auth = (rpc: (...args: unknown[]) => unknown) =>
-  ({ userId: OWNER_A, client: { rpc } }) as unknown as AuthenticatedContext;
+  ({ userId: SIGNED_IN_PERSON, workspaceId: OWNER_A, client: { rpc } }) as unknown as AuthenticatedContext;
 const expected = {
   projectRevision: 1,
   referenceRevision: 0,
@@ -28,7 +29,7 @@ describe("Logo workspace shared DAL boundary", () => {
     const rpc = vi.fn();
     const service = createLogoWorkspaceService();
     await expect(
-      service.saveLogoBrief({ ...auth(rpc), userId: "bad" }, randomUUID(), {
+      service.saveLogoBrief({ ...auth(rpc), workspaceId: "bad" }, randomUUID(), {
         requestKey: randomUUID(),
         expected,
         brief,

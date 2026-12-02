@@ -223,7 +223,7 @@ export function useAccountProjectListing(
         ]);
         if (!active.current || controller.signal.aborted || request.current !== controller || !isCurrent(account))
           return false;
-        if (page.ownerId !== account.userId) {
+        if (page.ownerId !== account.workspaceId) {
           expire(account);
           return false;
         }
@@ -296,7 +296,7 @@ export function useAccountProjectListing(
   );
   const update = useCallback(
     (project: ProjectDeletionSummary) => {
-      if (!account || !active.current || !isCurrent(account) || project.owner_id !== account.userId) return;
+      if (!account || !active.current || !isCurrent(account) || project.owner_id !== account.workspaceId) return;
       const previous = currentListing.current;
       const existing = previous?.items.find((row) => row.id === project.id);
       if (

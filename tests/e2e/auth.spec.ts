@@ -15,6 +15,7 @@ import {
   openSidebar,
   sidebar,
   signedOutInvite,
+  signedInSession,
 } from "./account-check";
 
 // Synthetic same-origin responses only. These tests never authenticate against a live provider.
@@ -120,7 +121,7 @@ async function fixtures(page: Page) {
       return reply(
         route,
         state.sessionStatus === 200
-          ? { user: { id: ownerId } }
+          ? signedInSession(ownerId)
           : { error: { code: "unauthenticated", message: "Synthetic signed-out fixture" } },
         state.sessionStatus,
       );

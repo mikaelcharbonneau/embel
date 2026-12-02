@@ -123,11 +123,11 @@ export function createIdentityGenerationController({
     releaseMemory: (() => void) | null = null;
   let state: IdentityGenerationState = {
     ...EMPTY_IDENTITY_GENERATION,
-    retained: memory.generationRequest(account.userId, projectId),
+    retained: memory.generationRequest(account.workspaceId, projectId),
   };
   const listeners = new Set<() => void>(),
     current = () => !closed && client.current();
-  const retained = () => memory.generationRequest(account.userId, projectId);
+  const retained = () => memory.generationRequest(account.workspaceId, projectId);
   function publish(update: Partial<IdentityGenerationState>) {
     if (current()) {
       state = { ...state, ...update, retained: retained() };
@@ -137,7 +137,7 @@ export function createIdentityGenerationController({
   function adopt(input: IdentityBatchState) {
     const batch = identityBatchStateSchema.parse(input),
       previous = state.batch;
-    if (batch.ownerId !== account.userId || batch.projectId !== projectId) throw new AccountRequestError(502);
+    if (batch.ownerId !== account.workspaceId || batch.projectId !== projectId) throw new AccountRequestError(502);
     if (
       previous?.batchId === batch.batchId &&
       (previous.jobId !== batch.jobId ||
@@ -154,7 +154,7 @@ export function createIdentityGenerationController({
   function recover(batch: IdentityBatchState, input: IdentityGenerationIntent) {
     if (!same(batch.intent, input)) throw new AccountRequestError(502);
     adopt(batch);
-    memory.resolveGenerationRequest(account.userId, projectId, input.idempotencyKey);
+    memory.resolveGenerationRequest(account.workspaceId, projectId, input.idempotencyKey);
     publish({ lookup: "unchecked" });
   }
   /** Stop and Start wait for nothing but each other: a status check in flight yields to them. */
@@ -210,7 +210,7 @@ export function createIdentityGenerationController({
     } catch (error) {
       // A final refusal (startRefusal) admitted nothing, so the request is not kept for recovery.
       if (current() && error instanceof AccountRequestError && startRefusal(error.status, error.code) === "final")
-        memory.resolveGenerationRequest(account.userId, projectId, input.idempotencyKey);
+        memory.resolveGenerationRequest(account.workspaceId, projectId, input.idempotencyKey);
       throw error;
     }
   }
@@ -301,7 +301,7 @@ export function createIdentityGenerationController({
         availability.policyIdentity !== input.acceptedPolicyIdentity
       )
         return;
-      if (!memory.retainGenerationRequest({ ownerId: account.userId, projectId, input })) {
+      if (!memory.retainGenerationRequest({ ownerId: account.workspaceId, projectId, input })) {
         publish({
           error: "The request could not be retained safely. Resolve an earlier pending request before trying again.",
         });
@@ -342,12 +342,12 @@ export function createIdentityGenerationController({
             return;
           }
           if (
-            result.ownerId !== account.userId ||
+            result.ownerId !== account.workspaceId ||
             result.projectId !== projectId ||
             !same(result.intent, original.input)
           )
             throw new AccountRequestError(502);
-          memory.resolveGenerationRequest(account.userId, projectId, original.input.idempotencyKey);
+          memory.resolveGenerationRequest(account.workspaceId, projectId, original.input.idempotencyKey);
           publish({ lookup: "unchecked" });
         },
         "Stopping the original request could not be confirmed. Its saved intent is kept; check it again before starting another request.",

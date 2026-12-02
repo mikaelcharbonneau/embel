@@ -1,10 +1,16 @@
 import { z } from "zod";
 import { contextSnapshotSchema, projectScopeSchema } from "./projects";
+import { workspaceListSchema } from "./workspaces";
 
 // Public response contracts only. Authorization stays in the server and database.
 // Individual field bounds do not replace the combined UTF-8 request limit.
 export const PROJECT_MUTATION_MAX_BYTES = 32_768;
-export const accountSessionSchema = z.strictObject({ user: z.strictObject({ id: z.uuid() }) });
+/** `GET /api/session` when signed in: the person, the workspace this tab works in, and their workspaces. */
+export const accountSessionSchema = z.strictObject({
+  user: z.strictObject({ id: z.uuid() }),
+  workspaceId: z.uuid(),
+  workspaces: workspaceListSchema,
+});
 
 export const accountProjectSummarySchema = z.object({
   id: z.uuid(),

@@ -10,7 +10,7 @@ type RouteContext = { params: Promise<{ projectId: string; runId: string }> };
 export async function POST(request: Request, context: RouteContext) {
   try {
     assertMutationOrigin(request);
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const { projectId, runId } = await context.params;
     return privateJson({ run: await cancelGeneration(auth, projectId, runId) });
   } catch (error) {

@@ -8,7 +8,7 @@ export async function GET(
   context: { params: Promise<{ projectId: string; rasterRevisionId: string }> },
 ) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const { projectId, rasterRevisionId } = await context.params;
     return privateJson(await readLogoRasterRefinement(auth, projectId, rasterRevisionId));
   } catch (error) {

@@ -240,7 +240,7 @@ export function createNamingFeedController(options: {
     if (
       feed.projectId !== projectId ||
       feed.entries.some(
-        (row) => row.entry.candidate.ownerId !== account.userId || row.entry.candidate.projectId !== projectId,
+        (row) => row.entry.candidate.ownerId !== account.workspaceId || row.entry.candidate.projectId !== projectId,
       )
     ) {
       options.expire?.(account);

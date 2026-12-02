@@ -16,6 +16,8 @@ const schema = z.strictObject({
   ownerId: z.uuid(),
   expiresAt: z.iso.datetime({ offset: true }),
 });
+const issuedBy = (auth: Pick<AuthenticatedContext, "userId">) => auth.userId.toLowerCase();
+
 /** Ownership/intent delegation only. Trusted byte/materialization evidence is
  * never sent to the ordinary customer's issuer. */
 export async function issueSharedLogoRequest(
@@ -34,7 +36,8 @@ export async function issueSharedLogoRequest(
       signal?.aborted ||
       result.error ||
       !proof.success ||
-      proof.data.ownerId !== auth.userId.toLowerCase() ||
+      // The delegation names the person who issued it (its ownerId is a person, not the workspace).
+      proof.data.ownerId !== issuedBy(auth) ||
       Date.parse(proof.data.expiresAt) <= Date.now() ||
       Date.parse(proof.data.expiresAt) > Date.now() + 31_000
     )

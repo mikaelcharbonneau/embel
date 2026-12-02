@@ -79,7 +79,7 @@ afterEach(async () => {
 
 describe("Home prompt controls that would do nothing", () => {
   it("disables Send for a prompt that belongs to another account, and offers a new prompt", async () => {
-    mock.session = { status: "ready", userId: owner, generation: 1 };
+    mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
     mock.memory!.bind(mock.session);
     await render("b2b");
     expect(send().disabled).toBe(false);

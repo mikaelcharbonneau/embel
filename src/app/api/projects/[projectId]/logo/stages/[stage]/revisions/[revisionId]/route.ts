@@ -11,7 +11,7 @@ export async function GET(
   context: { params: Promise<{ projectId: string; stage: string; revisionId: string }> },
 ) {
   try {
-    const auth = await getAuthenticatedContext();
+    const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const { projectId, stage, revisionId } = await context.params;
     const parsedStage = logoStageSchema.safeParse(stage);
     if (!parsedStage.success) throw new ApiError("invalid_input");

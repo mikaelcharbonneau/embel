@@ -236,6 +236,7 @@ describe("explicit existing-brand logo initialization (local PostgreSQL)", () =>
       input = { ...f.input, expected: { ...f.input.expected, projectRevision: 2 } };
     const auth = {
       userId: OWNER_A,
+      workspaceId: OWNER_A,
       client: {
         rpc: async (name: string, args: Record<string, unknown>) => ({
           data: await rpc(name, Object.values(args)),

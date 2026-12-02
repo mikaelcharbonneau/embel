@@ -1,5 +1,5 @@
 import { expectProjectCanvas } from "./project-canvas-contract";
-import { sidebar } from "./account-check";
+import { sidebar, signedInSession } from "./account-check";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { accountProjectSchema, updateProjectInputSchema, type AccountProject } from "../../src/domain/project-api";
 import type { ContextSnapshot, GuidedStage, GuidedTurn } from "../../src/domain/projects";
@@ -518,7 +518,7 @@ async function fixtures(
               }))
             : operations,
         };
-    if (path === "/api/session") return json(route, { user: { id: state.owner } });
+    if (path === "/api/session") return json(route, signedInSession(state.owner));
     if (path === "/api/account/profile")
       return json(route, {
         profile: {

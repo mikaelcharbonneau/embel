@@ -18,7 +18,7 @@ import type { AuthenticatedContext } from "@/server/auth/context";
 
 let png: Uint8Array;
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-const auth = { userId: OWNER_A } as AuthenticatedContext;
+const auth = { userId: OWNER_A, workspaceId: OWNER_A } as AuthenticatedContext;
 type Stored = { bytes: Uint8Array; mimeType: string };
 type Damage = "none" | "wrong-length" | "wrong-hash" | "wrong-mime";
 const damageBytes = (row: Stored, damage: Damage): Stored => {

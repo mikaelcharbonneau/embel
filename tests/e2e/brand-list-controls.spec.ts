@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { accountProjectDraft } from "../../src/components/workspace/project-draft-adapter";
 import { contextSnapshotSchema } from "../../src/domain/projects";
+import { signedInSession } from "./account-check";
 
 // Synthetic read-only account API fixtures and device drafts. No live calls or project writes.
 const owner = "aaaaaaaa-7777-4777-8777-777777777777";
@@ -30,7 +31,7 @@ async function fixture(page: Page, projects = rows) {
       state.writes.push(url.pathname);
       return reply(route, {}, 405);
     }
-    if (url.pathname === "/api/session") return reply(route, { user: { id: owner } });
+    if (url.pathname === "/api/session") return reply(route, signedInSession(owner));
     if (url.pathname === "/api/projects/page") {
       state.reads++;
       const cursor = url.searchParams.get("cursorId"),

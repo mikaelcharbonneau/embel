@@ -62,7 +62,7 @@ export function BrandAssetsPanel(props: BrandAssetsPanelProps) {
         snapshot: createBrandAssetSnapshot({
           system: props.system,
           sourceLogo: props.sourceLogo,
-          ownerId: props.account.userId,
+          ownerId: props.account.workspaceId,
           projectId: props.projectId,
         }),
         error: null,
@@ -70,7 +70,7 @@ export function BrandAssetsPanel(props: BrandAssetsPanelProps) {
     } catch (error) {
       return { snapshot: null, error: errorMessage(error) };
     }
-  }, [props.system, props.sourceLogo, props.account.userId, props.projectId]);
+  }, [props.system, props.sourceLogo, props.account.workspaceId, props.projectId]);
   if (!result.snapshot)
     return (
       <section aria-label="Brand assets">

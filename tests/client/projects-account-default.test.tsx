@@ -12,6 +12,7 @@ import {
   updateLocalDraft,
 } from "@/components/workspace/local-drafts";
 import type { VerifiedAccount } from "@/components/workspace/account-session";
+import { sessionReply } from "../helpers/session-reply";
 const mock = vi.hoisted(() => ({
   session: null as VerifiedAccount | { status: "signed_out"; generation: number } | null,
   current: vi.fn(),
@@ -56,7 +57,7 @@ beforeEach(() => {
   window.sessionStorage.clear();
   clearLocalDrafts();
   owner = crypto.randomUUID();
-  mock.session = { status: "ready", userId: owner, generation: 1 };
+  mock.session = { status: "ready", userId: owner, workspaceId: owner, generation: 1 };
   mock.push.mockReset();
   mock.expire.mockReset();
   mock.current
@@ -92,7 +93,7 @@ beforeEach(() => {
         ],
         nextCursor: null,
       });
-    if (path === "/api/session") return Response.json({ user: { id: owner } });
+    if (path === "/api/session") return Response.json(sessionReply(owner));
     if (path === "/api/projects" && init.method === "POST")
       return Response.json({
         project: {

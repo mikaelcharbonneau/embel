@@ -2,7 +2,7 @@ import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), rpc: vi.fn(), objects: new Map<string, Uint8Array>() }));
-vi.mock("@/server/auth/context", () => ({ getAuthenticatedContext: mocks.auth }));
+vi.mock("@/server/auth/context", () => ({ getPersonContext: mocks.auth }));
 vi.mock("@/server/account/admin", () => ({
   accountAdminClient: () => ({
     storage: {

@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { inspirationBrands, INSPIRATION_CATALOG_VERSION, type InspirationOverview } from "../../src/domain/inspiration";
 import { contextSnapshotSchema } from "../../src/domain/projects";
 import { DEFAULT_PROFILE_VALUES } from "../../src/domain/account-profile";
+import { signedInSession } from "./account-check";
 // Fixture API state only; actual page/components, brand images, and client requests.
 // Database persistence and authorization are exercised separately in project-inspiration.test.ts.
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -47,7 +48,7 @@ async function setup(page: Page) {
       path = new URL(request.url()).pathname;
     const json = (body: unknown, status = 200) =>
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-    if (path === "/api/session") return json({ user: { id: ownerId } });
+    if (path === "/api/session") return json(signedInSession(ownerId));
     if (path === "/api/account/profile")
       return json({
         profile: {

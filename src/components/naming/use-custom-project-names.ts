@@ -32,7 +32,7 @@ export function useCustomProjectNames(account: VerifiedAccount, projectId: strin
   function acknowledge(entry: ProjectNameEntry) {
     if (
       !scope.current() ||
-      !namingOwned(entry.candidate, account.userId, projectId) ||
+      !namingOwned(entry.candidate, account.workspaceId, projectId) ||
       entry.candidate.origin.kind !== "local_import"
     )
       return;
@@ -52,11 +52,11 @@ export function useCustomProjectNames(account: VerifiedAccount, projectId: strin
         `/api/projects/${projectId}/naming/custom?${params}`,
         projectNamePageSchema,
         (page) =>
-          namingOwned(page, account.userId, projectId) &&
+          namingOwned(page, account.workspaceId, projectId) &&
           page.items.every((row) => row.candidate.origin.kind === "local_import"),
       );
     },
-    [scope, account.userId, projectId],
+    [scope, account.workspaceId, projectId],
   );
   const refresh = useCallback(
     async function refreshCustomNames() {
