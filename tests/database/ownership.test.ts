@@ -149,6 +149,8 @@ describe("local PostgreSQL ownership boundaries (not live Supabase)", () => {
         // Workspaces (20261201200000): no client grant at all yet; read through functions later.
         "workspaces",
         "workspace_members",
+        // Workspaces, part 5 (20261202130000): invitations, no client grant; reached only through functions.
+        "workspace_invitations",
         ...reviewedReadOnlyTables.map(([table]) => table),
       ]),
     );
