@@ -14,21 +14,18 @@ import {
   type TransferCandidate,
   type TransferResponse,
 } from "@/domain/workspace-transfer";
+import { workspacesResponseSchema, type WorkspaceSummary } from "@/domain/workspaces";
+import { useAccountSession } from "@/components/workspace/account-session";
+import type { WorkspaceSectionProps } from "./workspace-settings-panel";
 import { workspaceAction, WorkspaceActionError } from "./workspace-transfer-requests";
 
-/** The workspace as the settings panel knows it (part 3's `WorkspaceSummary`). */
-export type TransferWorkspace = {
-  id: string;
-  name: string;
-  role: "owner" | "member";
-  first: boolean;
-  memberCount: number;
-};
+/** The workspace as the settings panel knows it. */
+export type TransferWorkspace = Pick<WorkspaceSummary, "id" | "name" | "role" | "first" | "memberCount">;
 
 export type WorkspaceTransferSectionProps = {
-  account: { userId: string };
+  account: Pick<WorkspaceSectionProps["account"], "userId">;
   workspace: TransferWorkspace;
-  /** After the transfer: the session reloads the person's workspaces (they are now a member of this one). */
+  /** After the transfer; the session's list of workspaces is already updated (they are now a member of this one). */
   onTransferred?: (result: TransferResponse) => void;
 };
 
@@ -51,17 +48,27 @@ function failureMessage(error: unknown) {
 }
 
 /**
- * Workspace settings → Transfer ownership (docs/workspaces.md, part 6). Owner only: choose a member, confirm, and they
- * become the owner while you stay a member. Self-contained: it loads the members it can offer.
+ * Workspace settings → Transfer ownership (docs/workspaces.md, part 6), for the panel's `transfer` place:
+ * `<WorkspaceSettingsPanel transfer={(props) => <WorkspaceTransferSection {...props} />} />`. Owner only: choose a
+ * member, confirm, and they become the owner while you stay a member. Self-contained: it loads the members it can
+ * offer, and afterwards updates the session's list of workspaces.
  */
 export function WorkspaceTransferSection({ account, workspace, onTransferred }: WorkspaceTransferSectionProps) {
+  const { updateWorkspaces } = useAccountSession();
   if (workspace.role !== "owner") return null;
   return (
     <TransferSection
       key={`${account.userId}:${workspace.id}`}
       account={account}
       workspace={workspace}
-      onTransferred={onTransferred}
+      onTransferred={(result) => {
+        if (result.workspaces) updateWorkspaces(result.workspaces);
+        else
+          void workspaceAction("/api/workspaces", workspacesResponseSchema, { accountId: account.userId })
+            .then((reply) => updateWorkspaces(reply.workspaces, reply.workspaceId))
+            .catch(() => undefined);
+        onTransferred?.(result);
+      }}
     />
   );
 }

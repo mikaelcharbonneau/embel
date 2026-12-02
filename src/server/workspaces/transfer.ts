@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { transferResponseSchema, type TransferCandidate } from "@/domain/workspace-transfer";
 import { ApiError, logServerError, type ApiErrorCode } from "../http/errors";
+import { listWorkspaces } from "./index";
 
 // Transferring a workspace (docs/workspaces.md, part 6). Everything is decided by the database with the person's own
 // login (public.transfer_workspace_ownership): only the owner can hand it over, and only to someone already a member.
@@ -80,5 +81,9 @@ export async function transferWorkspace(
     workspaceId: result.data.workspaceId.toLowerCase(),
     ownerId: result.data.ownerId.toLowerCase(),
     freeAllowanceEnded: result.data.freeAllowanceEnded,
+    workspaces: await listWorkspaces(client).catch((failure: unknown) => {
+      logServerError("workspace_transfer_list", failure);
+      return null;
+    }),
   });
 }

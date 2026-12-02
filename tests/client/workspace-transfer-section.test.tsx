@@ -3,6 +3,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installDialogMethods } from "../helpers/dialog-methods";
+const session = vi.hoisted(() => ({ updateWorkspaces: vi.fn() }));
+vi.mock("@/components/workspace/account-session", () => ({ useAccountSession: () => session }));
 import { ToastProvider } from "@/components/ui/toast";
 import { WorkspaceTransferSection, type TransferWorkspace } from "@/components/workspaces/workspace-transfer-section";
 
@@ -10,6 +12,7 @@ const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const member = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const W = "11111111-1111-4111-8111-111111111111";
 const studio: TransferWorkspace = { id: W, name: "Studio", role: "owner", first: true, memberCount: 2 };
+const after = [{ id: W, name: "Studio", role: "member", first: false, memberCount: 2 }];
 
 let root: Root, host: HTMLDivElement, restoreDialogs: () => void;
 let fetcher: ReturnType<typeof vi.fn<(path: string, init?: RequestInit) => Promise<Response>>>;
@@ -39,9 +42,10 @@ beforeEach(() => {
   restoreDialogs = installDialogMethods();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   transferred.mockReset();
+  session.updateWorkspaces.mockReset();
   fetcher = vi.fn(async (_path: string, init?: RequestInit) =>
     init?.method === "POST"
-      ? Response.json({ workspaceId: W, ownerId: member, freeAllowanceEnded: true })
+      ? Response.json({ workspaceId: W, ownerId: member, freeAllowanceEnded: true, workspaces: after })
       : Response.json({ members: [{ userId: member, email: "cy@example.test", name: "Cy Member" }] }),
   );
   vi.stubGlobal("fetch", fetcher);
@@ -87,7 +91,14 @@ describe("Transfer ownership", () => {
     const post = fetcher.mock.calls.find(([, request]) => request?.method === "POST")!;
     expect(post[0]).toBe(`/api/workspaces/${W}/transfer`);
     expect(JSON.parse(String(post[1]!.body))).toEqual({ newOwnerId: member });
-    expect(transferred).toHaveBeenCalledWith({ workspaceId: W, ownerId: member, freeAllowanceEnded: true });
+    expect(transferred).toHaveBeenCalledWith({
+      workspaceId: W,
+      ownerId: member,
+      freeAllowanceEnded: true,
+      workspaces: after,
+    });
+    // The session now shows the person as a member of the workspace.
+    expect(session.updateWorkspaces).toHaveBeenCalledWith(after);
     expect(document.querySelector("dialog")).toBeNull();
     expect(document.body.textContent).toContain("Cy Member is now the owner of Studio.");
   });

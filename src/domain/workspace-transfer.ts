@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { workspaceListSchema } from "./workspaces";
 
 /** Transferring a workspace to one of its members (docs/workspaces.md, part 6). */
 export const transferCandidateSchema = z.strictObject({
@@ -19,6 +20,9 @@ export const transferResponseSchema = z.strictObject({
   workspaceId: z.uuid(),
   ownerId: z.uuid(),
   freeAllowanceEnded: z.boolean(),
+  /** The person's workspaces afterwards (they are now a member of this one), for the session; null when they could
+   * not be read right after the transfer (the browser then reads them itself). */
+  workspaces: workspaceListSchema.nullable(),
 });
 export type TransferResponse = z.infer<typeof transferResponseSchema>;
 

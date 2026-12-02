@@ -58,8 +58,14 @@ describe("transferring", () => {
       transfer_workspace_ownership: {
         data: { workspaceId: W, ownerId: C, previousOwnerId: D, freeAllowanceEnded: true },
       },
+      list_my_workspaces: { data: [{ id: W, name: "Studio", role: "member", first: false, member_count: 2 }] },
     });
-    expect(await transferWorkspace(db, W, C, follow)).toEqual({ workspaceId: W, ownerId: C, freeAllowanceEnded: true });
+    expect(await transferWorkspace(db, W, C, follow)).toEqual({
+      workspaceId: W,
+      ownerId: C,
+      freeAllowanceEnded: true,
+      workspaces: [{ id: W, name: "Studio", role: "member", first: false, memberCount: 2 }],
+    });
     expect(rpc).toHaveBeenCalledWith("transfer_workspace_ownership", { p_workspace_id: W, p_new_owner: C });
     expect(follow).toHaveBeenCalledWith(W, "cy@example.test");
   });
@@ -99,6 +105,8 @@ describe("transferring", () => {
       throw new Error("PRIVATE KEY MISSING");
     });
     expect(result.ownerId).toBe(C);
+    // The list could not be read afterwards (no answer in this fake): the browser reads it itself.
+    expect(result.workspaces).toBeNull();
     expect(error.mock.calls.flat().join(" ")).not.toContain("PRIVATE");
     error.mockRestore();
   });
