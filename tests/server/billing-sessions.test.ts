@@ -81,12 +81,20 @@ describe("billing per workspace", () => {
   const free: BillingOwnerState = { customerId: null, subscription: null };
 
   function fakes(states: Record<string, BillingOwnerState>) {
-    const customers = { create: vi.fn(async (_params: unknown, _options: unknown) => ({ id: "cus_New" })) };
+    const customers = {
+      create: vi.fn<(params: unknown, options: unknown) => Promise<{ id: string }>>(async () => ({ id: "cus_New" })),
+    };
     const sessions = {
       list: vi.fn(async () => ({ data: [], has_more: false })),
-      create: vi.fn(async (_params: unknown) => ({ url: "https://checkout.stripe.test/c/pay" })),
+      create: vi.fn<(params: unknown) => Promise<{ url: string }>>(async () => ({
+        url: "https://checkout.stripe.test/c/pay",
+      })),
     };
-    const portal = { create: vi.fn(async (_params: unknown) => ({ url: "https://billing.stripe.test/p/session" })) };
+    const portal = {
+      create: vi.fn<(params: unknown) => Promise<{ url: string }>>(async () => ({
+        url: "https://billing.stripe.test/p/session",
+      })),
+    };
     const stripe = {
       customers,
       prices: {
