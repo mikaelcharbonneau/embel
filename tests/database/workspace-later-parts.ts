@@ -11,9 +11,11 @@ type LaterPart = {
   personTables?: Record<string, string>;
   /** Functions only a workspace's owner may call: a member is refused like an outsider. */
   ownerOnlyFunctions?: Record<string, string>;
+  /** Functions for members other than the owner (leaving): the owner is refused, a member is answered. */
+  memberOnlyFunctions?: Record<string, string>;
 };
 
-/** The person functions, policies, tables and owner-only functions later parts add. */
+/** The person functions, policies, tables and owner- or member-only functions later parts add. */
 export async function laterParts() {
   const directory = new URL("../../scripts/db/person-functions/", import.meta.url);
   const merged = {
@@ -22,6 +24,7 @@ export async function laterParts() {
     workspaceTables: [] as string[],
     personTables: {} as Record<string, string>,
     ownerOnlyFunctions: new Map<string, string>(),
+    memberOnlyFunctions: new Map<string, string>(),
   };
   for (const name of (await readdir(directory)).filter((file) => file.endsWith(".mjs")).sort()) {
     const part = (await import(new URL(name, directory).href)) as LaterPart;
@@ -31,6 +34,8 @@ export async function laterParts() {
     Object.assign(merged.personTables, part.personTables ?? {});
     for (const [signature, why] of Object.entries(part.ownerOnlyFunctions ?? {}))
       merged.ownerOnlyFunctions.set(signature, why);
+    for (const [signature, why] of Object.entries(part.memberOnlyFunctions ?? {}))
+      merged.memberOnlyFunctions.set(signature, why);
   }
   return merged;
 }
