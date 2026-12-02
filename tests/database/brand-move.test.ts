@@ -227,13 +227,21 @@ beforeEach(async () => {
     B,
     C,
   ]);
-  await db.query("insert into public.workspaces(id, name, created_by) values ($1, 'Agency', $2)", [S, A]);
+  // Both receive the Free plan's monthly credits, which part 4 gives only to a workspace with free_allowance, so
+  // their brands can run steps.
+  await db.query(
+    "insert into public.workspaces(id, name, created_by, free_allowance) values ($1, 'Agency', $2, true)",
+    [S, A],
+  );
   await db.query(
     "insert into public.workspace_members(workspace_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'member')",
     [S, A, C],
   );
   await db.query("insert into public.usage_accounts(owner_id, limit_microusd) values ($1, 1000)", [S]);
-  await db.query("insert into public.workspaces(id, name, created_by) values ($1, 'Studio', $2)", [T, B]);
+  await db.query(
+    "insert into public.workspaces(id, name, created_by, free_allowance) values ($1, 'Studio', $2, true)",
+    [T, B],
+  );
   await db.query(
     "insert into public.workspace_members(workspace_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'member')",
     [T, B, A],

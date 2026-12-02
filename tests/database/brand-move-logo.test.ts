@@ -25,7 +25,12 @@ beforeEach(async () => {
   await db.exec("update fluid_private.generation_kinds set enabled = true where kind like 'logo.%'");
   // B owns another workspace that A belongs to.
   T = randomUUID();
-  await db.query("insert into public.workspaces(id, name, created_by) values ($1, 'Studio', $2)", [T, OWNER_B]);
+  // It receives the Free plan's monthly credits (part 4 gives them only to a workspace with free_allowance), so the
+  // moved brand can run steps there.
+  await db.query(
+    "insert into public.workspaces(id, name, created_by, free_allowance) values ($1, 'Studio', $2, true)",
+    [T, OWNER_B],
+  );
   await db.query(
     "insert into public.workspace_members(workspace_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'member')",
     [T, OWNER_B, OWNER_A],
