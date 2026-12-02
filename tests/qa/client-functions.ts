@@ -221,4 +221,8 @@ export const userFunctions = new Set([
   "public.account_export_tables()",
   // 20261111100000_stripe_billing: the caller's own plan, credits and subscription state.
   "public.get_billing_summary()",
+  // 20261202120000_workspace_billing: before Checkout and the portal, whether the caller owns the
+  // workspace (require_member(p_workspace_id, true): anyone else, member or not, gets not_found).
+  // Returns only that workspace's id and its owner's, that is the caller's, email; changes nothing.
+  "public.authorize_workspace_billing(uuid)",
 ]);

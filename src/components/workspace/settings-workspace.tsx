@@ -9,8 +9,8 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { RecordedUsageSection } from "./recorded-usage";
 import { AccountProfileEditor } from "./account-profile-editor";
 import { AccountDataControls } from "./account-data-controls";
-import { PlanCreditsCard } from "@/components/billing/plan-credits-card";
 import { WorkspaceSettingsPanel } from "@/components/workspaces/workspace-settings-panel";
+import { WorkspacePlanSection } from "@/components/workspaces/workspace-plan-section";
 import { settingsTabShown, useSettingsTabRequest } from "@/components/workspaces/settings-tab-signal";
 
 // Settings opens on Account, so links to removed categories (for example ?category=security) land there. The
@@ -105,7 +105,9 @@ export function SettingsWorkspace() {
             aria-hidden={!active || undefined}
           >
             {active && id === "account" && <AccountSettings />}
-            {active && id === "workspace" && <WorkspaceSettingsPanel />}
+            {active && id === "workspace" && (
+              <WorkspaceSettingsPanel plan={(props) => <WorkspacePlanSection {...props} />} />
+            )}
             {/* Usage stays mounted after the first visit so returning keeps its rows. */}
             {id === "usage" && usageVisited && <RecordedUsageSection active={active} />}
           </div>
@@ -119,7 +121,6 @@ function AccountSettings() {
   return (
     <>
       <AccountProfileEditor />
-      <PlanCreditsCard />
       <SessionSection />
       <AccountDataControls />
     </>

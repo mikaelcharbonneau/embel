@@ -54,9 +54,10 @@ type Synced = { ownerId: string; subscription: Stripe.Subscription; planId: Paid
 
 /**
  * Reads the subscription from Stripe and saves its state. Never uses the event payload's copy.
- * A subscription of one of our customers whose account no longer exists (deleted while the
- * subscription was still being set up, or a cancellation that failed during deletion) is
- * cancelled so nobody keeps paying for a deleted account.
+ * Each Stripe customer pays for one workspace (`ownerId` is the workspace's id). A subscription of
+ * one of our customers whose workspace no longer exists (deleted with its owner's account or on its
+ * own, while the subscription was still being set up, or after a cancellation that failed during
+ * the deletion) is cancelled so nobody keeps paying for a deleted workspace.
  */
 export async function syncSubscription(
   stripe: StripeClient,
@@ -136,7 +137,7 @@ async function scheduledPlan(
   return pending && pending !== planId ? pending : null;
 }
 
-/** One account, one paid plan. Two live subscriptions mean the person pays twice (credits are
+/** One workspace, one paid plan. Two live subscriptions mean its owner pays twice (credits are
  * not doubled): this logs it so it shows in the error report. Nothing is cancelled or refunded
  * here, and a failed count never stops the event from being applied. */
 async function flagSecondLiveSubscription(store: BillingStore, ownerId: string, subscriptionId: string) {
@@ -156,7 +157,11 @@ async function flagSecondLiveSubscription(store: BillingStore, ownerId: string, 
 async function cancelOrphan(stripe: StripeClient, subscription: Stripe.Subscription, customerId: string) {
   if (["canceled", "incomplete_expired"].includes(subscription.status)) return;
   const customer = await stripe.customers.retrieve(customerId);
-  const ours = "metadata" in customer && ownerIdSchema.safeParse(customer.metadata?.embel_owner_id).success;
+  const metadata = "metadata" in customer ? customer.metadata : null;
+  // Customers name their workspace in embel_owner_id (and, from workspaces on, embel_workspace_id).
+  const ours = [metadata?.embel_owner_id, metadata?.embel_workspace_id].some(
+    (value) => ownerIdSchema.safeParse(value).success,
+  );
   if (!ours) return; // Not an Embel customer: leave it alone.
   await stripe.subscriptions.cancel(subscription.id);
   logServerError("billing_orphan_subscription_cancelled", new Error("orphan_subscription"), {

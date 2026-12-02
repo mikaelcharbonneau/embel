@@ -80,11 +80,18 @@ it("tells a payment still being confirmed from the other refusals", () => {
   expect(paymentPending(new Error("offline"))).toBe(false);
   // Another 409 on Checkout still means a paid plan exists.
   expect(billingErrorMessage(new AccountRequestError(409))).toBe(
-    "You already have a paid plan. Use Manage plan to change or cancel it.",
+    "This workspace already has a paid plan. Use Manage plan to change or cancel it.",
   );
-  // Another request of the same account is opening Checkout: not a paid plan, and a second press helps.
+  // Another request for the same workspace is opening Checkout: not a paid plan, and a second press helps.
   expect(billingErrorMessage(new AccountRequestError(409, "checkout_opening"))).toBe(
-    "Checkout is already opening for this account. Try again in a moment.",
+    "Checkout is already opening for this workspace. Try again in a moment.",
+  );
+  // A member (or someone who no longer owns the workspace) is told who can change the plan.
+  expect(billingErrorMessage(new AccountRequestError(403, "workspace_owner_required" as never), "portal")).toBe(
+    "Only the workspace owner can change the plan.",
+  );
+  expect(billingErrorMessage(new AccountRequestError(403))).toBe(
+    "This request was blocked. Reload the page and try again.",
   );
 });
 
@@ -98,7 +105,7 @@ it("says the earlier payment is still being confirmed, with Check again, and rep
   // Not an error, and not something the person did: no alert, no "already have a paid plan", no Try again.
   expect(host.querySelector('[role="alert"]')).toBeNull();
   expect(host.querySelector(".e-message--danger")).toBeNull();
-  expect(host.textContent).not.toContain("You already have a paid plan");
+  expect(host.textContent).not.toContain("already has a paid plan");
   expect(host.textContent).not.toContain("couldn’t open");
   expect(button("Try again")).toBeUndefined();
   expect(button("Upgrade to Pro")!.getAttribute("aria-busy")).toBeNull();

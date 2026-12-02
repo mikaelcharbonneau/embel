@@ -8,7 +8,8 @@ import type { StripeClient } from "@/server/billing/stripe";
 
 // Obvious fakes only: a made-up signing secret, synthetic ids, no network.
 const SECRET = "whsec_FakeSigningSecretForTests";
-const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+// Each Stripe customer pays for one workspace: a random id, never its owner's account id.
+const W = "6d1e9b42-3c7a-4f85-b0d2-9e4a1c7f3b58";
 const START = 1_800_000_000;
 const END = START + 30 * 24 * 3600;
 
@@ -47,7 +48,10 @@ function fakeStripe(sub = subscription()) {
       sessions: { retrieve: vi.fn(async (id: string) => ({ id, mode: "subscription", subscription: "sub_A" })) },
     },
     customers: {
-      retrieve: vi.fn(async () => ({ id: "cus_A", metadata: { embel_owner_id: A } as Record<string, string> })),
+      retrieve: vi.fn(async () => ({
+        id: "cus_A",
+        metadata: { embel_owner_id: W, embel_workspace_id: W } as Record<string, string>,
+      })),
     },
   };
 }
@@ -55,7 +59,7 @@ function fakeStore(): { [K in keyof BillingStore]: ReturnType<typeof vi.fn> } {
   return {
     ownerState: vi.fn(),
     linkCustomer: vi.fn(),
-    ownerForCustomer: vi.fn(async () => A),
+    ownerForCustomer: vi.fn(async () => W),
     eventSeen: vi.fn(async () => false),
     recordEvent: vi.fn(async () => undefined),
     applySubscription: vi.fn(async (state: { status: string; cancelAtPeriodEnd: boolean }) => ({
@@ -290,7 +294,7 @@ describe("events", () => {
     expect(stripe.subscriptions.retrieve).toHaveBeenCalledWith("sub_A");
     expect(store.applySubscription).toHaveBeenCalledWith(
       expect.objectContaining({
-        ownerId: A,
+        ownerId: W,
         subscriptionId: "sub_A",
         customerId: "cus_A",
         planId: "pro",
@@ -301,7 +305,7 @@ describe("events", () => {
       }),
     );
     expect(store.applyInvoice).toHaveBeenCalledWith({
-      ownerId: A,
+      ownerId: W,
       invoiceId: "in_1",
       subscriptionId: "sub_A",
       planId: "pro",
@@ -354,12 +358,18 @@ describe("events", () => {
     expect(store.applySubscription).toHaveBeenCalled();
   });
 
-  it("cancels the subscription of a deleted account, and leaves other customers alone", async () => {
+  it("cancels the subscription of a deleted workspace, and leaves other customers alone", async () => {
     store.ownerForCustomer.mockResolvedValue(null);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect((await deliver(event("customer.subscription.updated", { id: "sub_A" }))).status).toBe(200);
+    expect(store.ownerForCustomer).toHaveBeenCalledWith("cus_A");
     expect(stripe.subscriptions.cancel).toHaveBeenCalledWith("sub_A");
     expect(store.applySubscription).not.toHaveBeenCalled();
+    stripe.subscriptions.cancel.mockClear();
+    // A customer that names its workspace under either key is ours.
+    stripe.customers.retrieve.mockResolvedValueOnce({ id: "cus_A", metadata: { embel_workspace_id: W } });
+    expect((await deliver(event("customer.subscription.updated", { id: "sub_A" }, "evt_Again"))).status).toBe(200);
+    expect(stripe.subscriptions.cancel).toHaveBeenCalledWith("sub_A");
     stripe.subscriptions.cancel.mockClear();
     stripe.customers.retrieve.mockResolvedValueOnce({ id: "cus_A", metadata: {} });
     expect((await deliver(event("customer.subscription.updated", { id: "sub_A" }, "evt_Other"))).status).toBe(200);

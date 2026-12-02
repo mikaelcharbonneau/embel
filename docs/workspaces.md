@@ -75,9 +75,9 @@ Each part is its own pull request and leaves the app working.
 | --- | --- | --- |
 | 0 | Production email (Resend for Supabase Auth; a sending-only `RESEND_API_KEY` on Vercel Production for the app's own emails) | Done December 1 |
 | 1 | Foundation: tables, a first workspace per account, foreign keys to workspaces, orphaned-file cleanup and account purge aware of workspaces (`20261201200000_workspaces_foundation.sql`) | Done |
-| 2 | Access by membership: policies, storage rules and ~100 functions check membership instead of `owner_id = auth.uid()`; `start_generation` records who asked and keeps daily limits per person (`20261202100000` to `20261202100200`; contract in [workspaces-part2-contract.md](workspaces-part2-contract.md)) | This change |
-| 3 | Switcher in the sidebar, create, rename and delete a workspace, Workspace settings; Projects, Library and Home scoped to the current workspace; a new account's first workspace gets a random id (`20261202110000_workspaces_switcher.sql`; contract in [workspaces-part3-contract.md](workspaces-part3-contract.md)) | This change |
-| 4 | Billing per workspace: one Stripe customer per workspace, owner-only checkout and portal, free credits on the first workspace only, member limits | To do |
+| 2 | Access by membership: policies, storage rules and ~100 functions check membership instead of `owner_id = auth.uid()`; `start_generation` records who asked and keeps daily limits per person (`20261202100000` to `20261202100200`; contract in [workspaces-part2-contract.md](workspaces-part2-contract.md)) | Done December 2 |
+| 3 | Switcher in the sidebar, create, rename and delete a workspace, Workspace settings; Projects, Library and Home scoped to the current workspace; a new account's first workspace gets a random id (`20261202110000_workspaces_switcher.sql`; contract in [workspaces-part3-contract.md](workspaces-part3-contract.md)) | Done December 2 (#313) |
+| 4 | Billing per workspace: one Stripe customer per workspace, owner-only checkout and portal, free credits on the first workspace only, member limits (`20261202120000_workspace_billing.sql`; see "Part 4" below) | This change |
 | 5 | Members and invitations: email (the app's mail module, Resend in production, Mailpit locally) and invite links, accept page, remove and leave | To do |
 | 6 | Transfer ownership; move a brand between workspaces | To do |
 | 7 | Records and the full-journey test in a shared workspace | To do |
@@ -108,6 +108,33 @@ Each part is its own pull request and leaves the app working.
 
 Tests: `tests/database/workspace-isolation.test.ts` (a workspace with a random id, its owner,
 a member and an outsider) and `tests/database/workspace-scan.test.ts`.
+
+## Part 4: billing per workspace
+
+The details are in [payments.md](payments.md), "The workspace pays".
+
+- **Database** (`20261202120000_workspace_billing.sql`): `ensure_credit_period` gives the Free plan's monthly
+  credits only to a workspace with `free_allowance`; any other workspace on Free gets 0, also when it returns to
+  Free from a paid plan. `billing_link_customer` takes a workspace. `public.authorize_workspace_billing(p_workspace_id)`
+  lets only the owner through; a member is refused like a stranger (`not_found`; listed in
+  `scripts/db/person-functions/part4.mjs` as owner-only). `get_billing_summary(p_workspace_id)` adds
+  `workspace` (`id`, `name`, `memberCount`, `maxMembers` of the plan in effect, `freeAllowance`,
+  `monthlyCredits`) and each plan's `maxMembers`; every member reads the same answer (the reader's role comes from
+  the browser's session).
+- **Server** (`src/server/billing/**`, `src/app/api/billing/**`): one Stripe customer per workspace;
+  Checkout and the portal are the owner's: the workspace context has already checked membership, so the
+  database's refusal is answered 403 `workspace_owner_required`. The summary is any member's.
+  `cancelSubscriptionsForDeletion(admin, workspaceId)` cancels a workspace's subscriptions before it is purged
+  (part 3's workspace and account deletion call it for each workspace), `cancelSubscriptionsForWorkspace` the same
+  with the server's key.
+- **Browser**: the Plans page, the sidebar's credits row and the account menu show the current workspace's plan
+  and read it again after a switch; a member sees the plan read-only. Settings → Workspace shows Plan and credits
+  (`src/components/workspaces/workspace-plan-section.tsx`, through the panel's `plan` render prop): plan, credits
+  left this month, people "N of M", the renewal and a link to Plans. It replaces the Account tab's plan card,
+  since the plan is the workspace's. The out-of-credits prompt names the workspace.
+- **Member limit.** The plan in effect is `credit_accounts.plan_id` (the plan whose credits were granted); its
+  limit is `fluid_private.plans.max_members`. Pending invitations are part 5's and are not counted in the
+  summary's `memberCount`.
 
 ## Hazards the later parts must respect
 

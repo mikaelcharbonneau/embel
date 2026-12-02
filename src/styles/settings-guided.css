@@ -55,24 +55,3 @@
 .settings-guided .sg-saved-values dd {
   overflow-wrap: anywhere;
 }
-
-/* Plan and credits: two labelled numbers side by side. */
-.settings-guided .sg-plan__stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-}
-.settings-guided .sg-plan__stats dd small {
-  margin-left: var(--space-1);
-  font: var(--text-small);
-  color: var(--color-text-muted);
-  letter-spacing: 0;
-}
-.settings-guided .sg-plan__skeleton {
-  width: calc(var(--space-16) * 1);
-  height: var(--space-6);
-  margin-block: var(--space-1);
-}
-.settings-guided .sg-plan__skeleton--wide {
-  width: calc(var(--space-12) * 2);
-}

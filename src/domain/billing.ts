@@ -27,9 +27,13 @@ export const PLAN_CATALOG: Record<
   },
 };
 
-/** Monthly credits per plan, for screens that must state them before the account's own numbers load
+/** Monthly credits per plan, for screens that must state them before the workspace's own numbers load
  * (signed out, or while loading). The database (fluid_private.plans) is the source the server uses. */
 export const PLAN_MONTHLY_CREDITS: Record<PlanId, number> = { free: 30, pro: 150, studio: 500 };
+
+/** People per workspace on each plan, counting the owner (owner decision, December 1, 2026). The database
+ * (fluid_private.plans.max_members) is the source the server uses; this copy is for the same screens. */
+export const PLAN_MAX_MEMBERS: Record<PlanId, number> = { free: 1, pro: 3, studio: 10 };
 
 export const paidPlanSchema = z.enum(PAID_PLAN_IDS);
 
@@ -50,7 +54,25 @@ export const portalRequestSchema = z.strictObject({
 });
 export const billingRedirectResponseSchema = z.strictObject({ url: z.url({ protocol: /^https$/u }) });
 
-/** The signed-in person's plan, credits and subscription. Never a payment detail. */
+/** The workspace a billing summary is about. Every member reads the same answer; the reader's own role (only the
+ * owner changes the plan) is in the browser's session. */
+export const billingWorkspaceSchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string().min(1).max(80),
+  memberCount: z.number().int().min(0),
+  /** People allowed on the workspace's current plan, counting the owner. */
+  maxMembers: z.number().int().min(1),
+  /** Whether this workspace receives the Free plan's monthly credits (each person's first workspace only). */
+  freeAllowance: z.boolean(),
+  /** The credits this workspace receives at the start of each period on its current plan: the plan's
+   * allowance, or 0 on Free for a workspace without the Free allowance. */
+  monthlyCredits: z.number().int().min(0),
+});
+export type BillingWorkspace = z.infer<typeof billingWorkspaceSchema>;
+
+/** A workspace's plan, credits and subscription. Never a payment detail. `workspace` and the plans'
+ * `maxMembers` come with workspaces (docs/workspaces.md, part 4); a summary without them is read as the
+ * person's own single-person workspace, as before. */
 export const billingSummarySchema = z.strictObject({
   planId: z.string().min(1).max(40),
   balance: z.number().int(),
@@ -72,9 +94,36 @@ export const billingSummarySchema = z.strictObject({
         id: z.string().min(1).max(40),
         name: z.string().min(1).max(40),
         monthlyCredits: z.number().int(),
+        maxMembers: z.number().int().min(1).optional(),
       }),
     )
     .max(10),
+  workspace: billingWorkspaceSchema.optional(),
 });
 export type BillingSummary = z.infer<typeof billingSummarySchema>;
 export const billingSummaryResponseSchema = z.strictObject({ billing: billingSummarySchema });
+
+const knownPlan = (id: string): PlanId | null => (Object.hasOwn(PLAN_CATALOG, id) ? (id as PlanId) : null);
+
+/** People allowed on a plan, counting the owner. */
+export function planMaxMembers(summary: Pick<BillingSummary, "plans"> | null, plan: PlanId): number {
+  return summary?.plans.find((entry) => entry.id === plan)?.maxMembers ?? PLAN_MAX_MEMBERS[plan];
+}
+
+/** What a summary says about its workspace, with the single-person defaults for a summary that predates
+ * workspaces (one person, and it receives the Free allowance). */
+export function summaryWorkspace(summary: BillingSummary): Omit<BillingWorkspace, "id" | "name"> & {
+  id: string | null;
+  name: string | null;
+} {
+  if (summary.workspace) return summary.workspace;
+  const plan = knownPlan(summary.planId) ?? "free";
+  return {
+    id: null,
+    name: null,
+    memberCount: 1,
+    maxMembers: planMaxMembers(summary, plan),
+    freeAllowance: true,
+    monthlyCredits: summary.plans.find((entry) => entry.id === plan)?.monthlyCredits ?? PLAN_MONTHLY_CREDITS[plan],
+  };
+}

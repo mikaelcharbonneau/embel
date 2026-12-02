@@ -10,6 +10,17 @@
   font: var(--text-title-lg);
   letter-spacing: var(--tracking-title-lg);
 }
+/* Which workspace the plan is for: each workspace has its own. Sits just under the title. */
+.plans-workspace {
+  margin: calc(var(--space-2) - var(--space-8)) 0 0;
+  color: var(--color-text-muted);
+  font: var(--text-body);
+}
+.plans-workspace__name {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
 
 /* Your plan and credits: two labelled numbers, the renewal sentence on the right. */
 .plans-summary {
@@ -73,12 +84,21 @@
   font: var(--text-title-sm);
   letter-spacing: var(--tracking-title-sm);
 }
-.plans-card__credits {
+/* What the plan includes: monthly credits, then people per workspace. */
+.plans-card__includes {
   align-self: start;
+  display: grid;
+  gap: var(--space-1);
   font: var(--text-small);
+}
+.plans-card__includes p {
+  margin: 0;
 }
 .plans-card__credits strong {
   font-weight: var(--font-weight-semibold);
+}
+.plans-card__people {
+  color: var(--color-text-muted);
 }
 .plans-card__actions {
   display: grid;
@@ -126,8 +146,36 @@
   font-size: var(--font-size-3);
   font-weight: 500;
 }
+/* The workspace's name, set apart from the sentence around it; a long name wraps. */
+.out-of-credits-workspace {
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
 .out-of-credits-actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+
+/* Workspace settings: Plan and credits (src/components/workspaces/workspace-plan-section.tsx). Labelled numbers side
+ * by side; "of 150" and "of 3" quieter than the number. */
+.ws-plan__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+}
+.ws-plan__stats dd {
+  margin: 0;
+}
+.ws-plan__stats dd small {
+  margin-left: var(--space-1);
+  font: var(--text-small);
+  color: var(--color-text-muted);
+  letter-spacing: 0;
+}
+.ws-plan__skeleton {
+  width: var(--space-16);
+  height: var(--space-6);
+  margin-block: var(--space-1);
 }

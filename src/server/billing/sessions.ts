@@ -4,6 +4,7 @@ import { PLAN_CATALOG, type PaidPlanId } from "@/domain/billing";
 import { ApiError, logServerError } from "../http/errors";
 import type { BillingStore } from "./store";
 import type { StripeClient } from "./stripe";
+import type { WorkspaceBilling } from "./workspace";
 
 export type BillingDependencies = { stripe: StripeClient; store: BillingStore; origin: string };
 
@@ -18,19 +19,27 @@ export async function priceForPlan(stripe: StripeClient, plan: PaidPlanId): Prom
   return price;
 }
 
-/** The account's Stripe customer, created once. The Stripe idempotency key makes two
- * simultaneous first checkouts create the same customer; the database keeps the first. */
-export async function customerForOwner(
+/** The workspace a Stripe customer pays for, as its metadata names it. `embel_owner_id` is the key the webhook
+ * reads (billing rows call the workspace their owner); `embel_workspace_id` says the same for people reading
+ * the Stripe dashboard. */
+export function workspaceMetadata(workspaceId: string) {
+  return { embel_owner_id: workspaceId, embel_workspace_id: workspaceId };
+}
+
+/** The workspace's Stripe customer, created once: one customer per workspace, with the owner's email for
+ * receipts. The Stripe idempotency key makes two simultaneous first checkouts create the same customer;
+ * the database keeps the first. */
+export async function customerForWorkspace(
   { stripe, store }: BillingDependencies,
-  owner: { id: string; email: string | null },
+  workspace: WorkspaceBilling,
   existing: string | null,
 ): Promise<string> {
   if (existing) return existing;
   const customer = await stripe.customers.create(
-    { ...(owner.email ? { email: owner.email } : {}), metadata: { embel_owner_id: owner.id } },
-    { idempotencyKey: `embel-customer-${owner.id}` },
+    { ...(workspace.email ? { email: workspace.email } : {}), metadata: workspaceMetadata(workspace.id) },
+    { idempotencyKey: `embel-customer-${workspace.id}` },
   );
-  return store.linkCustomer(owner.id, customer.id);
+  return store.linkCustomer(workspace.id, customer.id);
 }
 
 function checkedUrl(url: string | null | undefined): string {
@@ -40,7 +49,7 @@ function checkedUrl(url: string | null | undefined): string {
   return parsed.href;
 }
 
-/** Stripe's page size limit. One account has at most a handful of open sessions (each new
+/** Stripe's page size limit. One workspace has at most a handful of open sessions (each new
  * checkout closes the earlier ones, and Stripe closes a session by itself after a day). */
 const OPEN_SESSIONS_PAGE = 100;
 
@@ -83,18 +92,19 @@ export async function expireOpenCheckouts(stripe: StripeClient, customer: string
 }
 
 /**
- * A Stripe-hosted Checkout page for a paid plan, with Managed Payments on (Stripe is the
- * merchant of record and handles tax). One click on the Plans page starts it. Parameters that
- * Managed Payments controls itself (automatic_tax, payment_method_types, customer_update,
- * tax_id_collection, invoice_creation and the like) are deliberately absent.
+ * A Stripe-hosted Checkout page for a paid plan of one workspace, with Managed Payments on (Stripe is the
+ * merchant of record and handles tax). One click on the Plans page starts it; only the workspace's owner
+ * reaches it (authorizeWorkspaceBilling). Parameters that Managed Payments controls itself (automatic_tax,
+ * payment_method_types, customer_update, tax_id_collection, invoice_creation and the like) are deliberately
+ * absent.
  */
 export async function startCheckout(
   deps: BillingDependencies,
-  owner: { id: string; email: string | null },
+  workspace: WorkspaceBilling,
   plan: PaidPlanId,
 ): Promise<string> {
-  const state = await deps.store.ownerState(owner.id);
-  // One subscription per account: plan changes and cancellation go through Manage.
+  const state = await deps.store.ownerState(workspace.id);
+  // One subscription per workspace: plan changes and cancellation go through Manage.
   if (state.subscription?.live) throw new ApiError("billing_active");
   // A subscription whose first payment Stripe is still confirming is not live yet, but it becomes
   // live by itself (or expires within a day): a second checkout now would pay for a second one.
@@ -102,21 +112,21 @@ export async function startCheckout(
   // save what Stripe reports, so nothing in billing_apply_subscription may refuse a row.
   if (state.subscription?.status === "incomplete") throw new ApiError("billing_pending");
   const [customer, price] = await Promise.all([
-    customerForOwner(deps, owner, state.customerId),
+    customerForWorkspace(deps, workspace, state.customerId),
     priceForPlan(deps.stripe, plan),
   ]);
-  // One request at a time per account: two in the same instant would both find no open page and
+  // One request at a time per workspace: two in the same instant would both find no open page and
   // each open one. The second is refused; the claim ends by itself if this request never returns.
-  if (!(await deps.store.claimCheckout(owner.id))) throw new ApiError("checkout_opening");
+  if (!(await deps.store.claimCheckout(workspace.id))) throw new ApiError("checkout_opening");
   let session: Stripe.Checkout.Session;
   try {
-    // An account that had no Stripe customer until now has no earlier page to close.
+    // A workspace that had no Stripe customer until now has no earlier page to close.
     if (state.customerId) await expireOpenCheckouts(deps.stripe, customer);
-    const metadata = { embel_owner_id: owner.id, embel_plan: plan };
+    const metadata = { ...workspaceMetadata(workspace.id), embel_plan: plan };
     session = await deps.stripe.checkout.sessions.create({
       mode: "subscription",
       customer,
-      client_reference_id: owner.id,
+      client_reference_id: workspace.id,
       line_items: [{ price: price.id, quantity: 1 }],
       managed_payments: { enabled: true },
       metadata,
@@ -126,7 +136,7 @@ export async function startCheckout(
     });
   } finally {
     // The page exists (or nothing was opened): the next request closes it like any earlier page.
-    await deps.store.releaseCheckout(owner.id).catch((error: unknown) => {
+    await deps.store.releaseCheckout(workspace.id).catch((error: unknown) => {
       logServerError("billing_release_checkout_failed", error);
     });
   }
@@ -134,20 +144,20 @@ export async function startCheckout(
 }
 
 /**
- * The Stripe customer portal: cancel at period end, switch between Pro and Studio (a larger plan
- * at once, a smaller one from the next renewal), update the payment method and see invoices
- * (Managed Payments supports the portal; customers can also manage the same subscription from
- * Link). With `plan`, it opens straight on the confirmation of that plan change. With `cancel`,
- * it opens straight on cancelling the plan at the end of the paid period: the portal home does
+ * The Stripe customer portal of one workspace (its owner only, as for Checkout): cancel at period end,
+ * switch between Pro and Studio (a larger plan at once, a smaller one from the next renewal), update the
+ * payment method and see invoices (Managed Payments supports the portal; customers can also manage the same
+ * subscription from Link). With `plan`, it opens straight on the confirmation of that plan change. With
+ * `cancel`, it opens straight on cancelling the plan at the end of the paid period: the portal home does
  * not offer cancellation for Managed Payments subscriptions.
  */
 export async function startPortal(
   deps: BillingDependencies,
-  ownerId: string,
+  workspaceId: string,
   plan?: PaidPlanId,
   cancel = false,
 ): Promise<string> {
-  const state = await deps.store.ownerState(ownerId);
+  const state = await deps.store.ownerState(workspaceId);
   if (!state.customerId) throw new ApiError("not_found");
   const returnUrl = `${deps.origin}/plans`;
   let flow: Stripe.BillingPortal.SessionCreateParams.FlowData | undefined;
