@@ -1,6 +1,7 @@
 import { emptyLogoWorkspace } from "../fixtures/empty-logo-workspace";
 import { expect, test, type Page } from "@playwright/test";
 import { accountProjectSchema, type AccountProject } from "../../src/domain/project-api";
+import { signedInSession } from "./account-check";
 
 // Naming is a step of the brand conversation (Voice · Name) and runs on the generation engine. The separate
 // Naming page this file used to drive is gone, with its batches, workshop and panes; what the step does is
@@ -73,7 +74,7 @@ async function fixtures(page: Page) {
       state.writes.push(`${request.method()} ${path}`);
       return reply({}, 405);
     }
-    if (path === "/api/session") return reply({ user: { id: ownerId } });
+    if (path === "/api/session") return reply(signedInSession(ownerId));
     if (path === "/api/strategy")
       return reply({ availability: { status: "unavailable", operations: [], reason: "runtime_disabled" } });
     if (path === `/api/projects/${projectId}`) return reply({ project: state.project });

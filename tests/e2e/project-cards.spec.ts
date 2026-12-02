@@ -10,6 +10,7 @@ import {
 import { identityBatchOverviewSchema } from "../../src/domain/identity-jobs";
 import { accountProjectPageSchema, compareProjectCursors, projectCursor } from "../../src/domain/project-pages";
 import { captureUiEvidence } from "./ui-evidence";
+import { signedInSession } from "./account-check";
 
 // Synthetic, read-only account fixtures. No provider, account write or real
 // selected artwork is used by this local browser contract.
@@ -87,7 +88,7 @@ async function setup(page: Page) {
       state.writes.push(`${request.method()} ${path}`);
       return reply({}, 503);
     }
-    if (path === "/api/session") return reply({ user: { id: workspace.ownerId } });
+    if (path === "/api/session") return reply(signedInSession(workspace.ownerId));
     if (path === "/api/projects/page") return reply(projectPage);
     const detail = projects.find((item) => path === `/api/projects/${item.id}`);
     if (detail) return reply({ project: detail });

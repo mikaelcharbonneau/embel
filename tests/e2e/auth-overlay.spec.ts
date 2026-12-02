@@ -1,5 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
-import { accountMenu, accountMenuButton, closeSidebar, openAccountMenu, openSidebar, sidebar } from "./account-check";
+import {
+  accountMenu,
+  accountMenuButton,
+  closeSidebar,
+  openAccountMenu,
+  openSidebar,
+  sidebar,
+  signedInSession,
+} from "./account-check";
 
 // Synthetic same-origin responses only. No provider authentication or account creation.
 async function signedOut(page: Page) {
@@ -154,9 +162,7 @@ test("auth overlay: pending dismissal retains the global cookie-mutation fence a
       sessionReads++;
       return route.fulfill({
         status: authed ? 200 : 401,
-        json: authed
-          ? { user: { id: "aaaaaaaa-2222-4222-8222-222222222222" } }
-          : { error: { code: "unauthenticated" } },
+        json: authed ? signedInSession("aaaaaaaa-2222-4222-8222-222222222222") : { error: { code: "unauthenticated" } },
       });
     }
     if (path === "/api/auth/sign-in") {

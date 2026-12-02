@@ -2,7 +2,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { accountProjectSchema } from "../../src/domain/project-api";
-import { openSidebar, sidebar } from "./account-check";
+import { openSidebar, sidebar, signedInSession } from "./account-check";
 
 const owner = "aaaaaaaa-1111-4111-8111-111111111111";
 const when = "2026-10-08T00:00:00Z";
@@ -37,7 +37,7 @@ async function setup(page: Page) {
         await new Promise<void>((resolve) => {
           state.releaseSession = resolve;
         });
-      return state.signedIn ? reply({ user: { id: owner } }) : reply({}, 401);
+      return state.signedIn ? reply(signedInSession(owner)) : reply({}, 401);
     }
     if (!state.signedIn) return reply({}, 401);
     if (path === "/api/strategy") return reply({ availability });

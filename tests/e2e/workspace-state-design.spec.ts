@@ -4,7 +4,7 @@ import { accountProjectSchema } from "../../src/domain/project-api";
 import { logoWorkspaceV2Schema } from "../../src/domain/logo-workspace";
 import { syntheticLogoWorkspace } from "../fixtures/logo-creation";
 import { captureUiEvidence } from "./ui-evidence";
-import { closeSidebar, openSidebar, sidebar } from "./account-check";
+import { closeSidebar, openSidebar, sidebar, signedInSession } from "./account-check";
 
 const ownerId = "aaaaaaaa-1111-4111-8111-111111111111";
 const projectId = "bbbbbbbb-1111-4111-8111-111111111111";
@@ -135,7 +135,7 @@ async function fixture(page: Page, held = false, failedProject = false) {
     }
     if (path === "/api/session") {
       await state.sessionGate?.promise;
-      return route.fulfill(state.session === "ready" ? { json: { user: { id: ownerId } } } : { status: 401, json: {} });
+      return route.fulfill(state.session === "ready" ? { json: signedInSession(ownerId) } : { status: 401, json: {} });
     }
     if (path === `/api/projects/${projectId}`) {
       await state.projectGate?.promise;
