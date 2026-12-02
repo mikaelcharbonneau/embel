@@ -10,8 +10,8 @@ export async function GET(request: Request, context: { params: Promise<{ workspa
   try {
     if (new URL(request.url).search) throw new ApiError("invalid_input");
     const { workspaceId } = await context.params;
-    const { client } = await getVerifiedAccountContext(request.signal);
-    return privateJson(await readWorkspaceMembers(client, workspaceId));
+    const { client, user } = await getVerifiedAccountContext(request.signal);
+    return privateJson(await readWorkspaceMembers(client, workspaceId, user.id));
   } catch (error) {
     return errorResponse(error);
   }

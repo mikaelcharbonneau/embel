@@ -10,3 +10,13 @@ export const personFunctions = {
   "public.accept_workspace_invitation(text)":
     "the person joining: their membership, their confirmed email for an email invitation, their current workspace",
 };
+
+// Only the workspace's owner may call these: a member is refused exactly like an outsider
+// ("not found"). Listing the members and leaving are for every member and are not here.
+export const ownerOnlyFunctions = {
+  "public.list_workspace_invitations(uuid)": "the owner manages invitations",
+  "public.invite_workspace_member(uuid,text,text)": "the owner invites",
+  "public.create_workspace_invite_link(uuid,text)": "the owner makes or replaces the invite link",
+  "public.revoke_workspace_invitation(uuid,uuid)": "the owner cancels invitations",
+  "public.remove_workspace_member(uuid,uuid)": "the owner removes members",
+};

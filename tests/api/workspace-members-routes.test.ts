@@ -90,16 +90,45 @@ afterEach(() => {
 });
 
 describe("GET members", () => {
-  it("answers the workspace's members privately, after the database's membership check", async () => {
-    rpc.mockResolvedValue({ data: overview, error: null });
+  // The database answers the members list the same way to everyone in the workspace; the invitations only to the owner.
+  const database = async (name: string) => {
+    if (name === "list_workspace_members") {
+      const { plan, seats, members } = overview;
+      return { data: { workspace: { id: WORKSPACE, name: "Studio North" }, plan, seats, members }, error: null };
+    }
+    if (name === "list_workspace_invitations")
+      return { data: { invitations: overview.invitations, link: overview.link }, error: null };
+    return { data: null, error: { message: "unexpected", code: "XX000" } };
+  };
+
+  it("answers the owner the members, pending invitations and link, privately", async () => {
+    rpc.mockImplementation(database);
     const response = await listMembers(
       request(`/api/workspaces/${WORKSPACE}/members`),
       params({ workspaceId: WORKSPACE }),
     );
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(rpc).toHaveBeenCalledWith("workspace_members_overview", { p_workspace_id: WORKSPACE });
-    expect((await response.json()).members).toHaveLength(2);
+    expect(rpc.mock.calls).toEqual([
+      ["list_workspace_members", { p_workspace_id: WORKSPACE }],
+      ["list_workspace_invitations", { p_workspace_id: WORKSPACE }],
+    ]);
+    const body = await response.json();
+    expect(body.workspace).toEqual({ id: WORKSPACE, name: "Studio North", role: "owner" });
+    expect(body.members).toHaveLength(2);
+    expect(body.invitations).toHaveLength(1);
+  });
+
+  it("answers a member the members only, without asking for the invitations", async () => {
+    rpc.mockImplementation(database);
+    mock.context.mockResolvedValue({ client: { rpc }, user: { id: OTHER, email: "member@example.test" } });
+    const body = await (
+      await listMembers(request(`/api/workspaces/${WORKSPACE}/members`), params({ workspaceId: WORKSPACE }))
+    ).json();
+    expect(body.workspace.role).toBe("member");
+    expect(body.invitations).toBeNull();
+    expect(body.link).toBeNull();
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(["list_workspace_members"]);
   });
 
   it("is not found for a workspace the person doesn't belong to, or an id that isn't one", async () => {

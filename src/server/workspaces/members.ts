@@ -102,15 +102,46 @@ const timestamp = z.string().transform((value, context) => {
 });
 const expired = (expiresAt: string) => Date.parse(expiresAt) <= Date.now();
 
+const membersAnswer = workspaceMembersResponseSchema
+  .omit({ invitations: true, link: true, workspace: true })
+  .extend({ workspace: z.strictObject({ id: z.uuid(), name: z.string().min(1).max(80) }) });
+const invitationsAnswer = workspaceMembersResponseSchema.pick({ invitations: true, link: true }).extend({
+  invitations: workspaceMembersResponseSchema.shape.invitations.unwrap(),
+});
+
+/** The members (any member), and for the owner the pending invitations and the invite link. The person's role
+ * comes from the member list; the database checks it again for the invitations. */
 export async function readWorkspaceMembers(
   client: SupabaseClient,
   workspaceId: string,
+  me: string,
 ): Promise<WorkspaceMembersOverview> {
-  const { data, error } = await client.rpc("workspace_members_overview", { p_workspace_id: id(workspaceId) });
-  databaseFailure(error);
-  const parsed = workspaceMembersResponseSchema.safeParse(data);
-  if (!parsed.success) throw new ApiError("integration_unavailable");
-  return parsed.data;
+  const workspace = id(workspaceId);
+  const listed = await client.rpc("list_workspace_members", { p_workspace_id: workspace });
+  databaseFailure(listed.error);
+  const members = membersAnswer.safeParse(listed.data);
+  if (!members.success) throw new ApiError("integration_unavailable");
+  const role = members.data.members.find((member) => member.userId.toLowerCase() === me.toLowerCase())?.role;
+  if (!role) throw new ApiError("not_found");
+  let owned: z.infer<typeof invitationsAnswer> | null = null;
+  if (role === "owner") {
+    const invited = await client.rpc("list_workspace_invitations", { p_workspace_id: workspace });
+    // Ownership moved meanwhile: answered as for a member.
+    if (invited.error?.code !== "P0002") {
+      databaseFailure(invited.error);
+      const parsed = invitationsAnswer.safeParse(invited.data);
+      if (!parsed.success) throw new ApiError("integration_unavailable");
+      owned = parsed.data;
+    }
+  }
+  const answer = workspaceMembersResponseSchema.safeParse({
+    ...members.data,
+    workspace: { ...members.data.workspace, role: owned ? "owner" : "member" },
+    invitations: owned?.invitations ?? null,
+    link: owned?.link ?? null,
+  });
+  if (!answer.success) throw new ApiError("integration_unavailable");
+  return answer.data;
 }
 
 const invitedRow = z.object({
