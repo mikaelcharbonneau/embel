@@ -205,7 +205,8 @@ describe("naming admission and view", () => {
     ).toBe(true);
     expect(namingDraftBlocked({ ...workspace, conflict: true }, account, projectId)).toBe(true);
     expect(namingDraftBlocked(workspace, { ...account, generation: 2 }, projectId)).toBe(true);
-    expect(namingDraftBlocked(workspace, { ...account, userId: projectId }, projectId)).toBe(true);
+    // A draft kept for another workspace's brand never counts for this one.
+    expect(namingDraftBlocked(workspace, { ...account, workspaceId: projectId }, projectId)).toBe(true);
     expect(namingDraftBlocked(workspace, account, ownerId)).toBe(true);
     expect(namingDraftBlocked(null, account, projectId)).toBe(true);
   });

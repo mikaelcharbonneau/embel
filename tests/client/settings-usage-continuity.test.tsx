@@ -430,7 +430,7 @@ describe("Settings Usage tab lifetime", () => {
     expect(readFileSync("src/styles/settings-guided.css", "utf8")).toMatch(
       /\.settings-guided \.sg-content\[hidden\]\s*\{\s*display:\s*none;\s*\}/,
     );
-    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(2);
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(3);
     await act(async () =>
       tab("account").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })),
     );
