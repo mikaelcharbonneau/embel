@@ -33,6 +33,9 @@ const packetDependencies: Record<string, boolean> = {
   "fluid_private.shared_http_context_owner(text)": true,
   // Workspaces, part 2: the writers check that the claimed person belongs to the workspace.
   "fluid_private.is_member(uuid,boolean)": true,
+  // Workspaces, part 6: the brand-move exception in the WHEN condition of the brand tables' history
+  // triggers, which Postgres requires every updating role to be able to execute (false outside a move).
+  "fluid_private.brand_move_rekeying(uuid,uuid,uuid)": true,
 };
 const privateReads = ["fluid_private.identity_web_principals", "fluid_private.identity_system_applications"];
 const dependencies = [
@@ -228,8 +231,8 @@ export async function inspectIdentityReplacementCatalog(db: PGlite) {
     )
   ).rows;
   requireCatalog(
-    functions.length === 19,
-    "two entrypoints, nine invoker dependencies, two inherited worker identity functions, six shared Identity dependencies",
+    functions.length === 20,
+    "two entrypoints, nine invoker dependencies, two inherited worker identity functions, seven shared Identity dependencies",
   );
   for (const fn of functions) {
     const entry = ["prepare_identity_transaction", "commit_identity_transaction"].includes(fn.name);
