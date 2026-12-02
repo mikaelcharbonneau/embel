@@ -109,7 +109,8 @@ export function SettingsWorkspace() {
             {active && id === "account" && <AccountSettings />}
             {active && id === "workspace" && (
               <WorkspaceSettingsPanel
-                members={(props) => <WorkspaceMembersSection {...props} />}
+                // Read again when the person's role changes (a transfer of ownership): an owner's controls go.
+                members={(props) => <WorkspaceMembersSection key={props.workspace.role} {...props} />}
                 transfer={(props) => <WorkspaceTransferSection {...props} />}
               />
             )}

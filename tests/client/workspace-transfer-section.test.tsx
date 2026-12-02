@@ -138,6 +138,14 @@ describe("Transfer ownership", () => {
     expect(transferred).not.toHaveBeenCalled();
   });
 
+  it("reads the members again when someone joins", async () => {
+    await render();
+    const reads = () => fetcher.mock.calls.filter(([, init]) => init?.method !== "POST").length;
+    expect(reads()).toBe(1);
+    await render({ ...studio, memberCount: 3 });
+    expect(reads()).toBe(2);
+  });
+
   it("offers to try again when the members cannot be loaded", async () => {
     fetcher.mockImplementationOnce(async () => new Response("down", { status: 503 }));
     await render();

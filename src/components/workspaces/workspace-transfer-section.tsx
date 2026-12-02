@@ -98,7 +98,8 @@ function TransferSection({ account, workspace, onTransferred }: WorkspaceTransfe
         if (!controller.signal.aborted) setLoadFailed(true);
       });
     return () => controller.abort();
-  }, [account.userId, workspace.id, hasOthers, attempt]);
+    // Read again when the number of people changes (someone joined, left or was removed).
+  }, [account.userId, workspace.id, hasOthers, workspace.memberCount, attempt]);
 
   const candidate = members?.find((member) => member.userId === chosen) ?? null;
 
