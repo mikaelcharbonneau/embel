@@ -26,7 +26,7 @@ const project = {
   context,
   created_at: "2026-10-15T00:00:00Z",
 };
-const request = (body: unknown, expectedAccount: string | null = ownerId) =>
+const request = (body: unknown, expectedAccount: string | null = SIGNED_IN_PERSON) =>
   new Request("https://fluid.example/api/projects", {
     method: "POST",
     headers: {
@@ -78,6 +78,7 @@ describe("replay-safe project creation HTTP contract", () => {
       p_scope: input.scope,
       p_context: context,
       p_input_hash: hash,
+      p_workspace_id: ownerId,
     });
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("vary")).toBe("Cookie");
@@ -109,6 +110,7 @@ describe("replay-safe project creation HTTP contract", () => {
       p_scope: input.scope,
       p_context: context,
       p_input_hash: hash,
+      p_workspace_id: ownerId,
     });
   });
 

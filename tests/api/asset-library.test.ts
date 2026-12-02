@@ -46,6 +46,7 @@ describe("Assets API strict private boundaries", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ownerId: owner, items: [] });
     expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("list_account_assets", {
+      p_workspace_id: owner,
       p_query: { tab: "my_selection", limit: 40 },
     });
     expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -92,6 +93,7 @@ describe("Assets API strict private boundaries", () => {
     });
     await list(request(undefined, "?" + query));
     expect(mocks.rpc).toHaveBeenLastCalledWith("list_account_assets", {
+      p_workspace_id: owner,
       p_query: {
         tab: "all_generations",
         projectId: project,

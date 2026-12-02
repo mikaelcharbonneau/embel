@@ -119,7 +119,11 @@ const params = () => ({ params: Promise.resolve({ projectId: project }) });
 function request(body?: unknown, method = "POST") {
   return new Request(`https://fluid.example/api/projects/${project}/naming`, {
     method,
-    headers: { origin: "https://fluid.example", "content-type": "application/json", "x-embel-account": owner },
+    headers: {
+      origin: "https://fluid.example",
+      "content-type": "application/json",
+      "x-embel-account": SIGNED_IN_PERSON,
+    },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }

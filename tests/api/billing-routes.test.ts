@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-const mock = vi.hoisted(() => ({ context: vi.fn(), deps: vi.fn() }));
-vi.mock("@/server/auth/context", () => ({ getVerifiedAccountContext: mock.context }));
+const mock = vi.hoisted(() => ({ context: vi.fn(), deps: vi.fn(), workspace: vi.fn(), owner: vi.fn() }));
+vi.mock("@/server/auth/context", () => ({
+  getVerifiedAccountContext: mock.context,
+  requestedWorkspace: async () => null,
+  resolveWorkspace: mock.workspace,
+  assertWorkspaceOwner: mock.owner,
+}));
 vi.mock("@/server/billing/dependencies", () => ({ billingDependencies: mock.deps }));
 import { POST as checkout } from "@/app/api/billing/checkout/route";
 import { POST as portal } from "@/app/api/billing/portal/route";
@@ -11,6 +16,8 @@ import type { BillingOwnerState, BillingStore } from "@/server/billing/store";
 // Obvious fakes only: no Stripe key, no network.
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+// The workspace the person (A) works in and owns: the Stripe customer is the workspace's.
+const W = "7e57a0b0-0000-4000-8000-00000000000a";
 const ORIGIN = "http://localhost:3105";
 
 function fakeStripe() {
@@ -91,6 +98,8 @@ beforeEach(() => {
   stripe = fakeStripe();
   store = fakeStore({ customerId: null, subscription: null });
   mock.context.mockResolvedValue({ client: {}, user: { id: A, email: "owner@example.invalid" } });
+  mock.workspace.mockResolvedValue(W);
+  mock.owner.mockResolvedValue(undefined);
   mock.deps.mockImplementation(() => ({ stripe, store, origin: ORIGIN }));
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -102,18 +111,18 @@ describe("checkout", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(await response.json()).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_test_fake" });
     expect(stripe.customers.create).toHaveBeenCalledWith(
-      { email: "owner@example.invalid", metadata: { embel_owner_id: A } },
-      { idempotencyKey: `embel-customer-${A}` },
+      { email: "owner@example.invalid", metadata: { embel_owner_id: W } },
+      { idempotencyKey: `embel-customer-${W}` },
     );
-    expect(store.linkCustomer).toHaveBeenCalledWith(A, "cus_New");
+    expect(store.linkCustomer).toHaveBeenCalledWith(W, "cus_New");
     const params = stripe.checkout.sessions.create.mock.calls[0]![0] as unknown as Record<string, unknown>;
     expect(params).toMatchObject({
       mode: "subscription",
       customer: "cus_New",
-      client_reference_id: A,
+      client_reference_id: W,
       line_items: [{ price: "price_studio", quantity: 1 }],
       managed_payments: { enabled: true },
-      subscription_data: { metadata: { embel_owner_id: A, embel_plan: "studio" } },
+      subscription_data: { metadata: { embel_owner_id: W, embel_plan: "studio" } },
       success_url: `${ORIGIN}/plans?checkout=success`,
       cancel_url: `${ORIGIN}/plans?checkout=cancelled`,
     });

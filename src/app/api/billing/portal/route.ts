@@ -1,5 +1,10 @@
 import { portalRequestSchema } from "@/domain/billing";
-import { assertWorkspaceOwner, getAuthenticatedContext } from "@/server/auth/context";
+import {
+  assertWorkspaceOwner,
+  getVerifiedAccountContext,
+  requestedWorkspace,
+  resolveWorkspace,
+} from "@/server/auth/context";
 import { billingDependencies } from "@/server/billing/dependencies";
 import { startPortal } from "@/server/billing/sessions";
 import { assertExpectedAccount } from "@/server/http/account-fence";
@@ -16,10 +21,11 @@ export async function POST(request: Request) {
     if (new URL(request.url).search) throw new ApiError("invalid_input");
     const { plan, action } = await readJson(request, portalRequestSchema, 1024);
     if (plan && action) throw new ApiError("invalid_input");
-    const auth = await getAuthenticatedContext({ signal: request.signal });
-    assertExpectedAccount(request, auth.userId);
-    await assertWorkspaceOwner(auth);
-    return privateJson({ url: await startPortal(billingDependencies(), auth.workspaceId, plan, action === "cancel") });
+    const { client, user } = await getVerifiedAccountContext(request.signal);
+    assertExpectedAccount(request, user.id);
+    const workspaceId = await resolveWorkspace(client, await requestedWorkspace());
+    await assertWorkspaceOwner({ client, workspaceId });
+    return privateJson({ url: await startPortal(billingDependencies(), workspaceId, plan, action === "cancel") });
   } catch (error) {
     return errorResponse(error);
   }

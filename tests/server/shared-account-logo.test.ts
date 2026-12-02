@@ -101,7 +101,8 @@ describe("separate finite Logo verifier and purpose-bound customer delegation", 
         data: {
           version: 1,
           token: "a".repeat(64),
-          ownerId: owner,
+          // A delegation names the person who issued it.
+          ownerId: SIGNED_IN_PERSON,
           expiresAt: new Date(Date.now() + 20_000).toISOString(),
         },
         error: null,
@@ -132,7 +133,7 @@ describe("separate finite Logo verifier and purpose-bound customer delegation", 
   it("Logo Storage uses exact selected project and verified confirmed customer JWT", async () => {
     const staging = "https://abcdefghijklmnopqrst.supabase.co",
       key = "sb_publishable_inertfixture",
-      user = { id: owner, is_anonymous: false, email_confirmed_at: "2026-10-01T00:00:00Z" };
+      user = { id: SIGNED_IN_PERSON, is_anonymous: false, email_confirmed_at: "2026-10-01T00:00:00Z" };
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", staging);
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", key);
     const auth = {

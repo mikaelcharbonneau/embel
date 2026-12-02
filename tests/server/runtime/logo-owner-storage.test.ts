@@ -24,7 +24,8 @@ function fixture() {
   }));
   const getUser = vi.fn(async (_token: string) => {
     void _token;
-    return { data: { user: { id: owner, is_anonymous: false } }, error: null };
+    // The token is the signed-in person's; the files belong to the workspace (owner).
+    return { data: { user: { id: SIGNED_IN_PERSON, is_anonymous: false } }, error: null };
   });
   const fetcher = vi.fn<typeof fetch>(async () => new Response("synthetic bytes"));
   const auth = {

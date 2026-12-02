@@ -16,7 +16,13 @@ function auth(data: unknown, error: unknown = null) {
     rpc,
   };
 }
-const valid = () => ({ version: 1, token, ownerId: owner, expiresAt: new Date(Date.now() + 20_000).toISOString() });
+// A delegation names the person who issued it.
+const valid = () => ({
+  version: 1,
+  token,
+  ownerId: SIGNED_IN_PERSON,
+  expiresAt: new Date(Date.now() + 20_000).toISOString(),
+});
 describe("shared request delegation remains provider-derived and request scoped", () => {
   afterEach(() => vi.restoreAllMocks());
   it("uses the ordinary Auth client's owner-free RPC and returns only opaque delegation", async () => {
@@ -26,6 +32,7 @@ describe("shared request delegation remains provider-derived and request scoped"
       p_lane: "home",
       p_action: "readback",
       p_arguments: [owner],
+      p_workspace_id: owner,
     });
     expect(rpc.mock.calls[0]![1]).not.toHaveProperty("ownerId");
   });

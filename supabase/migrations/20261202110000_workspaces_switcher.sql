@@ -15,14 +15,17 @@
 --      server-only begin, purge, file listing (account_storage_objects) and complete. Receipts
 --      and the accounting copy are the account deletion's, with subject_kind 'workspace'. The
 --      purge loop is shared with the account purge (fluid_private.purge_owned_rows).
---   5. A new account's first workspace gets a random id. Existing accounts keep theirs. The
---      account purge now refuses while the person still owns another workspace: the server
---      deletes those first (src/server/account/deletion.ts).
+--   5. A new account's first workspace gets a random id. Existing accounts keep theirs, and
+--      fluid_private.first_workspace() (part 2) finds the first workspace by lookup, so the old
+--      function signatures keep working for new accounts. The account purge now refuses while
+--      the person still owns another workspace: the server deletes those first
+--      (src/server/account/deletion.ts).
 --
 -- Every new function is private by default; grants are explicit.
 --
 -- Rollback: restore fluid_private.create_first_workspace from
--- 20261201200000_workspaces_foundation.sql, public.account_deletion_purge from
+-- 20261201200000_workspaces_foundation.sql, fluid_private.first_workspace from
+-- 20261202100000_workspace_access.sql, public.account_deletion_purge from
 -- 20261202100100_workspace_access_functions.sql, public.account_deletions_pending from
 -- 20261110200000_account_deletion_and_export.sql and fluid_private.advance_account_profile_revision
 -- from 20261110190000_baseline.sql; drop the functions created below, the columns
@@ -509,5 +512,24 @@ begin
   return v;
 end $$;
 revoke all on function fluid_private.create_first_workspace(uuid, text) from public, anon, authenticated, service_role;
+
+-- The function signatures without p_workspace_id act on the person's first workspace
+-- (fluid_private.first_workspace, part 2). Part 2 took its id to be the account's; it is now
+-- found by lookup: the workspace with the Free allowance the person created, while they belong
+-- to it. Existing accounts get the same answer as before (their own id); a new account gets
+-- its random-id first workspace. Otherwise, as before, the nil uuid (never a workspace's id),
+-- and null when signed out.
+create or replace function fluid_private.first_workspace() returns uuid
+language sql stable security definer set search_path = '' as $$
+  select case when auth.uid() is null then null
+    else coalesce(
+      (select w.id from public.workspaces w
+         join public.workspace_members m on m.workspace_id = w.id and m.user_id = auth.uid()
+        where w.free_allowance and w.created_by = auth.uid()
+        order by (w.id = auth.uid()) desc, w.created_at, w.id
+        limit 1),
+      '00000000-0000-0000-0000-000000000000'::uuid) end
+$$;
+revoke all on function fluid_private.first_workspace() from public, anon, authenticated, service_role;
 
 commit;
