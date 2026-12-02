@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { BrandMove } from "@/domain/brand-move";
 import type { AuthenticatedContext } from "@/server/auth/context";
 import { admitGeneration } from "@/server/engine/runs";
+import { runAccountCleanup } from "@/server/account/maintenance";
 import { runBrandMove, type BrandMoveStep, type BrandMoveStore, type FileCopy } from "@/server/workspaces/brand-move";
 
 // The server half of moving a brand (src/server/workspaces/brand-move.ts) against an in-memory store that behaves like
@@ -265,5 +266,34 @@ describe("a step started while the brand's files are being copied", () => {
       idempotencyKey: "brand-moving-0001",
     }).catch((error: unknown) => error);
     expect(refusal).toMatchObject({ code: "brand_moving", status: 409 });
+  });
+});
+
+describe("the daily clean-up", () => {
+  it("finishes moves left unfinished, one failure not stopping the others, before deleting anything", async () => {
+    const done = world().move;
+    Object.assign(done, { state: "completed", movedAt: done.requestedAt, finishedAt: done.requestedAt });
+    const broken = randomUUID();
+    const calls: string[] = [];
+    const admin = {
+      rpc: vi.fn(async (name: string, args: Record<string, unknown>) => {
+        calls.push(name);
+        if (name === "brand_moves_pending") return { data: [{ move_id: broken }, { move_id: done.id }], error: null };
+        if (name === "brand_move_status")
+          return args.p_move === done.id
+            ? { data: done, error: null }
+            : { data: null, error: { code: "XX000", message: "injected" } };
+        return { data: [], error: null };
+      }),
+      storage: { from: () => ({ remove: async () => ({ data: [], error: null }) }) },
+    };
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const result = await runAccountCleanup(admin as never);
+    expect(result).toMatchObject({ resumedBrandMoves: 1, failedBrandMoves: 1 });
+    expect(admin.rpc).toHaveBeenCalledWith("brand_moves_pending", { p_min_age: "15 minutes", p_limit: 20 });
+    // Moves first: a move from a workspace being deleted ends (or is cancelled) before that workspace's data goes.
+    expect(calls.indexOf("brand_moves_pending")).toBeLessThan(calls.indexOf("workspace_deletions_pending"));
+    expect(calls.indexOf("brand_moves_pending")).toBeLessThan(calls.indexOf("account_deletions_pending"));
+    error.mockRestore();
   });
 });
