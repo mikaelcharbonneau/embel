@@ -54,12 +54,11 @@ export const portalRequestSchema = z.strictObject({
 });
 export const billingRedirectResponseSchema = z.strictObject({ url: z.url({ protocol: /^https$/u }) });
 
-/** The workspace a billing summary is about, as the person reading it sees it. */
+/** The workspace a billing summary is about. Every member reads the same answer; the reader's own role (only the
+ * owner changes the plan) is in the browser's session. */
 export const billingWorkspaceSchema = z.strictObject({
   id: z.uuid(),
   name: z.string().min(1).max(80),
-  /** The reader's role: only the owner changes the plan; a member sees it read-only. */
-  role: z.enum(["owner", "member"]),
   memberCount: z.number().int().min(0),
   /** People allowed on the workspace's current plan, counting the owner. */
   maxMembers: z.number().int().min(1),
@@ -112,7 +111,7 @@ export function planMaxMembers(summary: Pick<BillingSummary, "plans"> | null, pl
 }
 
 /** What a summary says about its workspace, with the single-person defaults for a summary that predates
- * workspaces (the person owns it, alone, and it receives the Free allowance). */
+ * workspaces (one person, and it receives the Free allowance). */
 export function summaryWorkspace(summary: BillingSummary): Omit<BillingWorkspace, "id" | "name"> & {
   id: string | null;
   name: string | null;
@@ -122,7 +121,6 @@ export function summaryWorkspace(summary: BillingSummary): Omit<BillingWorkspace
   return {
     id: null,
     name: null,
-    role: "owner",
     memberCount: 1,
     maxMembers: planMaxMembers(summary, plan),
     freeAllowance: true,

@@ -28,7 +28,7 @@ function renewalSentence(summary: BillingSummary) {
  * when the credits renew, with the way to the Plans page. Every member sees it; only the owner changes the plan
  * (on the Plans page). Credits only, never money.
  */
-export function WorkspacePlanSection({ workspaceId }: { workspaceId: string }) {
+export function WorkspacePlanSection({ workspaceId, role }: { workspaceId: string; role: "owner" | "member" }) {
   const titleId = useId();
   const [attempt, setAttempt] = useState(0);
   const billing = useBillingSummary(attempt, workspaceId);
@@ -90,12 +90,10 @@ export function WorkspacePlanSection({ workspaceId }: { workspaceId: string }) {
               </div>
             </dl>
             {renewal && <p className="e-section__hint">{renewal}</p>}
-            {workspace?.role === "member" && (
-              <p className="e-section__hint">Only the workspace owner can change the plan.</p>
-            )}
+            {role === "member" && <p className="e-section__hint">Only the workspace owner can change the plan.</p>}
           </div>
           <ButtonLink href="/plans" arrow>
-            {workspace?.role === "owner" ? "Change plan" : "See plans"}
+            {role === "owner" ? "Change plan" : "See plans"}
           </ButtonLink>
         </div>
       )}

@@ -21,8 +21,10 @@ export type WorkspaceBilling = { id: string; email: string | null };
 
 /**
  * Checkout and the portal are the workspace owner's (`public.authorize_workspace_billing`, with the person's own
- * login). A member is refused with 403 `workspace_owner_required`; a workspace the person does not belong to, or
- * one being deleted, is not found. Answers the workspace and its owner's email, where Stripe sends receipts.
+ * login). The database refuses everyone but the owner alike ("not found"). The workspace comes from the request's
+ * workspace context, which has already refused a workspace the person does not belong to (or one being deleted),
+ * so a refusal here means a member: 403 `workspace_owner_required`. Answers the workspace and its owner's email,
+ * where Stripe sends receipts.
  */
 export async function authorizeWorkspaceBilling(
   client: SupabaseClient,
@@ -30,8 +32,7 @@ export async function authorizeWorkspaceBilling(
 ): Promise<WorkspaceBilling> {
   const { data, error } = await client.rpc("authorize_workspace_billing", { p_workspace_id: workspaceId });
   if (error) {
-    if (error.code === "PT403") throw new ApiError("workspace_owner_required");
-    if (error.code === "P0002") throw new ApiError("not_found");
+    if (error.code === "P0002") throw new ApiError("workspace_owner_required");
     if (error.code === "42501") throw new ApiError("unauthenticated");
     throw new ApiError("integration_unavailable");
   }

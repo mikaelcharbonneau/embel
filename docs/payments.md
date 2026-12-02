@@ -29,9 +29,11 @@ ids).
   metadata name the workspace too. One live subscription per workspace; a person who owns two workspaces can
   pay for each.
 - **Only the owner manages billing.** Checkout and the portal check `public.authorize_workspace_billing` with
-  the person's own login: a member is refused with **403 `workspace_owner_required`** ("Only the workspace owner
-  can change the plan."), a stranger gets 404. Members see the plan, the credits, the renewal date and the
-  people count read-only (`GET /api/billing`, `get_billing_summary(p_workspace_id)`), and spend the credits.
+  the person's own login, which refuses everyone but the owner alike. The request's workspace context has
+  already refused a workspace the person does not belong to, so a member is answered **403
+  `workspace_owner_required`** ("Only the workspace owner can change the plan."). Members see the plan, the
+  credits, the renewal date and the people count read-only (`GET /api/billing`,
+  `get_billing_summary(p_workspace_id)`), and spend the credits.
 - **Free credits go to one workspace per person, once ever:** their first (`workspaces.free_allowance`; claims
   are kept in `fluid_private.free_allowance_claims` even after a deletion). Any other workspace on Free gets
   **0** credits a month; one that returns to Free from a paid plan starts its Free period with 0 (credits never
@@ -140,8 +142,8 @@ and no exception for it).
   `billing_apply_invoice`, `billing_claim_checkout`, `billing_release_checkout`,
   `billing_live_subscription_count`, `billing_owned_customers`. For a signed-in member:
   `get_billing_summary(p_workspace_id)` (plan, balance, period end, subscription state, plans with their
-  member limits, and the workspace: id, name, the reader's role, member count and limit, whether it has the
-  Free allowance, its monthly credits; no payment detail). For the owner only: `authorize_workspace_billing`
+  member limits, and the workspace: id, name, member count and limit, whether it has the Free allowance, its
+  monthly credits; the same for every member; no payment detail). For the owner only: `authorize_workspace_billing`
   (the workspace and the owner's email, before Checkout and the portal).
 
 ## Account and workspace deletion

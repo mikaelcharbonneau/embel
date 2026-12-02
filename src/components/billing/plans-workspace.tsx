@@ -249,8 +249,8 @@ function OwnedPlans({ account, returnState }: { account: VerifiedAccount; return
 
   const plan = summary ? planOf(summary) : null;
   const workspace = summary ? summaryWorkspace(summary) : null;
-  // Only the owner changes the plan; a member sees the same page read-only.
-  const manage = workspace?.role === "owner";
+  // Only the owner changes the plan; a member sees the same page read-only (the server refuses a member either way).
+  const manage = sessionWorkspace(account).role !== "member";
   const monthly = summary && plan ? workspaceMonthlyCredits(summary, plan) : null;
   const outOfCredits = summary !== null && summary.balance <= 0;
   const nextStep = plan && manage ? upgradeFrom(plan, Boolean(summary?.subscription)) : null;

@@ -86,8 +86,8 @@ function fakeStore(state: BillingOwnerState): BillingStore & {
 }
 /** The database's answer to authorize_workspace_billing for the signed-in person. */
 const owner = () => ({ data: { workspaceId: W, email: "owner@example.invalid" }, error: null });
-const member = () => ({ data: null, error: { code: "PT403", message: "workspace_owner_required" } });
-const stranger = () => ({ data: null, error: { code: "P0002", message: "not_found" } });
+/** The database refuses everyone but the owner alike; the workspace context has already refused a stranger. */
+const notOwner = () => ({ data: null, error: { code: "P0002", message: "not_found" } });
 
 let stripe: ReturnType<typeof fakeStripe>;
 let store: ReturnType<typeof fakeStore>;
@@ -149,17 +149,19 @@ describe("checkout", () => {
       expect(params).not.toHaveProperty(key);
   });
 
-  it("is the workspace owner's: a member is refused, and a workspace the person doesn't belong to is not found", async () => {
-    mock.rpc.mockImplementationOnce(async () => member());
+  it("is the workspace owner's: a member is refused, and a workspace the person doesn't belong to never gets this far", async () => {
+    mock.rpc.mockImplementationOnce(async () => notOwner());
     let response = await checkout(request("checkout", { plan: "pro" }));
     expect(response.status).toBe(403);
     expect((await response.json()).error).toEqual({
       code: "workspace_owner_required",
       message: "Only the workspace owner can change the plan.",
     });
-    mock.rpc.mockImplementationOnce(async () => stranger());
+    // The workspace context refuses a workspace the person does not belong to before the owner check.
+    mock.context.mockRejectedValueOnce(new ApiError("not_found"));
     response = await checkout(request("checkout", { plan: "pro" }));
     expect(response.status).toBe(404);
+    expect(mock.rpc).toHaveBeenCalledTimes(1);
     // An answer for another workspace than the one asked about is never used.
     mock.rpc.mockImplementationOnce(async () => ({ data: { workspaceId: B, email: null }, error: null }));
     expect((await checkout(request("checkout", { plan: "pro" }))).status).toBe(503);
@@ -425,7 +427,7 @@ describe("portal", () => {
       subscription: { id: "sub_1", planId: "pro", status: "active", cancelAtPeriodEnd: false, live: true },
     });
     for (const body of [{}, { plan: "studio" }, { action: "cancel" }]) {
-      mock.rpc.mockImplementationOnce(async () => member());
+      mock.rpc.mockImplementationOnce(async () => notOwner());
       const response = await portal(request("portal", body));
       expect(response.status, JSON.stringify(body)).toBe(403);
       expect((await response.json()).error.code).toBe("workspace_owner_required");
@@ -453,7 +455,6 @@ describe("summary", () => {
     workspace: {
       id: W,
       name: "Studio North",
-      role: "member",
       memberCount: 2,
       maxMembers: 3,
       freeAllowance: false,

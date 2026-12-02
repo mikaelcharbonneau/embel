@@ -110,12 +110,15 @@ The details are in [payments.md](payments.md), "The workspace pays".
 - **Database** (`20261202120000_workspace_billing.sql`): `ensure_credit_period` gives the Free plan's monthly
   credits only to a workspace with `free_allowance`; any other workspace on Free gets 0, also when it returns to
   Free from a paid plan. `billing_link_customer` takes a workspace. `public.authorize_workspace_billing(p_workspace_id)`
-  lets the owner through (member: `workspace_owner_required`, PT403; stranger: `not_found`).
-  `get_billing_summary(p_workspace_id)` adds `workspace` (`id`, `name`, the reader's `role`, `memberCount`,
-  `maxMembers` of the plan in effect, `freeAllowance`, `monthlyCredits`) and each plan's `maxMembers`.
+  lets only the owner through; a member is refused like a stranger (`not_found`; listed in
+  `scripts/db/person-functions/part4.mjs` as owner-only). `get_billing_summary(p_workspace_id)` adds
+  `workspace` (`id`, `name`, `memberCount`, `maxMembers` of the plan in effect, `freeAllowance`,
+  `monthlyCredits`) and each plan's `maxMembers`; every member reads the same answer (the reader's role comes from
+  the browser's session).
   `billing_owned_customers(p_person)` (server only) lists the Stripe customers of the workspaces a person owns.
 - **Server** (`src/server/billing/**`, `src/app/api/billing/**`): one Stripe customer per workspace;
-  Checkout and the portal are the owner's (403 `workspace_owner_required`); the summary is any member's.
+  Checkout and the portal are the owner's: the workspace context has already checked membership, so the
+  database's refusal is answered 403 `workspace_owner_required`. The summary is any member's.
   `cancelSubscriptionsForWorkspace(workspaceId)` is for deleting a workspace; account deletion cancels the plans
   of the workspaces the person owns alone.
 - **Browser**: the Plans page, the sidebar's credits row, the account menu and Settings show the current

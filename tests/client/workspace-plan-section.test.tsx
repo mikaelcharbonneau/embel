@@ -37,7 +37,6 @@ const pro: BillingSummary = {
   workspace: {
     id: W,
     name: "Studio North",
-    role: "owner",
     memberCount: 2,
     maxMembers: 3,
     freeAllowance: false,
@@ -57,7 +56,8 @@ afterEach(async () => {
   host.remove();
   vi.unstubAllGlobals();
 });
-const render = () => act(async () => root.render(createElement(WorkspacePlanSection, { workspaceId: W })));
+const render = (role: "owner" | "member" = "owner") =>
+  act(async () => root.render(createElement(WorkspacePlanSection, { workspaceId: W, role })));
 const values = () => [...host.querySelectorAll("dd")].map((node) => node.textContent);
 
 describe("Workspace settings: Plan and credits", () => {
@@ -79,8 +79,8 @@ describe("Workspace settings: Plan and credits", () => {
   });
 
   it("tells a member who can change the plan", async () => {
-    fixture.request.mockResolvedValue({ billing: { ...pro, workspace: { ...pro.workspace!, role: "member" } } });
-    await render();
+    fixture.request.mockResolvedValue({ billing: pro });
+    await render("member");
     expect(host.textContent).toContain("Only the workspace owner can change the plan.");
     expect(host.querySelector("a")?.textContent).toBe("See plans");
   });

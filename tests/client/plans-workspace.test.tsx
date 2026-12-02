@@ -9,6 +9,8 @@ const fixture = vi.hoisted(() => ({
     string,
     unknown
   >,
+  /** The reader's role in the current workspace, as the session knows it (null: not known, read as the owner). */
+  role: null as "owner" | "member" | null,
 }));
 vi.mock("next/link", () => ({
   default: ({ children, href, onClick, className }: ComponentProps<"a">) =>
@@ -17,6 +19,16 @@ vi.mock("next/link", () => ({
 vi.mock("@/components/workspace/account-session", () => ({
   useAccountSession: () => sessionStandIn({ session: fixture.session }),
 }));
+vi.mock("@/components/billing/billing-workspace", async (original) => {
+  const actual = await original<typeof import("@/components/billing/billing-workspace")>();
+  return {
+    ...actual,
+    sessionWorkspace: (account: { userId: string }) => ({
+      ...actual.sessionWorkspace(account as never),
+      role: fixture.role,
+    }),
+  };
+});
 import { PlansWorkspace, type PlansReturnState } from "@/components/billing/plans-workspace";
 
 const plans = [
@@ -43,6 +55,7 @@ beforeEach(() => {
   requests = [];
   summary = freeSummary;
   fixture.session = { status: "ready", userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", generation: 1 };
+  fixture.role = null;
   assign.mockReset();
   vi.stubGlobal("location", { ...window.location, assign });
   vi.stubGlobal(
@@ -317,7 +330,6 @@ describe("Plans page", () => {
     const workspace = (overrides: Record<string, unknown> = {}) => ({
       id: W,
       name: "Studio North",
-      role: "owner",
       memberCount: 2,
       maxMembers: 3,
       freeAllowance: true,
@@ -329,6 +341,7 @@ describe("Plans page", () => {
         ?.textContent ?? "";
 
     it("names the workspace and its people, and says how many people each plan allows", async () => {
+      fixture.role = "owner";
       summary = { ...proSummary, plans: withPeople, workspace: workspace() };
       await render();
       expect(host.querySelector(".plans-workspace")?.textContent).toBe("For Studio North");
@@ -341,7 +354,8 @@ describe("Plans page", () => {
     });
 
     it("shows a member the plan read-only: no plan buttons, and who can change it", async () => {
-      summary = { ...proSummary, plans: withPeople, workspace: workspace({ role: "member" }) };
+      fixture.role = "member";
+      summary = { ...proSummary, plans: withPeople, workspace: workspace() };
       await render();
       expect(host.textContent).toContain("Only the workspace owner can change the plan.");
       expect(host.querySelector('[data-selected="true"] h2')?.textContent).toBe("Pro");
@@ -351,7 +365,7 @@ describe("Plans page", () => {
       // A member on Free with no credits left: the message stays, with nothing to buy.
       await act(async () => root.unmount());
       root = createRoot(host);
-      summary = { ...freeSummary, balance: 0, plans: withPeople, workspace: workspace({ role: "member" }) };
+      summary = { ...freeSummary, balance: 0, plans: withPeople, workspace: workspace() };
       await render();
       expect(host.textContent).toContain("This workspace has used this month’s 30 credits.");
       expect(host.textContent).not.toContain("Recommended");
@@ -375,7 +389,8 @@ describe("Plans page", () => {
       expect(host.querySelector(".plans-out-of-credits button")?.textContent).toBe("Upgrade to Pro");
     });
 
-    it("turns read-only when the server says the person no longer owns the workspace", async () => {
+    it("reads the plan again when the server says the person no longer owns the workspace", async () => {
+      fixture.role = "owner";
       summary = { ...freeSummary, plans: withPeople, workspace: workspace({ memberCount: 1 }) };
       vi.stubGlobal(
         "fetch",
@@ -383,7 +398,6 @@ describe("Plans page", () => {
           requests.push({ path, init });
           if (path === "/api/billing") return Response.json({ billing: summary });
           // Ownership moved to someone else in the meantime.
-          summary = { ...freeSummary, plans: withPeople, workspace: workspace({ role: "member" }) };
           return Response.json(
             { error: { code: "workspace_owner_required", message: "Only the workspace owner can change the plan." } },
             { status: 403 },
@@ -396,8 +410,7 @@ describe("Plans page", () => {
       await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
       expect(assign).not.toHaveBeenCalled();
       expect(requests.filter((request) => request.path === "/api/billing")).toHaveLength(2);
-      expect(host.textContent).toContain("Only the workspace owner can change the plan.");
-      expect(buttons()).not.toContain("Upgrade to Pro");
+      expect(host.querySelector('.e-message--danger[role="alert"]')).not.toBeNull();
     });
   });
 
