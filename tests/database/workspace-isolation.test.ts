@@ -144,7 +144,12 @@ describe("a shared workspace: members reach its data, nobody else does", () => {
     C = randomUUID();
     W = randomUUID();
     await addPerson(C);
-    await db.query("insert into public.workspaces(id, name, created_by) values ($1, 'Studio team', $2)", [W, A]);
+    // W receives the Free plan's monthly credits so its members can start work in these tests
+    // (from part 4 on, a Free workspace without the allowance gets none).
+    await db.query(
+      "insert into public.workspaces(id, name, created_by, free_allowance) values ($1, 'Studio team', $2, true)",
+      [W, A],
+    );
     await db.query(
       "insert into public.workspace_members(workspace_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'member')",
       [W, A, C],
