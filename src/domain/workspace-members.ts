@@ -115,6 +115,7 @@ export const invitationErrorCodes = [
   "invitation_limit",
   "already_member",
   "owner_cannot_leave",
+  "last_workspace",
   "invitation_expired",
   "invitation_revoked",
   "invitation_used",

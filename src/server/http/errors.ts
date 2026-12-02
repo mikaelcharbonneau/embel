@@ -37,6 +37,7 @@ export type ApiErrorCode =
   | "invitation_limit"
   | "already_member"
   | "owner_cannot_leave"
+  | "last_workspace"
   | "invitation_expired"
   | "invitation_revoked"
   | "invitation_used"
@@ -97,6 +98,7 @@ const failures = {
   invitation_limit: [429, "This workspace has sent as many invitations as it can today. Try again tomorrow."],
   already_member: [409, "This person is already in the workspace."],
   owner_cannot_leave: [409, "The owner can’t leave or be removed. Transfer the workspace first."],
+  last_workspace: [409, "You can’t leave your only workspace."],
   invitation_expired: [410, "This invitation has expired."],
   invitation_revoked: [410, "This invitation was cancelled."],
   invitation_used: [409, "This invitation has already been used."],

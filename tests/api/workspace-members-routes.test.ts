@@ -287,6 +287,16 @@ describe("DELETE invitations/[invitationId] and members/[userId]", () => {
     expect(rpc.mock.calls.map(([name]) => name)).toEqual(["remove_workspace_member", "leave_workspace"]);
   });
 
+  it("refuses leaving the person's only workspace", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "last_workspace", code: "PT409" } });
+    const response = await removeMember(
+      request(`/api/workspaces/${WORKSPACE}/members/${ME}`, { method: "DELETE" }),
+      params({ workspaceId: WORKSPACE, userId: ME }),
+    );
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("last_workspace");
+  });
+
   it("refuses the owner leaving", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "owner_cannot_leave", code: "PT409" } });
     const response = await removeMember(

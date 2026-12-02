@@ -61,6 +61,7 @@ const failures: Record<string, ApiErrorCode> = {
   invitation_limit: "invitation_limit",
   already_member: "already_member",
   owner_cannot_leave: "owner_cannot_leave",
+  last_workspace: "last_workspace",
   invitation_expired: "invitation_expired",
   invitation_revoked: "invitation_revoked",
   invitation_used: "invitation_used",

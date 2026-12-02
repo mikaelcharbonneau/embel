@@ -163,6 +163,21 @@ describe("members, as everyone sees them", () => {
     expect(onLeft).toHaveBeenCalledWith(WORKSPACE);
   });
 
+  it("explains that a member can't leave their only workspace, and stays", async () => {
+    routes.set(`GET /api/workspaces/${WORKSPACE}/members`, () =>
+      json(overview({ workspace: { id: WORKSPACE, name: "Studio North", role: "member" }, invitations: null })),
+    );
+    routes.set(`DELETE /api/workspaces/${WORKSPACE}/members/${OTHER}`, () =>
+      json({ error: { code: "last_workspace" } }, 409),
+    );
+    await render({ account: { userId: OTHER }, workspace: { id: WORKSPACE, role: "member" } });
+    await click(button("Leave workspace"));
+    await click(button("Leave workspace", document.querySelector("dialog")!));
+    expect(host.textContent).toContain("You can’t leave your only workspace.");
+    expect(session.push).not.toHaveBeenCalled();
+    expect(session.updateWorkspaces).not.toHaveBeenCalled();
+  });
+
   it("says plainly when members can't be loaded, with a way to retry", async () => {
     routes.set(`GET /api/workspaces/${WORKSPACE}/members`, () => json({ error: { code: "internal_error" } }, 500));
     await render();

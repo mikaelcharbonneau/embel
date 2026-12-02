@@ -151,6 +151,8 @@ export function membersErrorMessage(
       return "This person is already in the workspace.";
     case "owner_cannot_leave":
       return "The owner can’t leave the workspace. Transfer it to someone else first.";
+    case "last_workspace":
+      return "You can’t leave your only workspace. Create another workspace first, or ask the owner to remove you.";
     case "invalid_input":
       return action === "invite"
         ? "Enter a valid email address, like name@example.com."
