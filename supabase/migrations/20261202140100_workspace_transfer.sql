@@ -19,6 +19,12 @@
 --      fluid_private.purge_person_rows. public.account_first_workspace_kept tells the server, so
 --      it neither stops that workspace's work, cancels its plan nor deletes its files.
 --
+--   4. "Download my data" covers the person's own records and the workspaces they own, not those
+--      they only belong to (owner decision, December 1). public.account_export_person_tables names
+--      the export's tables that are about the person; every other one is read for the workspaces
+--      the person owns (src/server/account/export.ts). A first workspace handed to someone else is
+--      no longer exported with its former owner's data.
+--
 -- Rollback: drop the functions created below; restore public.account_deletion_begin from
 -- 20261110200000_account_deletion_and_export.sql and public.account_deletion_purge from
 -- 20261202110000_workspaces_switcher.sql.
@@ -294,5 +300,19 @@ end $$;
 revoke all on function public.account_deletion_purge(uuid) from public, anon, authenticated;
 grant execute on function public.account_deletion_purge(uuid) to service_role;
 
+
+-- 4. "Download my data" ---------------------------------------------------------------------
+
+-- The tables of public.account_export_tables that are about a person (read for the signed-in
+-- person); the others hold a workspace's data (read for the workspaces they own).
+create function public.account_export_person_tables() returns setof text
+language sql stable security definer set search_path = '' as $$
+  select c.relname::text from pg_catalog.pg_class c
+   where c.oid in (select x from fluid_private.person_owned_tables() x)
+     and c.relnamespace = 'public'::regnamespace
+   order by 1;
+$$;
+revoke all on function public.account_export_person_tables() from public, anon, service_role;
+grant execute on function public.account_export_person_tables() to authenticated;
 
 commit;

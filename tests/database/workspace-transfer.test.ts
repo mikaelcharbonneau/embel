@@ -297,3 +297,14 @@ describe("deleting an account with workspaces", () => {
     expect(await members(L)).toEqual([{ user_id: C, role: "owner" }]);
   });
 });
+
+describe("Download my data", () => {
+  it("names the export's tables about a person; every other one holds a workspace's data", async () => {
+    const tables = await as(A, async () =>
+      (await db.query<{ t: string }>("select t from public.account_export_person_tables() t")).rows.map((row) => row.t),
+    );
+    expect(tables).toContain("account_profiles");
+    for (const table of ["projects", "generation_runs", "credit_entries", "assets", "home_attachments"])
+      expect(tables).not.toContain(table);
+  });
+});
