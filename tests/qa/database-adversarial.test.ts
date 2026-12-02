@@ -559,7 +559,8 @@ describe("independent database boundary attacks", () => {
       const fingerprint = async () =>
         (await db.query<{ f: string }>("select qa_probe.owner_fingerprint($1) as f", [OWNER_B])).rows[0]!.f;
       const before = await fingerprint();
-      const bIds = [bProject, bRun, b.project, b.asset, b.version, b.job];
+      // OWNER_B is also the id of B's first workspace, which the p_workspace_id overloads take.
+      const bIds = [bProject, bRun, b.project, b.asset, b.version, b.job, OWNER_B];
       const secrets = [OWNER_B, marker, ...bIds, b.path];
       const literal = (type: string, id: string) => {
         switch (type) {
