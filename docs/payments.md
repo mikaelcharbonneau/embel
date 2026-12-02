@@ -39,15 +39,17 @@ ids).
   **0** credits a month; one that returns to Free from a paid plan starts its Free period with 0 (credits never
   roll over). Paid plans give every workspace their full allowance.
 - **People per plan, counting the owner:** Free 1, Pro 3, Studio 10 (`fluid_private.plans.max_members`). The
-  Plans page shows them on each plan and the summary answers the workspace's member count and limit.
+  Plans page shows them on each plan and the summary answers the workspace's member count and limit. After a move
+  to a smaller plan nobody is removed; the Plans page and Workspace settings say that nobody new can join until the
+  workspace fits its plan (part 5's invitations enforce it).
 - **Which workspace.** The browser names the workspace it acts in (`X-Embel-Workspace`); the server checks
   membership. Each Plans page, credits row and Workspace settings section shows the current workspace's plan
   and reads it again after a switch.
 
 ## How it works
 
-1. **Plans page** (`/plans`, linked from the sidebar's credits row and the account menu, from Settings → Account → Plan and credits, and
-   from the out-of-credits prompt). It shows the three plans, the current plan, credits left and when they
+1. **Plans page** (`/plans`, linked from the sidebar's credits row and the account menu, from Settings → Workspace →
+   Plan and credits, and from the out-of-credits prompt). It shows the three plans, the current plan, credits left and when they
    renew. One click on **Upgrade** calls `POST /api/billing/checkout` and opens Stripe Checkout; there is
    no confirmation screen of our own.
 2. **Checkout** (`src/server/billing/sessions.ts`), the workspace owner only: `mode: subscription`,

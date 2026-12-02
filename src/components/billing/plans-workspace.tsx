@@ -20,7 +20,12 @@ import { InlineMessage } from "@/components/ui/message";
 import { creditsRenewDate } from "@/components/workspace/credits-message";
 import { accountRequest, AccountRequestError } from "@/components/workspace/account-api";
 import { useAccountSession, type VerifiedAccount } from "@/components/workspace/account-session";
-import { readBillingSummary, useSessionWorkspace, type SessionWorkspace } from "./billing-workspace";
+import {
+  overMemberLimitText,
+  readBillingSummary,
+  useSessionWorkspace,
+  type SessionWorkspace,
+} from "./billing-workspace";
 import {
   initialPlansMode,
   plansModeReducer,
@@ -498,6 +503,7 @@ function CurrentPlan({ summary, plan, monthly }: { summary: BillingSummary; plan
   const workspace = summaryWorkspace(summary);
   const date = renewalDate(subscription?.currentPeriodEnd ?? summary.periodEnd);
   const next = pendingPlan(summary);
+  const overLimit = summary.workspace ? overMemberLimitText(workspace) : null;
   let detail: string | null;
   if (subscription?.status === "past_due") detail = null;
   else if (subscription?.cancelAtPeriodEnd)
@@ -528,7 +534,9 @@ function CurrentPlan({ summary, plan, monthly }: { summary: BillingSummary; plan
           </div>
         )}
       </div>
-      {detail && <p className="plans-summary__detail">{detail}</p>}
+      {(detail || overLimit) && (
+        <p className="plans-summary__detail">{[detail, overLimit].filter(Boolean).join(" ")}</p>
+      )}
     </section>
   );
 }

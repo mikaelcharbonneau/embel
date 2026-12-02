@@ -37,8 +37,6 @@ vi.mock("@/components/workspace/account-profile-provider", () => ({
   useAccountProfile: () => fixture.profile,
   PROFILE_SAVE_FAILED: "Couldn’t save. Check your connection.",
 }));
-// The plan card reads /api/billing; its own behavior is covered with the Plans page.
-vi.mock("@/components/billing/plan-credits-card", () => ({ PlanCreditsCard: () => null }));
 vi.mock("@/components/workspace/account-access", () => ({
   useSignOutFlow: () => ({ start: fixture.signOut, dialog: null }),
 }));

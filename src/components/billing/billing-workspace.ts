@@ -8,6 +8,13 @@ import { useAccountSession } from "@/components/workspace/account-session";
  * while the session's list of workspaces doesn't hold it yet. */
 export type SessionWorkspace = { id: string; name: string | null; role: "owner" | "member" | null };
 
+/** After a move to a smaller plan nobody is removed, but nobody new can join until the workspace fits its plan
+ * (docs/workspaces.md, "Calls made in the plan"). The sentence that says so, or null while it fits. */
+export function overMemberLimitText(workspace: { memberCount: number; maxMembers: number }): string | null {
+  if (workspace.memberCount <= workspace.maxMembers) return null;
+  return "This workspace has more people than its plan allows. Nobody is removed, but nobody new can join until it fits its plan.";
+}
+
 /** The workspace the browser acts in (the session's `workspaceId`), or null while nobody is verified. */
 export function useSessionWorkspace(): SessionWorkspace | null {
   const { session, workspaces } = useAccountSession();

@@ -127,10 +127,11 @@ The details are in [payments.md](payments.md), "The workspace pays".
   `cancelSubscriptionsForDeletion(admin, workspaceId)` cancels a workspace's subscriptions before it is purged
   (part 3's workspace and account deletion call it for each workspace), `cancelSubscriptionsForWorkspace` the same
   with the server's key.
-- **Browser**: the Plans page, the sidebar's credits row, the account menu and Settings show the current
-  workspace's plan and read it again after a switch; a member sees the plan read-only. The Workspace settings
-  section is `src/components/workspaces/workspace-plan-section.tsx`. The out-of-credits prompt names the
-  workspace.
+- **Browser**: the Plans page, the sidebar's credits row and the account menu show the current workspace's plan
+  and read it again after a switch; a member sees the plan read-only. Settings → Workspace shows Plan and credits
+  (`src/components/workspaces/workspace-plan-section.tsx`, through the panel's `plan` render prop): plan, credits
+  left this month, people "N of M", the renewal and a link to Plans. It replaces the Account tab's plan card,
+  since the plan is the workspace's. The out-of-credits prompt names the workspace.
 - **Member limit.** The plan in effect is `credit_accounts.plan_id` (the plan whose credits were granted); its
   limit is `fluid_private.plans.max_members`. Pending invitations are part 5's and are not counted in the
   summary's `memberCount`.

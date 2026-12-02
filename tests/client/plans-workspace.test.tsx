@@ -409,6 +409,18 @@ describe("Plans page", () => {
       expect(host.querySelector(".plans-out-of-credits button")?.textContent).toBe("Upgrade to Pro");
     });
 
+    it("says nobody new can join while the workspace has more people than its plan allows", async () => {
+      workIn("owner");
+      // Back on Free after Pro, with the two people Pro allowed: nobody was removed.
+      summary = { ...freeSummary, plans: withPeople, workspace: workspace({ memberCount: 2, maxMembers: 1 }) };
+      await render();
+      const stats = [...host.querySelectorAll(".plans-summary .e-stat")].map((stat) => stat.textContent);
+      expect(stats).toContain("People2 of 1");
+      expect(host.querySelector(".plans-summary__detail")?.textContent).toContain(
+        "This workspace has more people than its plan allows. Nobody is removed, but nobody new can join until it fits its plan.",
+      );
+    });
+
     it("reads the plan again when the server says the person no longer owns the workspace", async () => {
       workIn("owner");
       summary = { ...freeSummary, plans: withPeople, workspace: workspace({ memberCount: 1 }) };

@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { PLAN_CATALOG, summaryWorkspace, type BillingSummary, type PlanId } from "@/domain/billing";
+import { overMemberLimitText } from "@/components/billing/billing-workspace";
 import { useBillingSummary } from "@/components/billing/use-billing-summary";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/feedback";
@@ -39,6 +40,7 @@ export function WorkspacePlanSection({ workspace: shown }: Pick<WorkspaceSection
   const planId = summary ? (summary.subscription?.planId ?? summary.planId) : null;
   const plan = planId && Object.hasOwn(PLAN_CATALOG, planId) ? PLAN_CATALOG[planId as PlanId].name : planId;
   const renewal = summary ? renewalSentence(summary) : null;
+  const overLimit = workspace ? overMemberLimitText(workspace) : null;
   const loading = <Skeleton shape="title" className="ws-plan__skeleton" />;
   return (
     <section className="e-section ws-plan" aria-labelledby={titleId}>
@@ -92,6 +94,7 @@ export function WorkspacePlanSection({ workspace: shown }: Pick<WorkspaceSection
               </div>
             </dl>
             {renewal && <p className="e-section__hint">{renewal}</p>}
+            {overLimit && <p className="e-section__hint">{overLimit}</p>}
             {role === "member" && <p className="e-section__hint">Only the workspace owner can change the plan.</p>}
           </div>
           <ButtonLink href="/plans" arrow>

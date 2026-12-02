@@ -112,6 +112,29 @@ describe("Workspace settings: Plan and credits", () => {
     expect(host.textContent).not.toContain("New credits arrive");
   });
 
+  it("says nobody new can join while the workspace has more people than its plan allows", async () => {
+    fixture.request.mockResolvedValue({ billing: pro });
+    await render();
+    expect(host.textContent).not.toContain("more people than its plan allows");
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    // Back on Free after Pro: nobody was removed.
+    fixture.request.mockResolvedValue({
+      billing: {
+        ...pro,
+        planId: "free",
+        balance: 0,
+        subscription: null,
+        workspace: { ...pro.workspace!, memberCount: 3, maxMembers: 1, monthlyCredits: 0 },
+      },
+    });
+    await render();
+    expect(values()).toEqual(["Free", "0", "3 of 1"]);
+    expect(host.textContent).toContain(
+      "This workspace has more people than its plan allows. Nobody is removed, but nobody new can join until it fits its plan.",
+    );
+  });
+
   it("never shows another workspace's plan, and offers Try again when the plan can't be read", async () => {
     // The server answered about another workspace (the browser moved on meanwhile).
     fixture.request.mockResolvedValueOnce({
