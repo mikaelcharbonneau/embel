@@ -10,10 +10,11 @@ import {
   type GuidedStage,
   type GuidedTurn,
 } from "@/domain/guided-interview";
-import { validateConversation, type ConversationEvent } from "@/domain/conversation";
-import { contextSnapshotSchema, type ContextSnapshot } from "@/domain/projects";
+import type { ConversationEvent } from "@/domain/conversation";
+import type { ContextSnapshot } from "@/domain/projects";
 import type { StrategyJob, StrategyOperation, StrategyOverview } from "@/domain/strategy-jobs";
 import { strategyAllowance, type StrategyAllowance } from "./account-strategy-client";
+import { addUserMessage, initialGuidedContext } from "@/domain/guided-start";
 
 export function guidedAllowance(
   availability: StrategyOverview["availability"] | null | undefined,
@@ -51,46 +52,7 @@ export function guidedTurnResult(
   return { job, reply: parsed.success ? parsed.data : null };
 }
 
-function addUserMessage(context: ContextSnapshot, text: string, now: string) {
-  const event = { id: crypto.randomUUID(), kind: "user_message" as const, text: text.trim(), createdAt: now };
-  return {
-    event,
-    context: contextSnapshotSchema.parse({
-      ...context,
-      intake: {
-        ...context.intake,
-        conversation: validateConversation([...(context.intake.conversation ?? []), event]),
-      },
-    }),
-  };
-}
-
-export function initialGuidedContext(
-  context: ContextSnapshot,
-  revision: number,
-  now = new Date().toISOString(),
-): ContextSnapshot {
-  let next = initializeGuidedInterview(context);
-  const stage = next.intake.guidedInterview!.stage;
-  if (stage === "complete") return next;
-  let message = [...(next.intake.conversation ?? [])].reverse().find((event) => event.kind === "user_message");
-  if (!message) {
-    // Clicking Start research explicitly submits this existing brief; it is not
-    // fabricated assistant history or a backdated historical user exchange.
-    const submitted = addUserMessage(next, next.description, now);
-    next = submitted.context;
-    message = submitted.event;
-  }
-  // Research starts from the saved brief; if that is not the first message, the conversation records it.
-  if (stage === "competitors") next = withStrategyBrief(next);
-  return appendGuidedTurn(next, {
-    id: crypto.randomUUID(),
-    stage,
-    purpose: stage === "competitors" ? "research" : "propose",
-    userMessageId: message.id,
-    inputRevision: revision,
-  });
-}
+export { initialGuidedContext };
 
 export function guidedMessageContext(
   context: ContextSnapshot,

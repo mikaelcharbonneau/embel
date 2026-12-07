@@ -25,6 +25,16 @@ X-Embel-Workspace: <workspace id>   (optional, as the website sends it)
 
 Nothing changes for the website: without a `Bearer` header every route behaves as before.
 
+## Routes made for the app
+
+The app uses the website's routes wherever it can. Where the website builds a project's saved state in
+the browser, the app gets a route that builds the same state on the server from the shared `src/domain`
+code, so the rules live in one place:
+
+| Route | What it does |
+|---|---|
+| `POST /api/app/brands` `{ prompt, requestKey }` | Saves a new brand from one prompt exactly as Home does when competitor research can start (`promptProjectInput` in `src/domain/guided-start.ts`; a test compares it with the website's path). It starts no AI work: the app then asks for the research with `POST /api/projects/{id}/generations` `{ kind: "strategy.competitors", idempotencyKey, input: { expectedRevision: 1 } }`, as the project page does. A retry with the same `requestKey` returns the same brand. |
+
 ## Bot check on routes that start AI work
 
 BotID needs its challenge script in a browser, so the app can't pass it. The owner decided on
