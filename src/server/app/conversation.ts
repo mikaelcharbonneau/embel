@@ -50,9 +50,7 @@ type Item =
 export async function brandConversation(auth: AuthenticatedContext, projectId: string) {
   const project = await getProject(auth, projectId);
   // As the website's status route does, reading also starts a run that was admitted but never started.
-  const runs = await listGenerations(auth, project.id, { step: "strategy" }, (rows) =>
-    resumeUnstartedRuns(auth, rows),
-  );
+  const runs = await listGenerations(auth, project.id, { step: "strategy" }, (rows) => resumeUnstartedRuns(auth, rows));
   const state = parseGuidedInterview(project.context);
   const messages = (project.context.intake.conversation ?? []).filter((event) => event.kind === "user_message");
   const items: Item[] = [];
