@@ -8,7 +8,7 @@ import {
   type GuidedReply,
   type GuidedTurn,
 } from "@/domain/guided-interview";
-import { chooseGuidedOptions } from "@/domain/guided-start";
+import { advanceAfterReply, chooseGuidedOptions, guidedMessageContext } from "@/domain/guided-start";
 import type { AuthenticatedContext } from "@/server/auth/context";
 import { appendProjectRevision, getProject } from "@/server/data/projects";
 import { listGenerations } from "@/server/engine/runs";
@@ -82,6 +82,19 @@ export async function brandConversation(auth: AuthenticatedContext, projectId: s
   user(messages.length);
   const open = guidedOpenTurn(state);
   const operation = open ? guidedTurnOperation(open) : null;
+  const openItem = items.find((item) => item.kind === "turn" && item.id === open?.id);
+  // The options the person can still choose from: the latest reply with choices in the open step.
+  // A clarification typed after it keeps that question answerable, as on the website.
+  const choice = [...items]
+    .reverse()
+    .find(
+      (item) =>
+        item.kind === "turn" &&
+        state?.stage !== "complete" &&
+        item.stage === state?.stage &&
+        item.reply?.kind === "choices" &&
+        item.chosenOptionIds === null,
+    );
   return {
     projectId: project.id,
     title: project.title,
@@ -89,15 +102,29 @@ export async function brandConversation(auth: AuthenticatedContext, projectId: s
     /** The interview's open step, "complete" after the last one, or null before it has started. */
     stage: state?.stage ?? null,
     items,
+    /** The turn whose options the person can answer with `POST .../answers`, if any. */
+    choiceTurnId: choice?.id ?? null,
     /** The turn that waits for Embel or for the person, with what the app sends to ask Embel for it. */
     open:
-      open && operation
+      open && operation && openItem?.kind === "turn"
         ? {
             turnId: open.id,
             kind: operation,
             inputRevision: open.inputRevision,
             // The website's key for this request, so the two never start the same step twice.
             idempotencyKey: `strategy.engine.v1:${project.id}:${open.inputRevision}:${operation}`,
+            /** ask: start its run. wait: it is running. advance: call `POST .../advance`.
+             * reply: it is the person's turn. failed: its run did not finish. */
+            next:
+              openItem.status === "not_started"
+                ? ("ask" as const)
+                : openItem.status === "working"
+                  ? ("wait" as const)
+                  : openItem.status === "failed"
+                    ? ("failed" as const)
+                    : openItem.reply?.kind === "accepted" || openItem.reply?.kind === "redirect"
+                      ? ("advance" as const)
+                      : ("reply" as const),
           }
         : null,
   };
@@ -130,5 +157,56 @@ export async function answerBrandTurn(
     throw new ApiError("invalid_input");
   }
   await appendProjectRevision(auth, { projectId: project.id, expectedRevision: project.current_revision, context });
+  return brandConversation(auth, project.id);
+}
+
+export const messageSchema = z.strictObject({
+  text: z.string().trim().min(1).max(12_000),
+  expectedRevision: z.number().int().positive(),
+});
+
+/** Saves a reply the person typed (an answer in their own words, or a question) as the conversation's next
+ * turn, exactly as the website's reply box does. Starts no AI work: the app then asks Embel for the open turn. */
+export async function sendBrandMessage(
+  auth: AuthenticatedContext,
+  projectId: string,
+  input: z.infer<typeof messageSchema>,
+) {
+  const project = await getProject(auth, projectId);
+  if (project.current_revision !== input.expectedRevision) throw new ApiError("conflict");
+  let context;
+  try {
+    context = guidedMessageContext(project.context, input.text, project.current_revision + 1);
+  } catch {
+    throw new ApiError("invalid_input");
+  }
+  await appendProjectRevision(auth, { projectId: project.id, expectedRevision: project.current_revision, context });
+  return brandConversation(auth, project.id);
+}
+
+export const advanceSchema = z.strictObject({ turnId: z.uuid(), expectedRevision: z.number().int().positive() });
+
+/** Applies Embel's reply to the open turn when it settles something by itself: an accepted answer or a
+ * redirect to another step. The reply is read from the turn's own finished run. Starts no AI work. */
+export async function advanceBrandTurn(
+  auth: AuthenticatedContext,
+  projectId: string,
+  input: z.infer<typeof advanceSchema>,
+) {
+  const project = await getProject(auth, projectId);
+  if (project.current_revision !== input.expectedRevision) throw new ApiError("conflict");
+  const turn = guidedOpenTurn(parseGuidedInterview(project.context));
+  if (turn?.id !== input.turnId) throw new ApiError("conflict");
+  const runs = await listGenerations(auth, project.id, { kind: guidedTurnOperation(turn) });
+  const reply = turnReply(turnRun(runs, turn), turn);
+  if (!reply) throw new ApiError("conflict");
+  let context;
+  try {
+    context = advanceAfterReply(project.context, turn, reply, project.current_revision + 1);
+  } catch {
+    throw new ApiError("invalid_input");
+  }
+  if (context)
+    await appendProjectRevision(auth, { projectId: project.id, expectedRevision: project.current_revision, context });
   return brandConversation(auth, project.id);
 }
