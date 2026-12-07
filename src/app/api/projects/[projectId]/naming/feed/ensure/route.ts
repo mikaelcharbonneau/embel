@@ -1,4 +1,4 @@
-import { assertNotBot } from "@/server/http/bot-protection";
+import { assertNotBotUnlessApp } from "@/server/http/bot-protection";
 import { startNamingRunRequestSchema } from "@/domain/naming-generation";
 import { getAuthenticatedContext } from "@/server/auth/context";
 import { startNamingEngineRun } from "@/server/data/naming-engine";
@@ -10,7 +10,7 @@ type RouteContext = { params: Promise<{ projectId: string }> };
 /** The first names and More names. A steered run goes through `steering`. */
 export async function POST(request: Request, context: RouteContext) {
   try {
-    await assertNotBot();
+    await assertNotBotUnlessApp(request);
     assertMutationOrigin(request);
     const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     assertExpectedAccount(request, auth.userId);

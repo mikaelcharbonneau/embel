@@ -97,7 +97,53 @@ describe("protected route list", () => {
       const file = `src/app${route.replace("*", segment)}/route.ts`;
       const source = readFileSync(file, "utf8");
       const handler = source.slice(source.indexOf("export async function POST"));
-      expect(handler.slice(0, 400), file).toContain("await assertNotBot();");
+      const first = handler.slice(0, 400);
+      // The routes that start AI work let a signed-in iPhone app through by its token; every other one is strict.
+      const call = APP_ALLOWED.has(route) ? "await assertNotBotUnlessApp(request);" : "await assertNotBot();";
+      expect(first, file).toContain(call);
     }
+  });
+});
+
+const APP_ALLOWED = new Set<string>([
+  "/api/projects/*/generations",
+  "/api/projects/*/naming/feed/ensure",
+  "/api/projects/*/naming/steering",
+  "/api/projects/*/identity/batches",
+]);
+
+describe("iPhone app requests on routes that start AI work", () => {
+  const token = ["eyJhbGciOiJIUzI1NiJ9", "eyJleHAiOjQxMDI0NDQ4MDB9", "c2lnbmF0dXJl"].join(".");
+  const appCall = (authorization: string) =>
+    POST(
+      new Request("https://embel.test/api/projects/p1/generations", {
+        method: "POST",
+        headers: { authorization },
+      }),
+      { params: Promise.resolve({ projectId: "p1" }) },
+    );
+  beforeEach(() => {
+    vi.stubEnv("VERCEL", "1");
+    checkBotId.mockReset().mockResolvedValue(bot);
+    startGeneration.mockReset().mockResolvedValue({ run: { id: "run-1" }, reused: false });
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("does not ask BotID about a request carrying the app's Bearer token", async () => {
+    const response = await appCall(`Bearer ${token}`);
+    expect(response.status).toBe(202);
+    expect(checkBotId).not.toHaveBeenCalled();
+  });
+
+  it("refuses a malformed Bearer header instead of falling back to BotID or cookies", async () => {
+    const response = await appCall("Bearer not-a-token");
+    expect(response.status).toBe(401);
+    expect(startGeneration).not.toHaveBeenCalled();
+  });
+
+  it("still asks BotID about a browser request", async () => {
+    const response = await call();
+    expect(response.status).toBe(403);
+    expect(checkBotId).toHaveBeenCalledTimes(1);
   });
 });
