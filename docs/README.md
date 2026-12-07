@@ -57,6 +57,11 @@ the document.
 - [project-deletion.md](project-deletion.md): recoverable project deletion (the lock and job sections are historical).
 - [recoverable-error-boundaries.md](recoverable-error-boundaries.md): what shows when a screen fails to render.
 
+## iPhone app
+
+- [iphone-app-access.md](iphone-app-access.md): how the native iPhone app (repository `embel-ios`) signs in to
+  this app's API with a Bearer token, and the bot-check decision for its AI requests.
+
 ## Admin
 
 - [admin.md](admin.md): the admin area at `/admin` and its Inspiration page (add, remove, edit and reorder gallery images).

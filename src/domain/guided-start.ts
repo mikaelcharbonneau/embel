@@ -1,0 +1,125 @@
+import { initialConversation, validateConversation } from "./conversation";
+import {
+  appendGuidedTurn,
+  confirmGuidedSelection,
+  initializeGuidedInterview,
+  withStrategyBrief,
+  type GuidedReply,
+} from "./guided-interview";
+import {
+  contextSnapshotSchema,
+  createProjectInputSchema,
+  type ContextSnapshot,
+  type CreateProjectInput,
+} from "./projects";
+
+/* How a brand's guided interview starts. Shared by the website (Home and the project page) and the
+   iPhone app's start route, so both save exactly the same first turn. */
+
+export function addUserMessage(context: ContextSnapshot, text: string, now: string) {
+  const event = { id: crypto.randomUUID(), kind: "user_message" as const, text: text.trim(), createdAt: now };
+  return {
+    event,
+    context: contextSnapshotSchema.parse({
+      ...context,
+      intake: {
+        ...context.intake,
+        conversation: validateConversation([...(context.intake.conversation ?? []), event]),
+      },
+    }),
+  };
+}
+
+export function initialGuidedContext(
+  context: ContextSnapshot,
+  revision: number,
+  now = new Date().toISOString(),
+): ContextSnapshot {
+  let next = initializeGuidedInterview(context);
+  const stage = next.intake.guidedInterview!.stage;
+  if (stage === "complete") return next;
+  let message = [...(next.intake.conversation ?? [])].reverse().find((event) => event.kind === "user_message");
+  if (!message) {
+    // Clicking Start research explicitly submits this existing brief; it is not
+    // fabricated assistant history or a backdated historical user exchange.
+    const submitted = addUserMessage(next, next.description, now);
+    next = submitted.context;
+    message = submitted.event;
+  }
+  // Research starts from the saved brief; if that is not the first message, the conversation records it.
+  if (stage === "competitors") next = withStrategyBrief(next);
+  return appendGuidedTurn(next, {
+    id: crypto.randomUUID(),
+    stage,
+    purpose: stage === "competitors" ? "research" : "propose",
+    userMessageId: message.id,
+    inputRevision: revision,
+  });
+}
+
+/**
+ * A new brand from a single prompt, as the website's Home saves it when competitor research can start: the
+ * prompt is the brief and the first message, and the interview's first turn (competitor research) waits for
+ * its reply at revision 1. Used by the iPhone app; a test keeps it equal to the website's own path.
+ */
+export function promptProjectInput(prompt: string, now = new Date().toISOString()): CreateProjectInput {
+  const description = prompt.trim();
+  const context = contextSnapshotSchema.parse({
+    description,
+    intake: { step: "competitors", example: false, conversation: initialConversation(description, now) },
+  });
+  return createProjectInputSchema.parse({
+    title: "Untitled brand",
+    scope: "complete_brand",
+    context: initialGuidedContext(context, 1, now),
+  });
+}
+
+export function nextGuidedProposal(
+  context: ContextSnapshot,
+  revision: number,
+  userMessageId: string | null,
+): ContextSnapshot {
+  const state = context.intake.guidedInterview;
+  // The optional slogan is proposed for the chosen name, so it waits for one.
+  if (!state || state.stage === "complete" || (state.stage === "slogan" && !context.selectedName)) return context;
+  return appendGuidedTurn(context, {
+    id: crypto.randomUUID(),
+    userMessageId,
+    stage: state.stage,
+    purpose: "propose",
+    inputRevision: revision,
+  });
+}
+
+export function recordGuidedChoice(
+  context: ContextSnapshot,
+  reply: Extract<GuidedReply, { kind: "choices" }>,
+  selectedIds: readonly string[],
+  now: string,
+  retainedCompetitorIds: readonly string[] = [],
+) {
+  const labels = [
+    ...selectedIds.map((id) => reply.options.find((option) => option.id === id)?.label),
+    ...retainedCompetitorIds.map((id) => context.competitors.find((item) => item.id === id)?.name),
+  ].filter(Boolean);
+  const submitted = addUserMessage(context, labels.join("; "), now);
+  return { context: submitted.context, messageId: submitted.event.id };
+}
+
+/**
+ * An answer chosen from Embel's options, saved as the website's Send saves it: the decision is confirmed,
+ * the chosen labels become the person's message, and the next step's proposal waits at `revision`.
+ * Used by the iPhone app's answer route.
+ */
+export function chooseGuidedOptions(
+  context: ContextSnapshot,
+  reply: Extract<GuidedReply, { kind: "choices" }>,
+  optionIds: readonly string[],
+  revision: number,
+  now = new Date().toISOString(),
+): ContextSnapshot {
+  const confirmed = confirmGuidedSelection(context, { turnId: reply.turnId, reply, optionIds: [...optionIds], now });
+  const chosen = recordGuidedChoice(confirmed, reply, optionIds, now);
+  return nextGuidedProposal(chosen.context, revision, chosen.messageId);
+}

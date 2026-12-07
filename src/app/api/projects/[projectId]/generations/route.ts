@@ -1,4 +1,4 @@
-import { assertNotBot } from "@/server/http/bot-protection";
+import { assertNotBotUnlessApp } from "@/server/http/bot-protection";
 import { getAuthenticatedContext } from "@/server/auth/context";
 import { listGenerations, publicRun, startGenerationSchema } from "@/server/engine/runs";
 import { resumeUnstartedRuns, startGeneration, WorkflowStartError } from "@/server/engine/start";
@@ -24,7 +24,7 @@ export async function GET(request: Request, context: RouteContext) {
 
 export async function POST(request: Request, context: RouteContext) {
   try {
-    await assertNotBot();
+    await assertNotBotUnlessApp(request);
     assertMutationOrigin(request);
     const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     const body = await readJson(request, startGenerationSchema, 32_768);

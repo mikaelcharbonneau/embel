@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const doubles = vi.hoisted(() => ({ cookies: vi.fn() }));
-vi.mock("next/headers", () => ({ cookies: doubles.cookies }));
+vi.mock("next/headers", () => ({ cookies: doubles.cookies, headers: async () => new Headers() }));
 import { getVerifiedAccountContext } from "../../src/server/auth/context";
 
 // The person's identity is what this attacks; which workspace a request acts in is covered in tests/server/auth.test.ts.

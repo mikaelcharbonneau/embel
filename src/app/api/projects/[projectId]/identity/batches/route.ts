@@ -1,4 +1,4 @@
-import { assertNotBot } from "@/server/http/bot-protection";
+import { assertNotBotUnlessApp } from "@/server/http/bot-protection";
 import {
   IDENTITY_JOB_MUTATION_MAX_BYTES,
   identityBatchOverviewSchema,
@@ -40,7 +40,7 @@ export async function GET(request: Request, context: { params: Promise<{ project
 
 export async function POST(request: Request, context: { params: Promise<{ projectId: string }> }) {
   try {
-    await assertNotBot();
+    await assertNotBotUnlessApp(request);
     assertMutationOrigin(request);
     const auth = await getAuthenticatedContext({ projectId: (await context.params).projectId });
     noQuery(request);

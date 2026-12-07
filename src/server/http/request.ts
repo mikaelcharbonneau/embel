@@ -2,9 +2,18 @@ import "server-only";
 import type { z } from "zod";
 import { ApiError } from "./errors";
 import { getApplicationOrigin } from "../config";
+import { appAccessToken } from "../auth/app-token";
 
-/** The configured origin is trusted; Host and forwarded headers are not. */
+/**
+ * The configured origin is trusted; Host and forwarded headers are not.
+ *
+ * The check protects the website's cookie session from cross-site forgery. A request from the iPhone app
+ * has no Origin and no cookies: it authenticates with its Bearer token alone (`createRouteAuthClient`
+ * never falls back to cookies when one is sent), and a browser never attaches that header by itself, so
+ * there is nothing to forge and the check does not apply. A malformed Bearer header is refused here.
+ */
 export function assertMutationOrigin(request: Request, allowedOrigin = getApplicationOrigin()): void {
+  if (appAccessToken(request.headers)) return;
   const origin = request.headers.get("origin");
   if (
     !origin ||

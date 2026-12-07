@@ -10,10 +10,11 @@ import {
   type GuidedStage,
   type GuidedTurn,
 } from "@/domain/guided-interview";
-import { validateConversation, type ConversationEvent } from "@/domain/conversation";
-import { contextSnapshotSchema, type ContextSnapshot } from "@/domain/projects";
+import type { ConversationEvent } from "@/domain/conversation";
+import type { ContextSnapshot } from "@/domain/projects";
 import type { StrategyJob, StrategyOperation, StrategyOverview } from "@/domain/strategy-jobs";
 import { strategyAllowance, type StrategyAllowance } from "./account-strategy-client";
+import { addUserMessage, initialGuidedContext, nextGuidedProposal, recordGuidedChoice } from "@/domain/guided-start";
 
 export function guidedAllowance(
   availability: StrategyOverview["availability"] | null | undefined,
@@ -51,46 +52,7 @@ export function guidedTurnResult(
   return { job, reply: parsed.success ? parsed.data : null };
 }
 
-function addUserMessage(context: ContextSnapshot, text: string, now: string) {
-  const event = { id: crypto.randomUUID(), kind: "user_message" as const, text: text.trim(), createdAt: now };
-  return {
-    event,
-    context: contextSnapshotSchema.parse({
-      ...context,
-      intake: {
-        ...context.intake,
-        conversation: validateConversation([...(context.intake.conversation ?? []), event]),
-      },
-    }),
-  };
-}
-
-export function initialGuidedContext(
-  context: ContextSnapshot,
-  revision: number,
-  now = new Date().toISOString(),
-): ContextSnapshot {
-  let next = initializeGuidedInterview(context);
-  const stage = next.intake.guidedInterview!.stage;
-  if (stage === "complete") return next;
-  let message = [...(next.intake.conversation ?? [])].reverse().find((event) => event.kind === "user_message");
-  if (!message) {
-    // Clicking Start research explicitly submits this existing brief; it is not
-    // fabricated assistant history or a backdated historical user exchange.
-    const submitted = addUserMessage(next, next.description, now);
-    next = submitted.context;
-    message = submitted.event;
-  }
-  // Research starts from the saved brief; if that is not the first message, the conversation records it.
-  if (stage === "competitors") next = withStrategyBrief(next);
-  return appendGuidedTurn(next, {
-    id: crypto.randomUUID(),
-    stage,
-    purpose: stage === "competitors" ? "research" : "propose",
-    userMessageId: message.id,
-    inputRevision: revision,
-  });
-}
+export { initialGuidedContext };
 
 export function guidedMessageContext(
   context: ContextSnapshot,
@@ -115,37 +77,7 @@ export function guidedMessageContext(
   });
 }
 
-export function nextGuidedProposal(
-  context: ContextSnapshot,
-  revision: number,
-  userMessageId: string | null,
-): ContextSnapshot {
-  const state = context.intake.guidedInterview;
-  // The optional slogan is proposed for the chosen name, so it waits for one.
-  if (!state || state.stage === "complete" || (state.stage === "slogan" && !context.selectedName)) return context;
-  return appendGuidedTurn(context, {
-    id: crypto.randomUUID(),
-    userMessageId,
-    stage: state.stage,
-    purpose: "propose",
-    inputRevision: revision,
-  });
-}
-
-export function recordGuidedChoice(
-  context: ContextSnapshot,
-  reply: Extract<GuidedReply, { kind: "choices" }>,
-  selectedIds: readonly string[],
-  now: string,
-  retainedCompetitorIds: readonly string[] = [],
-) {
-  const labels = [
-    ...selectedIds.map((id) => reply.options.find((option) => option.id === id)?.label),
-    ...retainedCompetitorIds.map((id) => context.competitors.find((item) => item.id === id)?.name),
-  ].filter(Boolean);
-  const submitted = addUserMessage(context, labels.join("; "), now);
-  return { context: submitted.context, messageId: submitted.event.id };
-}
+export { nextGuidedProposal, recordGuidedChoice };
 
 /** Existing choice answers store the retained names in this display string.
  * Match whole saved names so punctuation inside a brand name stays intact. */
