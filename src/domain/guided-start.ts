@@ -1,5 +1,11 @@
 import { initialConversation, validateConversation } from "./conversation";
-import { appendGuidedTurn, initializeGuidedInterview, withStrategyBrief } from "./guided-interview";
+import {
+  appendGuidedTurn,
+  confirmGuidedSelection,
+  initializeGuidedInterview,
+  withStrategyBrief,
+  type GuidedReply,
+} from "./guided-interview";
 import {
   contextSnapshotSchema,
   createProjectInputSchema,
@@ -67,4 +73,53 @@ export function promptProjectInput(prompt: string, now = new Date().toISOString(
     scope: "complete_brand",
     context: initialGuidedContext(context, 1, now),
   });
+}
+
+export function nextGuidedProposal(
+  context: ContextSnapshot,
+  revision: number,
+  userMessageId: string | null,
+): ContextSnapshot {
+  const state = context.intake.guidedInterview;
+  // The optional slogan is proposed for the chosen name, so it waits for one.
+  if (!state || state.stage === "complete" || (state.stage === "slogan" && !context.selectedName)) return context;
+  return appendGuidedTurn(context, {
+    id: crypto.randomUUID(),
+    userMessageId,
+    stage: state.stage,
+    purpose: "propose",
+    inputRevision: revision,
+  });
+}
+
+export function recordGuidedChoice(
+  context: ContextSnapshot,
+  reply: Extract<GuidedReply, { kind: "choices" }>,
+  selectedIds: readonly string[],
+  now: string,
+  retainedCompetitorIds: readonly string[] = [],
+) {
+  const labels = [
+    ...selectedIds.map((id) => reply.options.find((option) => option.id === id)?.label),
+    ...retainedCompetitorIds.map((id) => context.competitors.find((item) => item.id === id)?.name),
+  ].filter(Boolean);
+  const submitted = addUserMessage(context, labels.join("; "), now);
+  return { context: submitted.context, messageId: submitted.event.id };
+}
+
+/**
+ * An answer chosen from Embel's options, saved as the website's Send saves it: the decision is confirmed,
+ * the chosen labels become the person's message, and the next step's proposal waits at `revision`.
+ * Used by the iPhone app's answer route.
+ */
+export function chooseGuidedOptions(
+  context: ContextSnapshot,
+  reply: Extract<GuidedReply, { kind: "choices" }>,
+  optionIds: readonly string[],
+  revision: number,
+  now = new Date().toISOString(),
+): ContextSnapshot {
+  const confirmed = confirmGuidedSelection(context, { turnId: reply.turnId, reply, optionIds: [...optionIds], now });
+  const chosen = recordGuidedChoice(confirmed, reply, optionIds, now);
+  return nextGuidedProposal(chosen.context, revision, chosen.messageId);
 }

@@ -14,7 +14,7 @@ import type { ConversationEvent } from "@/domain/conversation";
 import type { ContextSnapshot } from "@/domain/projects";
 import type { StrategyJob, StrategyOperation, StrategyOverview } from "@/domain/strategy-jobs";
 import { strategyAllowance, type StrategyAllowance } from "./account-strategy-client";
-import { addUserMessage, initialGuidedContext } from "@/domain/guided-start";
+import { addUserMessage, initialGuidedContext, nextGuidedProposal, recordGuidedChoice } from "@/domain/guided-start";
 
 export function guidedAllowance(
   availability: StrategyOverview["availability"] | null | undefined,
@@ -77,37 +77,7 @@ export function guidedMessageContext(
   });
 }
 
-export function nextGuidedProposal(
-  context: ContextSnapshot,
-  revision: number,
-  userMessageId: string | null,
-): ContextSnapshot {
-  const state = context.intake.guidedInterview;
-  // The optional slogan is proposed for the chosen name, so it waits for one.
-  if (!state || state.stage === "complete" || (state.stage === "slogan" && !context.selectedName)) return context;
-  return appendGuidedTurn(context, {
-    id: crypto.randomUUID(),
-    userMessageId,
-    stage: state.stage,
-    purpose: "propose",
-    inputRevision: revision,
-  });
-}
-
-export function recordGuidedChoice(
-  context: ContextSnapshot,
-  reply: Extract<GuidedReply, { kind: "choices" }>,
-  selectedIds: readonly string[],
-  now: string,
-  retainedCompetitorIds: readonly string[] = [],
-) {
-  const labels = [
-    ...selectedIds.map((id) => reply.options.find((option) => option.id === id)?.label),
-    ...retainedCompetitorIds.map((id) => context.competitors.find((item) => item.id === id)?.name),
-  ].filter(Boolean);
-  const submitted = addUserMessage(context, labels.join("; "), now);
-  return { context: submitted.context, messageId: submitted.event.id };
-}
+export { nextGuidedProposal, recordGuidedChoice };
 
 /** Existing choice answers store the retained names in this display string.
  * Match whole saved names so punctuation inside a brand name stays intact. */

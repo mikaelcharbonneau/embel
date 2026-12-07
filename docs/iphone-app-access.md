@@ -34,6 +34,8 @@ code, so the rules live in one place:
 | Route | What it does |
 |---|---|
 | `POST /api/app/brands` `{ prompt, requestKey }` | Saves a new brand from one prompt exactly as Home does when competitor research can start (`promptProjectInput` in `src/domain/guided-start.ts`; a test compares it with the website's path). It starts no AI work: the app then asks for the research with `POST /api/projects/{id}/generations` `{ kind: "strategy.competitors", idempotencyKey, input: { expectedRevision: 1 } }`, as the project page does. A retry with the same `requestKey` returns the same brand. |
+| `GET /api/app/brands/{id}/conversation` | The brand conversation, assembled on the server from the project and its Strategy runs (`src/server/app/conversation.ts`): the person's messages, each turn with its status (`not_started`, `working`, `failed`, `answered`), Embel's verified reply and the options the person chose, plus the open turn with the `kind`, `inputRevision` and `idempotencyKey` the app sends to `POST /api/projects/{id}/generations` to ask Embel for it. The key is the website's, so the two never start the same step twice. |
+| `POST /api/app/brands/{id}/answers` `{ turnId, optionIds, expectedRevision }` | Saves the person's choice among the open turn's options exactly as the website's Send does (`chooseGuidedOptions` in `src/domain/guided-start.ts`) and opens the next step's proposal at the next revision. The reply is read from the turn's own finished run, never from the request. It starts no AI work. Returns the conversation. |
 
 ## Bot check on routes that start AI work
 
