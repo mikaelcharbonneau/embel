@@ -1,20 +1,20 @@
 import {
   retainedCompetitorAnswerPrefix,
-  appendGuidedTurn,
-  FINISHED_MESSAGE_STAGE,
   guidedReplySchema,
   guidedTurnOperation,
-  initializeGuidedInterview,
-  withStrategyBrief,
   type GuidedReply,
-  type GuidedStage,
   type GuidedTurn,
 } from "@/domain/guided-interview";
 import type { ConversationEvent } from "@/domain/conversation";
 import type { ContextSnapshot } from "@/domain/projects";
 import type { StrategyJob, StrategyOperation, StrategyOverview } from "@/domain/strategy-jobs";
 import { strategyAllowance, type StrategyAllowance } from "./account-strategy-client";
-import { addUserMessage, initialGuidedContext, nextGuidedProposal, recordGuidedChoice } from "@/domain/guided-start";
+import {
+  guidedMessageContext,
+  initialGuidedContext,
+  nextGuidedProposal,
+  recordGuidedChoice,
+} from "@/domain/guided-start";
 
 export function guidedAllowance(
   availability: StrategyOverview["availability"] | null | undefined,
@@ -54,30 +54,7 @@ export function guidedTurnResult(
 
 export { initialGuidedContext };
 
-export function guidedMessageContext(
-  context: ContextSnapshot,
-  text: string,
-  revision: number,
-  now = new Date().toISOString(),
-): ContextSnapshot {
-  const submitted = addUserMessage(context, text, now);
-  let next = initializeGuidedInterview(submitted.context);
-  const state = next.intake.guidedInterview!;
-  // On a finished interview the message is a question or comment: the stage stays complete, so no finished
-  // step closes and no answer is reopened (docs/state-machines.md, J4). Answers change through "Change answer".
-  const stage: GuidedStage = state.stage === "complete" ? FINISHED_MESSAGE_STAGE : state.stage;
-  const first = state.turns.length === 0;
-  if (first && stage === "competitors") next = withStrategyBrief(next);
-  return appendGuidedTurn(next, {
-    id: crypto.randomUUID(),
-    userMessageId: submitted.event.id,
-    stage,
-    purpose: first && stage === "competitors" ? "research" : "message",
-    inputRevision: revision,
-  });
-}
-
-export { nextGuidedProposal, recordGuidedChoice };
+export { guidedMessageContext, nextGuidedProposal, recordGuidedChoice };
 
 /** Existing choice answers store the retained names in this display string.
  * Match whole saved names so punctuation inside a brand name stays intact. */

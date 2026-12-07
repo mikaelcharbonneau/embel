@@ -9,8 +9,13 @@ vi.mock("../../src/server/data/projects", () => ({
 vi.mock("../../src/server/engine/runs", () => ({ listGenerations: mocks.listGenerations }));
 vi.mock("../../src/server/engine/start", () => ({ resumeUnstartedRuns: vi.fn() }));
 
-import { promptProjectInput } from "../../src/domain/guided-start";
-import { answerBrandTurn, brandConversation } from "../../src/server/app/conversation";
+import { guidedMessageContext, promptProjectInput } from "../../src/domain/guided-start";
+import {
+  advanceBrandTurn,
+  answerBrandTurn,
+  brandConversation,
+  sendBrandMessage,
+} from "../../src/server/app/conversation";
 
 const PROJECT = "33333333-3333-4333-8333-333333333333";
 const auth = { userId: "u", workspaceId: "w", client: {} } as never;
@@ -51,6 +56,7 @@ const run = (status: string, outputs: unknown[] = []) => ({
   inputRevision: 1,
   outputs,
 });
+const sendContext = (text: string) => guidedMessageContext(context, text, 2, "2026-12-07T00:01:00.000Z");
 const project = { id: PROJECT, title: "Untitled brand", current_revision: 1, context };
 
 describe("the iPhone app's brand conversation", () => {
@@ -71,6 +77,7 @@ describe("the iPhone app's brand conversation", () => {
       kind: "strategy.competitors",
       inputRevision: 1,
       idempotencyKey: `strategy.engine.v1:${PROJECT}:1:strategy.competitors`,
+      next: "ask",
     });
   });
 
@@ -126,5 +133,79 @@ describe("answering from the iPhone app", () => {
     mocks.listGenerations.mockResolvedValue([run("running")]);
     await expect(answer({})).rejects.toMatchObject({ code: "conflict" });
     expect(mocks.appendProjectRevision).not.toHaveBeenCalled();
+  });
+});
+
+describe("typing a reply from the iPhone app", () => {
+  const answered = run("succeeded", [{ key: "result", output: { guidance: reply } }]);
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.getProject.mockResolvedValue(project);
+    mocks.listGenerations.mockResolvedValue([answered]);
+    mocks.appendProjectRevision.mockResolvedValue({});
+  });
+
+  it("offers the open question's options and says it is the person's turn", async () => {
+    const view = await brandConversation(auth, PROJECT);
+    expect(view.choiceTurnId).toBe(turn.id);
+    expect(view.open).toMatchObject({ turnId: turn.id, next: "reply" });
+  });
+
+  it("saves the typed text as a message turn that asks Embel to read it", async () => {
+    await sendBrandMessage(auth, PROJECT, { text: "  Add Cora too  ", expectedRevision: 1 });
+    const [, saved] = mocks.appendProjectRevision.mock.calls[0]!;
+    expect(saved.context.intake.conversation.at(-1)).toMatchObject({ kind: "user_message", text: "Add Cora too" });
+    expect(saved.context.intake.guidedInterview.turns.at(-1)).toMatchObject({
+      stage: "competitors",
+      purpose: "message",
+      inputRevision: 2,
+    });
+    await expect(sendBrandMessage(auth, PROJECT, { text: "x", expectedRevision: 7 })).rejects.toMatchObject({
+      code: "conflict",
+    });
+  });
+
+  it("advances nothing when Embel's reply leaves the choice to the person, and refuses another turn", async () => {
+    await advanceBrandTurn(auth, PROJECT, { turnId: turn.id, expectedRevision: 1 });
+    expect(mocks.appendProjectRevision).not.toHaveBeenCalled();
+    await expect(
+      advanceBrandTurn(auth, PROJECT, { turnId: "44444444-4444-4444-8444-444444444444", expectedRevision: 1 }),
+    ).rejects.toMatchObject({ code: "conflict" });
+  });
+
+  it("reopens the step Embel redirects to, with a new turn at the next revision", async () => {
+    const message = sendContext("Look at audience instead");
+    const messageTurn = message.intake.guidedInterview!.turns.at(-1)!;
+    mocks.getProject.mockResolvedValue({ ...project, current_revision: 2, context: message });
+    mocks.listGenerations.mockResolvedValue([
+      {
+        id: "run-2",
+        kind: "strategy.reformulate",
+        status: "succeeded",
+        inputRevision: 2,
+        outputs: [
+          {
+            key: "result",
+            output: {
+              guidance: {
+                turnId: messageTurn.id,
+                stage: "competitors",
+                kind: "redirect",
+                message: "Let me look again.",
+                targetStage: "competitors",
+              },
+            },
+          },
+        ],
+      },
+    ]);
+    expect((await brandConversation(auth, PROJECT)).open).toMatchObject({ next: "advance" });
+    await advanceBrandTurn(auth, PROJECT, { turnId: messageTurn.id, expectedRevision: 2 });
+    const [, saved] = mocks.appendProjectRevision.mock.calls[0]!;
+    expect(saved.context.intake.guidedInterview.turns.at(-1)).toMatchObject({
+      stage: "competitors",
+      purpose: "research",
+      inputRevision: 3,
+    });
   });
 });

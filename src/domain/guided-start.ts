@@ -2,9 +2,12 @@ import { initialConversation, validateConversation } from "./conversation";
 import {
   appendGuidedTurn,
   confirmGuidedSelection,
+  FINISHED_MESSAGE_STAGE,
   initializeGuidedInterview,
+  revisitGuidedStage,
   withStrategyBrief,
   type GuidedReply,
+  type GuidedStage,
 } from "./guided-interview";
 import {
   contextSnapshotSchema,
@@ -122,4 +125,57 @@ export function chooseGuidedOptions(
   const confirmed = confirmGuidedSelection(context, { turnId: reply.turnId, reply, optionIds: [...optionIds], now });
   const chosen = recordGuidedChoice(confirmed, reply, optionIds, now);
   return nextGuidedProposal(chosen.context, revision, chosen.messageId);
+}
+
+export function guidedMessageContext(
+  context: ContextSnapshot,
+  text: string,
+  revision: number,
+  now = new Date().toISOString(),
+): ContextSnapshot {
+  const submitted = addUserMessage(context, text, now);
+  let next = initializeGuidedInterview(submitted.context);
+  const state = next.intake.guidedInterview!;
+  // On a finished interview the message is a question or comment: the stage stays complete, so no finished
+  // step closes and no answer is reopened (docs/state-machines.md, J4). Answers change through "Change answer".
+  const stage: GuidedStage = state.stage === "complete" ? FINISHED_MESSAGE_STAGE : state.stage;
+  const first = state.turns.length === 0;
+  if (first && stage === "competitors") next = withStrategyBrief(next);
+  return appendGuidedTurn(next, {
+    id: crypto.randomUUID(),
+    userMessageId: submitted.event.id,
+    stage,
+    purpose: first && stage === "competitors" ? "research" : "message",
+    inputRevision: revision,
+  });
+}
+
+/**
+ * What the conversation does by itself once Embel has replied to a typed message, as the website's
+ * project page does: an accepted answer is confirmed and the next step's proposal opened; a redirect
+ * reopens the step Embel pointed to. Null when the reply needs nothing saved (a question, an answer,
+ * or options to choose from). Used by the iPhone app's advance route.
+ */
+export function advanceAfterReply(
+  context: ContextSnapshot,
+  turn: { id: string; userMessageId: string | null },
+  reply: GuidedReply,
+  revision: number,
+  now = new Date().toISOString(),
+): ContextSnapshot | null {
+  if (reply.kind === "accepted")
+    return nextGuidedProposal(
+      confirmGuidedSelection(context, { turnId: turn.id, reply, now }),
+      revision,
+      turn.userMessageId,
+    );
+  if (reply.kind === "redirect")
+    return appendGuidedTurn(revisitGuidedStage(context, reply.targetStage), {
+      id: crypto.randomUUID(),
+      userMessageId: turn.userMessageId,
+      stage: reply.targetStage,
+      purpose: reply.targetStage === "competitors" ? "research" : "propose",
+      inputRevision: revision,
+    });
+  return null;
 }
