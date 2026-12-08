@@ -82,6 +82,7 @@ export function ProjectsWorkspace({ state = "active" }: { state?: "active" | "de
         ) : (
           <SignedOutEmptyState
             title="Sign in to see your projects"
+            text="Your brands are saved to your account, so you can pick them up on any device."
             fallback={<AccountStatus signedOut="Sign in to see your projects." />}
           />
         )}
@@ -201,10 +202,15 @@ function ProjectsLibrary({ account, state }: { account: VerifiedAccount; state: 
       )}
       {empty ? (
         deleted ? (
-          <EmptyState icon="trash" title="No deleted projects" />
+          <EmptyState
+            icon="trash"
+            title="No deleted projects"
+            text="Projects you delete are kept here, and you can restore them."
+          />
         ) : (
           <EmptyState
             title="No projects yet"
+            text="Each brand you start is saved here. Describe your idea on Home to begin."
             action={
               <ButtonLink variant="primary" href="/" icon="plus">
                 New project

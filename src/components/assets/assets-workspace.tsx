@@ -57,6 +57,7 @@ export function AssetsWorkspace() {
       ) : (
         <SignedOutEmptyState
           title="Sign in to see your library"
+          text="The logos, images and files you make with Embel are kept in your account."
           fallback={<AccountStatus signedOut="Sign in to see your library." />}
         />
       )}
@@ -374,6 +375,7 @@ function OwnedAssetLibrary({ account }: { account: VerifiedAccount }) {
               <EmptyState
                 icon="images"
                 title="Your library is empty"
+                text="Logos, images and files from your brands are kept here. Start a brand to fill it."
                 action={
                   <ButtonLink variant="primary" href="/" icon="plus">
                     New project
