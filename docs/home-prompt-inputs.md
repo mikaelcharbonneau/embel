@@ -39,6 +39,26 @@ _November 24, 2026._ The Home prompt box has two buttons beside Send. Each acts 
 - Code: `attachment-picker.tsx` (button and checks), `home-input-controls.tsx` (`HomeAttachmentChips`,
   `HomeInputControls`), server side unchanged (`src/server/home-attachments`, `/api/home/attachments`).
 
+## Attach from the Library (images button)
+
+Added December 7. Beside the plus, a signed-in person has a second button, "Add from your Library". One press
+opens a dialog listing the pictures made in their brands (the Library's "Everything made" list, grouped by
+brand, newest first; PNG, JPEG and WebP only). Pictures toggle on a press; "Add" puts them in the box as chips.
+
+- A Library picture becomes an ordinary attached file. The browser reads its bytes from the Library (the same
+  owner-checked, hash-verified read the Library page uses for previews) and hands them to the same upload as a
+  file from the device, so the server's checks, the limits (5 files, 10 MB each, 25 MB together) and the reading
+  are unchanged. No server route, database object or generation workflow changed.
+- A WebP is redrawn as PNG in the browser, and a picture over 10 MB as JPEG on white; one that still does not
+  fit is refused with a message. The file is named after its brand and kind ("Kestrel Logo concept.png").
+- The button is on Home and in the brand conversation's reply box. It is absent signed out or while files
+  cannot be added, and off when the box is full.
+- Limits: the picture is copied, not linked (the brand holds its own copy); files that are not pictures (SVG,
+  PDF, ZIP) are not offered; as for every attached image, Logo and Creative direction do not use it yet.
+- Code: `library-attach-dialog.tsx` (the dialog), `library-file.ts` (name and fitting), `attachment-picker.tsx`
+  (the button). Tests: `tests/client/library-attach.test.tsx`. The full-journey browser test does not cover the
+  dialog yet.
+
 ## Attach in the brand conversation
 
 The reply box inside a brand has the same plus button and chips (November 24), at every width and also while it

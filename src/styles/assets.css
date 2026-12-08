@@ -138,3 +138,33 @@
     flex: 1 1 0;
   }
 }
+
+/* Choosing Library pictures to attach (the prompt box and the reply box): brands one under another, small
+   square tiles that toggle, the name under each picture. */
+.library-attach__body {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.library-attach__brand {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.library-attach__grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 640px) {
+  .library-attach__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.library-attach__name {
+  padding: var(--space-2) var(--space-3);
+  font: var(--text-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

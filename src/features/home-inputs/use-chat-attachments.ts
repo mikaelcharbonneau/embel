@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
-import { useOptionalAccountSession } from "@/components/workspace/account-session";
+import { useOptionalAccountSession, type VerifiedAccount } from "@/components/workspace/account-session";
 import { AccountRequestError } from "@/components/workspace/account-api";
 import { createAccountLifecycleClient } from "@/components/workspace/account-lifecycle-client";
 import { boundedAccountRequest } from "@/components/workspace/bounded-account-request";
@@ -36,6 +36,8 @@ export type ChatAttachments = {
   files: DraftAttachment[];
   policy: AttachmentPolicy | null;
   availability: HomeAttachmentAvailability;
+  /** The signed-in account, for choosing pictures from its Library. */
+  account?: VerifiedAccount | null;
   /** Uploading or reading: the reply box holds its text and buttons meanwhile. */
   busy: boolean;
   /** What is happening, for the reply box's status line. */
@@ -258,6 +260,7 @@ export function useChatAttachments(projectId: string): ChatAttachments {
     })),
     policy,
     availability,
+    account,
     busy,
     status: phase === "uploading" ? "Adding your files…" : phase === "reading" ? "Embel is reading your files…" : null,
     error,

@@ -318,6 +318,7 @@ export function WorkspaceReplyBox({
               availability={attach.availability}
               busy={held || readOnly || Boolean(working)}
               onAdd={attach.add}
+              account={attach.account}
               size="sm"
             />
           )}
