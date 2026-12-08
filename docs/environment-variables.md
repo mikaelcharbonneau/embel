@@ -44,6 +44,7 @@ also be 24.x.
 | `FLUID_CLOUDFLARE_CHECKS_ENABLED`, `FLUID_CLOUDFLARE_ACCOUNT_ID`, `FLUID_CLOUDFLARE_API_TOKEN` | Cloudflare registrar check. Needs all three. | Off |
 | `FLUID_YOUTUBE_CHECKS_ENABLED`, `FLUID_YOUTUBE_API_KEY` | YouTube handle check. Needs both. | Off |
 | `FLUID_EUIPO_CHECKS_ENABLED`, `FLUID_EUIPO_CLIENT_ID`, `FLUID_EUIPO_CLIENT_SECRET` | EUIPO trademark search. Needs all three. | Off |
+| `UNSPLASH_ACCESS_KEY` | Server-only Unsplash Access Key for the Stock tab of "Create a custom style". Demo keys allow 50 requests an hour; apply for production access before launch. | Off (Stock search answers 503) |
 | `EMBEL_SOURCE_REVISION` | A 40-character git commit hash, reported by the health endpoint when `VERCEL_GIT_COMMIT_SHA` is not available. | `unknown` |
 
 ## Set by the platform (do not set by hand)

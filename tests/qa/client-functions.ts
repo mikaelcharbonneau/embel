@@ -256,4 +256,9 @@ export const userFunctions = new Set([
   // workspace (require_member(p_workspace_id, true): anyone else, member or not, gets not_found).
   // Returns only that workspace's id and its owner's, that is the caller's, email; changes nothing.
   "public.authorize_workspace_billing(uuid)",
+  // 20261208150000_custom_styles: a member starts, saves and deletes the workspace's styles
+  // (fluid_private.require_member / style_for_write; anyone else gets not_found).
+  "public.create_style(uuid, uuid)",
+  "public.save_style_changes(uuid, bigint, jsonb)",
+  "public.delete_style(uuid)",
 ]);
