@@ -12,6 +12,7 @@ import {
 import {
   contextSnapshotSchema,
   createProjectInputSchema,
+  UNTITLED_BRAND_TITLE,
   type ContextSnapshot,
   type CreateProjectInput,
 } from "./projects";
@@ -72,7 +73,7 @@ export function promptProjectInput(prompt: string, now = new Date().toISOString(
     intake: { step: "competitors", example: false, conversation: initialConversation(description, now) },
   });
   return createProjectInputSchema.parse({
-    title: "Untitled brand",
+    title: UNTITLED_BRAND_TITLE,
     scope: "complete_brand",
     context: initialGuidedContext(context, 1, now),
   });

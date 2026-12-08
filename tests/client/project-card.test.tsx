@@ -182,6 +182,31 @@ describe("shared Home and Projects card", () => {
     expect(host.querySelector("article")?.hasAttribute("aria-busy")).toBe(false);
   });
 
+  it("shows the opening of the idea in the picture area while the brand has no name", async () => {
+    const description = `A pediatric dental clinic in Halifax   for anxious kids.\n\n${"Calm visits, weekend hours. ".repeat(20)}`;
+    mock.project.mockResolvedValue({ project: { ...project(), context: { selectedName: null, description } } });
+    mock.read.mockResolvedValue({ name: null, receipt: null });
+    await render();
+    expect(host.querySelector('[data-project-preview="placeholder"]')).toBeNull();
+    const idea = host.querySelector('[data-project-preview="idea"]')!.textContent!;
+    // One line of the person's own words, cut at a word and never the whole brief.
+    expect(idea.startsWith("A pediatric dental clinic in Halifax for anxious kids. Calm visits")).toBe(true);
+    expect(idea.endsWith("…")).toBe(true);
+    expect(idea.length).toBeLessThanOrEqual(241);
+    // The title still says what the brand is called: nothing yet.
+    expect(host.querySelector("h2")?.textContent).toBe("Untitled brand");
+  });
+
+  it("keeps a named or titled brand's name in the picture area, not its idea", async () => {
+    mock.project.mockResolvedValue({
+      project: { ...project(), title: "Bike repair, Montreal", context: { selectedName: null, description: "Bikes" } },
+    });
+    mock.read.mockResolvedValue({ name: null, receipt: null });
+    await render({ ...project(), title: "Bike repair, Montreal" });
+    expect(host.querySelector('[data-project-preview="idea"]')).toBeNull();
+    expect(host.querySelector('[data-project-preview="placeholder"]')?.textContent).toBe("Bike repair, Montreal");
+  });
+
   it("gives its actions the name it shows", async () => {
     const actions = vi.fn((name: string) => <button type="button">{`Project options for ${name}`}</button>);
     await act(async () => root.render(<ProjectCard project={project()} account={account} actions={actions} />));

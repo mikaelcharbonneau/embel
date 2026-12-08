@@ -26,8 +26,16 @@ export type StepReply = {
   sendLabel: string;
   /** Send is available. False before a choice is made, while a choice saves, or while Embel works. */
   canSend: boolean;
-  /** Whether typed text is used. Concepts take no note today (the request has no field for one), so it is false then. */
+  /** Whether typed text is used now. Concepts take no note today (the request has no field for one), so it is false then. */
   acceptsText: boolean;
+  /**
+   * Typed text belongs to this step (a change to the chosen result) even while it can't be sent: the reply box keeps
+   * it, with `textStatus` beside it, instead of sending it to Embel as a message. Only meaningful without
+   * `acceptsText`.
+   */
+  holdsText?: boolean;
+  /** Why a typed change can't be sent yet ("Saving your choice…"); empty when the chat already says it (no credits). */
+  textStatus?: string;
   /**
    * The account has 0 credits and Send would start paid work: the step marks it in place (D-014) and Send stays
    * unavailable. The server still admits or refuses every request.

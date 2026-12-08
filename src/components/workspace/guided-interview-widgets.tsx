@@ -154,7 +154,8 @@ export function GuidedChoices({
   // A badge on every card says nothing; it marks recommendations only among others.
   const markRecommended = options.some((option) => !option.recommended);
   const competitors = reply.stage === "competitors";
-  const most = competitors ? COMPETITOR_LIMIT : options.length;
+  // The count is of the cards shown; the most competitors kept is said only once there are more cards than that.
+  const capped = competitors && options.length > COMPETITOR_LIMIT;
 
   function select(optionId: string, checked: boolean) {
     if (disabled) return;
@@ -186,7 +187,9 @@ export function GuidedChoices({
         </div>
         {!single && options.length > 0 && (
           <span className="reply-question__meta">
-            {selected.length} of {most} selected
+            {capped
+              ? `${selected.length} selected · up to ${COMPETITOR_LIMIT}`
+              : `${selected.length} of ${options.length} selected`}
           </span>
         )}
       </div>

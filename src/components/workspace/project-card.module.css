@@ -36,6 +36,25 @@
   color: var(--color-text);
 }
 
+/* No name yet: the opening of the brief, as a quiet note at the top left of the picture area. */
+.ideaMedia.ideaMedia {
+  place-items: start;
+  align-content: start;
+  padding: var(--space-5) var(--space-6);
+}
+.idea {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  /* The clamp draws the ellipsis; the height keeps a fifth line from showing below it. */
+  max-height: 4lh;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font: var(--text-body);
+  color: var(--color-text-muted);
+}
+
 /* The name and the options button share the first row; the button sits above the card's link. */
 .row {
   display: flex;

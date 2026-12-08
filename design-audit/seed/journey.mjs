@@ -74,6 +74,8 @@ const nextStep = {
 async function pick(page, groupName, role, label) {
   const group = question(page, groupName);
   await expect(group).toBeVisible({ timeout: GENERATION });
+  // A single choice (radio) answers in one click and moves on; a multi-choice question uses Send.
+  if (role === "radio") return group.getByRole(role, { name: label, exact: true }).click();
   await group.getByRole(role, { name: label, exact: true }).check();
   await sendNext(page, nextStep[groupName]);
 }
@@ -102,8 +104,7 @@ async function voice(page, b) {
   await page
     .getByRole("radiogroup", { name: "Name directness", exact: true })
     .getByRole("radio", { name: /^Explore all /u })
-    .check();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+    .click();
   await expect(
     page.getByRole("heading", { name: "Any length limits or text to include or avoid?", exact: true }),
   ).toBeVisible();
@@ -128,10 +129,14 @@ async function voice(page, b) {
 
   const slogan = question(page, "Which slogan do you like?");
   await expect(slogan).toBeVisible({ timeout: GENERATION });
-  if (b.skipSlogan) await page.getByRole("button", { name: "Skip for now", exact: true }).click();
+  // Send with nothing typed or chosen skips the slogan.
+  if (b.skipSlogan)
+    await page
+      .getByRole("form", { name: "Reply", exact: true })
+      .getByRole("button", { name: "Skip the slogan" })
+      .click();
   else {
-    await slogan.getByRole("radio", { name: b.slogans[0], exact: true }).check();
-    await sendNext(page, "Continue to Identity");
+    await slogan.getByRole("radio", { name: b.slogans[0], exact: true }).click();
   }
   await expect(page.getByRole("article", { name: "Inspiration gallery", exact: true })).toBeVisible({
     timeout: GENERATION,

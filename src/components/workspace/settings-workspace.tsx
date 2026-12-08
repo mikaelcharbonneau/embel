@@ -27,7 +27,9 @@ const isCategory = (value: unknown): value is Category => categories.some(([id])
 
 export function SettingsWorkspace() {
   const [category, setCategory] = useState<Category>("account");
+  // Usage mounts the first time it shows, however it was opened (its tab, a link or a request), and stays mounted.
   const [usageVisited, setUsageVisited] = useState(false);
+  if (category === "usage" && !usageVisited) setUsageVisited(true);
   const requested = useSettingsTabRequest();
   const [handled, setHandled] = useState(0);
   if (requested && requested.serial !== handled) {
@@ -43,12 +45,8 @@ export function SettingsWorkspace() {
     if (isCategory(tab)) queueMicrotask(() => setCategory(tab));
   }, []);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  function selectCategory(next: Category) {
-    if (next === "usage") setUsageVisited(true);
-    setCategory(next);
-  }
   function activate(index: number) {
-    selectCategory(categories[index]![0]);
+    setCategory(categories[index]![0]);
     tabs.current[index]?.focus();
   }
   return (
@@ -70,7 +68,7 @@ export function SettingsWorkspace() {
             aria-controls={`settings-panel-${id}`}
             aria-selected={category === id}
             tabIndex={category === id ? 0 : -1}
-            onClick={() => selectCategory(id)}
+            onClick={() => setCategory(id)}
             onKeyDown={(event) => {
               const next =
                 event.key === "ArrowRight"

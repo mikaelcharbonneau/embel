@@ -10,8 +10,14 @@
   outline: none;
   box-shadow: none;
 }
+/* The buttons are centred on the title and do not make the header taller than the title, so "Projects" sits exactly
+   where every other page's title sits. */
+.projects-heading {
+  align-items: center;
+}
 .projects-heading .e-cluster {
   gap: var(--space-4);
+  margin-block: calc((32px - var(--button-height)) / 2);
 }
 
 /* Search fills the row; Sort sits at its end. */

@@ -6,6 +6,7 @@ import { MediaFrame } from "@/components/ui/media-frame";
 import { Skeleton } from "@/components/ui/feedback";
 import { JOURNEY, projectJourneyMark, type JourneyNext } from "@/domain/journey";
 import { projectStrategyHref } from "@/domain/project-handoff";
+import { UNTITLED_BRAND_TITLE } from "@/domain/projects";
 import { useAccountSession, type VerifiedAccount } from "./account-session";
 import { needsStrategyRecovery } from "./account-draft-memory";
 import type { LifecycleProject } from "./project-deletion-client";
@@ -156,6 +157,11 @@ export function ProjectCard({
   ) : preview?.status === "unavailable" ? (
     <div className="e-card__media" data-project-preview="unavailable">
       <MediaFrame state="failed" failedText="Preview unavailable" className={styles.fill} />
+    </div>
+  ) : !preview?.displayName && project.title === UNTITLED_BRAND_TITLE && preview?.idea ? (
+    // No name yet: the opening of the idea tells this brand from the other unnamed ones.
+    <div className={`e-card__media ${styles.ideaMedia}`} data-project-preview="idea">
+      <p className={styles.idea}>{preview.idea}</p>
     </div>
   ) : (
     <div className="e-card__media" data-project-preview="placeholder">

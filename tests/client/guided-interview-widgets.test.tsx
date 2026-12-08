@@ -139,13 +139,22 @@ describe("guided interview choice controls", () => {
     expect(host.textContent).not.toContain(competitor.recommendationReason);
     expect(host.querySelector<HTMLInputElement>("input")?.checked).toBe(false);
     expect(continueButton()).toBeUndefined();
-    // The question is attached to the reply box: its title, a hint and how many are chosen of the most kept.
+    // The question is attached to the reply box: its title, a hint and how many of the cards shown are chosen.
     expect(host.querySelector(".reply-question__title")!.textContent).toBe("Which brands belong in your comparison?");
     expect(host.querySelector(".reply-question__hint")!.textContent).toBe("Choose any that apply, or add your own.");
-    expect(host.querySelector(".reply-question__meta")!.textContent).toBe("0 of 20 selected");
+    expect(host.querySelector(".reply-question__meta")!.textContent).toBe("0 of 2 selected");
     expect(host.querySelector(".reply-question__body fieldset")).not.toBeNull();
     expect(onSelectionChange).not.toHaveBeenCalled();
     expect(host.querySelector("textarea")).toBeNull();
+  });
+
+  it("says the most competitors kept only once there are more cards than that", async () => {
+    const more = Array.from({ length: 21 }, (_, index): GuidedOption => {
+      const id = `33333333-3333-4333-8333-${String(index).padStart(12, "0")}`;
+      return { ...competitor, id, label: `Studio ${index}`, payload: { ...competitor.payload, id } };
+    });
+    await render(choices(competitor, more), { selectedIds: [competitorId] });
+    expect(host.querySelector(".reply-question__meta")!.textContent).toBe("1 selected · up to 20");
   });
 
   it("leaves out the badge when every card is recommended, and keeps competitor cards to their description", async () => {

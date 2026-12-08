@@ -378,7 +378,7 @@ function OwnedAssetLibrary({ account }: { account: VerifiedAccount }) {
                 text="Logos, images and files from your brands are kept here. Start a brand to fill it."
                 action={
                   <ButtonLink variant="primary" href="/" icon="plus">
-                    New project
+                    New brand
                   </ButtonLink>
                 }
               />

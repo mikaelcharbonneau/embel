@@ -77,8 +77,8 @@ Logs: `design-audit/.logs/next.log` (app) and `design-audit/.logs/stand-in-ai.lo
 `node design-audit/seed/verify.mjs` (with the server up) re-checks every account and seeded state
 without changing anything. It saves a screenshot of each screen to `design-audit/.logs/verify/`.
 
-Runtime note: the project pins Node 24 (`.nvmrc`). This machine's shell has Node 22.22.2, which
-everything here was run with.
+Runtime note: the project pins Node 24 (`.nvmrc`). The November passes ran with Node 22.22.2; the
+December 8 pass ran with Node 24.
 
 ### Production build (for performance passes)
 
@@ -113,9 +113,9 @@ They stay the same across reseeds.
 
 | Brand | Stage | What you see |
 | --- | --- | --- |
-| Spokesmith (card shows "Untitled brand") | Strategy: research done | Long brief; three researched competitors with sources, none chosen yet |
-| Little Lighthouse Dental (card shows "Untitled brand") | Strategy done | Competitors, audience and positioning chosen; the Personality question is open |
-| Northern Lights Community Physiotherapy and Sports Rehabilitation Collective | Voice done | 76-character name chosen, slogan skipped ("Skip for now"); Inspiration gallery open |
+| Spokesmith (card shows "Untitled brand" and the opening of its brief) | Strategy: research done | Long brief; three researched competitors with sources, none chosen yet |
+| Little Lighthouse Dental (card shows "Untitled brand" and the opening of its brief) | Strategy done | Competitors, audience and positioning chosen; the Personality question is open |
+| Northern Lights Community Physiotherapy and Sports Rehabilitation Collective | Voice done | 76-character name chosen, slogan skipped ("Skip the slogan"); Inspiration gallery open |
 | Fromagerie Bérénice Côté | Inspiration chosen | One liked brand plus an uploaded image ("2 liked · Next: Logo"). Continue opens the Logo step (logo types and "Explore six concepts"); the app reopens a brand here until logo work starts |
 | Quill | Logos generated | Six concepts, none chosen |
 | Tidewater Kayak Tours | **Failed generation** | "4 of 6 concepts ready" and "Retry 2 failed concepts" (two images refused) |
@@ -281,9 +281,10 @@ node design-audit/seed/seed.mjs
 ```
 
 This deletes the three audit accounts (only those, matched by their exact addresses) and everything
-they own: rows, files and logins. It then rebuilds them by driving the real app with the stand-in AI.
-It takes about 3 minutes, needs nothing else serving port 3105 (stop `serve.mjs` first) and ends with a
-table of brands and their states. Missing showcase images are **not** generated unless you pass
+they own: the workspaces they own first (since December 2 brands, credits and the plan belong to a
+workspace), then their own rows, files and logins. It then rebuilds them by driving the real app with
+the stand-in AI. It takes about 7 minutes, needs nothing else serving port 3105 (stop `serve.mjs`
+first) and ends with a table of brands and their states. Missing showcase images are **not** generated unless you pass
 `--real-images`; that costs money and needs the owner's approval.
 
 What the seed changes beyond the three accounts, all in the local database only:

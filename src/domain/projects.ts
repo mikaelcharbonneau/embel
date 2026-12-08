@@ -245,6 +245,9 @@ export const contextSnapshotSchema = z
   });
 export type ContextSnapshot = z.infer<typeof contextSnapshotSchema>;
 
+/** The title a brand is saved with until it has a name. */
+export const UNTITLED_BRAND_TITLE = "Untitled brand";
+
 /** The name people see for a project on cards, lists and the project bar: the name they gave it with Rename, else
  * the chosen brand name, else nothing (callers fall back to the saved title). Exports and the brand kit keep using
  * the chosen brand name. */

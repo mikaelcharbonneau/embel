@@ -1552,6 +1552,7 @@ export function AccountGuidedInterview({
     (view === "logo" && stepResultsShown)
       ? "panel"
       : "question";
+  // The panel names the step; a finished brand's own heading says "Your brand" beneath it.
   const workTitle =
     view === "naming"
       ? "Names"
@@ -1561,7 +1562,7 @@ export function AccountGuidedInterview({
           ? "Logo concepts"
           : view === "directions"
             ? brandShown
-              ? "Your brand"
+              ? "Creative direction"
               : "Creative directions"
             : undefined;
 
@@ -1674,7 +1675,7 @@ export function AccountGuidedInterview({
         placeholder={
           identityShown
             ? // Only a step that takes typed text can change something; otherwise the text is a question to Embel.
-              action?.onSendText
+              action?.onSendText || action?.textHeld !== undefined
               ? "Describe a change, or press Send to continue…"
               : "Ask a question, or press Send to continue…"
             : "Reply in your own words, or ask a question…"

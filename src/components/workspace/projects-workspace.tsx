@@ -55,7 +55,7 @@ function ProjectsHeading({
             </ButtonLink>
             {showNew && (
               <ButtonLink variant="primary" href="/" icon="plus">
-                New project
+                New brand
               </ButtonLink>
             )}
           </>
@@ -213,7 +213,7 @@ function ProjectsLibrary({ account, state }: { account: VerifiedAccount; state: 
             text="Each brand you start is saved here. Describe your idea on Home to begin."
             action={
               <ButtonLink variant="primary" href="/" icon="plus">
-                New project
+                New brand
               </ButtonLink>
             }
           />
