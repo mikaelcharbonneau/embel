@@ -95,6 +95,11 @@
 
 /* The quiet footer under every page except Home and an open project. */
 .site-footer {
+  /* On a page shorter than the window the footer rests at the bottom instead of right under the content: the page
+     area (#main-content) is the scroll container, so a sticky offset of its full height pushes the footer down as far
+     as the page area allows. On a longer page it simply follows the content. */
+  position: sticky;
+  top: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

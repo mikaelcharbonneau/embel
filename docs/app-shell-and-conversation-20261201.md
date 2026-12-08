@@ -33,6 +33,12 @@ right and this page says why.
 - **Styles** (December 8): a fourth page after Library, at `/styles`: a gallery of style cards and a card to
   create a custom style. Interface only for now, with one placeholder style; nothing is read or saved. Code:
   `src/components/styles/`.
+- **Page footer** (December 8): the legal links rest at the bottom of the window on a short page and
+  follow the content on a long one. Home and a brand's conversation have none.
+- **Brand cards** (December 8): until a brand has a name, its card on Home and Projects shows the
+  opening of the idea the person typed (up to four lines) where the logo or name would be, so unnamed
+  brands can be told apart; the title stays "Untitled brand". Buttons that start a brand say **New
+  brand**, as the sidebar does.
 - **Not built yet:** a Tools page (left out until there is something real behind it). The sidebar has
   a place reserved for it, and nothing is shown for it meanwhile.
 - Code: `src/components/workspace/app-shell.tsx`, `src/components/journey/app-sidebar.tsx`,

@@ -82,7 +82,7 @@ test("Projects: account cards keep their name and destination, and search only h
       .getByRole("link", { name: "Projects", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   await closeSidebar(page);
-  await expect(page.getByRole("link", { name: "New project", exact: true })).toHaveAttribute("href", "/");
+  await expect(page.locator("main").getByRole("link", { name: "New brand", exact: true })).toHaveAttribute("href", "/");
   // Projects and Home share one card: a preview, the name and its link. Newest first.
   const first = page.locator(".project-card").first();
   await expect(first).toContainText("Forma");
@@ -113,7 +113,7 @@ test("Projects: an empty account shows no toolbar and one way to start a project
   await expect(page.getByRole("heading", { name: "No projects yet", exact: true })).toBeVisible();
   await expect(page.locator(".projects-toolbar")).toHaveCount(0);
   await expect(page.locator(".project-card")).toHaveCount(0);
-  const start = page.getByRole("link", { name: "New project", exact: true });
+  const start = page.locator("main").getByRole("link", { name: "New brand", exact: true });
   await expect(start).toHaveCount(1);
   await start.click();
   await expect(page).toHaveURL(/\/$/);

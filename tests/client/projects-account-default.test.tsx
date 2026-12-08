@@ -135,10 +135,10 @@ describe("account projects and explicit legacy recovery", () => {
     expect(grid.querySelectorAll(".project-card-skeleton")).toHaveLength(6);
     expect(grid.querySelector('[role="status"]')?.textContent).toBe("Loading your projects…");
     expect(host.querySelector(".project-card")).toBeNull();
-    // Deleted projects is a quiet action beside the one primary action, New project.
+    // Deleted projects is a quiet action beside the one primary action, New brand.
     const deleted = host.querySelector('a[href="/brands?state=deleted"]')!;
     expect(deleted.className).toContain("e-button--quiet");
-    const newProject = [...host.querySelectorAll("a")].find((link) => link.textContent?.startsWith("New project"));
+    const newProject = [...host.querySelectorAll("a")].find((link) => link.textContent?.startsWith("New brand"));
     expect(newProject?.getAttribute("href")).toBe("/");
     expect(newProject?.className).toContain("e-button--primary");
     await act(async () => {

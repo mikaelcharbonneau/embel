@@ -121,6 +121,10 @@
   padding-top: var(--space-2);
   border-top: 1px solid var(--color-border);
 }
+/* Nothing to show (signed out, on the sign-in and account pages themselves): no divider left on its own. */
+.foot:empty {
+  border-top: 0;
+}
 .primary {
   width: 100%;
   margin-top: var(--space-1);

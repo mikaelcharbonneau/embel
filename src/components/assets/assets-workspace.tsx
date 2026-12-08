@@ -376,7 +376,7 @@ function OwnedAssetLibrary({ account }: { account: VerifiedAccount }) {
                 title="Your library is empty"
                 action={
                   <ButtonLink variant="primary" href="/" icon="plus">
-                    New project
+                    New brand
                   </ButtonLink>
                 }
               />

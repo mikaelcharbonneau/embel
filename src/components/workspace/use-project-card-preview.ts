@@ -36,12 +36,23 @@ async function withPreviewSlot(signal: AbortSignal, read: () => Promise<void>) {
   }
 }
 
+/** The first words of a brief, on one line: enough for the card's few lines, never the whole brief. */
+export function ideaExcerpt(description: string | null | undefined) {
+  const text = (description ?? "").replace(/\s+/gu, " ").trim();
+  if (!text) return null;
+  if (text.length <= 240) return text;
+  const cut = text.slice(0, 240);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 200)).trimEnd()}…`;
+}
+
 /** `settled` marks the end of this card's reads, including a failed or timed-out read. */
 type PreviewState = {
   identity: string;
   name: string | null;
   /** The project's visible name from its saved revision (Rename, else the chosen brand name). */
   displayName: string | null;
+  /** The opening of the idea the person described, which tells unnamed brands apart. */
+  idea: string | null;
   url: string | null;
   action: ProjectAction | null;
   status: "loading" | "ready" | "unavailable";
@@ -93,6 +104,7 @@ export function useProjectCardPreview(
       identity,
       name: null,
       displayName: null,
+      idea: null,
       action: null,
       url: null,
       status: "loading",
@@ -135,7 +147,7 @@ export function useProjectCardPreview(
         if (!live()) return;
         if (project.id !== projectId || project.owner_id !== workspaceId || project.current_revision !== revision)
           throw new AccountRequestError(409);
-        publish({ displayName: contextDisplayName(project.context) });
+        publish({ displayName: contextDisplayName(project.context), idea: ideaExcerpt(project.context.description) });
         const progress = await readProjectVisualState(project, clients.logo, controller.signal);
         if (!live()) return;
         // A broken thumbnail must not hide the next step, and a slow progress

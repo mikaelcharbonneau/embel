@@ -541,9 +541,9 @@
   outline: 2px solid var(--color-text);
   outline-offset: 3px;
 }
-/* The toolbar follows the gallery's own width (the chat beside it takes part of the window): when the views, search
-   and categories no longer fit on one line, the search takes a line of its own. */
-@container inspiration (max-width: 860px) {
+/* The toolbar follows the gallery's own width (the chat beside it takes part of the window): when the views, the
+   search with its whole hint and the categories no longer fit on one line, the search takes a line of its own. */
+@container inspiration (max-width: 900px) {
   .inspiration-toolbar {
     grid-template-columns: 1fr auto;
     gap: var(--space-3);
@@ -634,7 +634,11 @@
   margin: 0;
   padding: 0;
 }
-/* In the workspace the gallery fills the work area's full width, as on Pinterest; the work area has its own padding. */
+/* In the workspace the gallery fills the work area's full width, as on Pinterest; the work area has its own padding
+   and its panel's background, as every other step's results do. */
+.inspiration-workspace.inspiration-in-workspace {
+  background: transparent;
+}
 .inspiration-in-workspace .inspiration-browse {
   max-width: none;
   padding: 0;

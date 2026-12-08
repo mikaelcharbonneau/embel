@@ -273,7 +273,7 @@ describe("the question attached to the reply box", () => {
     expect(group.closest(".reply-question")!.querySelector(".reply-question__title")!.textContent).toBe(
       "Which competitors should we keep in mind?",
     );
-    expect(dock().querySelector(".reply-question__meta")!.textContent).toBe("0 of 20 selected");
+    expect(dock().querySelector(".reply-question__meta")!.textContent).toBe("0 of 2 selected");
     expect(
       [...dock().querySelectorAll(".reply-question__foot button")]
         .filter((item) => !item.closest("[hidden]"))
@@ -289,7 +289,7 @@ describe("the question attached to the reply box", () => {
     await act(async () => option("First Studio").click());
     await act(async () => option("Second Studio").click());
     expect(saveContext).not.toHaveBeenCalled();
-    expect(dock().querySelector(".reply-question__meta")!.textContent).toBe("2 of 20 selected");
+    expect(dock().querySelector(".reply-question__meta")!.textContent).toBe("2 of 2 selected");
     expect(send()!.getAttribute("aria-label")).toBe("Continue to Audience");
     holdSaves();
     await act(async () => send()!.click());

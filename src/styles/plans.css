@@ -122,6 +122,7 @@
 }
 .plans-footnote {
   margin: 0;
+  max-width: var(--measure);
   color: var(--color-text-muted);
   font: var(--text-small);
 }

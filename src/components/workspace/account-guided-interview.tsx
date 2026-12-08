@@ -1536,6 +1536,7 @@ export function AccountGuidedInterview({
     (view === "logo" && stepResultsShown)
       ? "panel"
       : "question";
+  // The panel names the step; a finished brand's own heading says "Your brand" beneath it.
   const workTitle =
     view === "naming"
       ? "Names"
@@ -1545,7 +1546,7 @@ export function AccountGuidedInterview({
           ? "Logo concepts"
           : view === "directions"
             ? brandShown
-              ? "Your brand"
+              ? "Creative direction"
               : "Creative directions"
             : undefined;
 
