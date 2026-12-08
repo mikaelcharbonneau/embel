@@ -77,8 +77,15 @@ const reviewedEngineTables = [
   ["generation_runs", true],
   ["generation_outputs", true],
 ] as const;
+// 20261208150000_custom_styles: members read their workspace's styles and boards; every write
+// goes through the style functions.
+const reviewedStyleTables = [
+  ["styles", true],
+  ["style_board_items", true],
+] as const;
 const reviewedReadOnlyTables = [
   ...reviewedLogoAndHomeTables,
+  ...reviewedStyleTables,
   ...reviewedWorkflowTables,
   ...reviewedAccountNamesTables,
   ...reviewedEngineTables,

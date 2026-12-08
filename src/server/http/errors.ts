@@ -64,7 +64,11 @@ export type ApiErrorCode =
   | "workspace_limit"
   | "first_workspace"
   | "workspace_deletion_incomplete"
-  | "workspace_has_members";
+  | "workspace_has_members"
+  | "stock_rate_limited"
+  | "style_changed"
+  | "style_full"
+  | "style_limit";
 
 const failures = {
   unauthenticated: [401, "Sign in to continue."],
@@ -148,6 +152,11 @@ const failures = {
     409,
     "You own a workspace that other people use. Transfer it or remove them before deleting your account.",
   ],
+  // Unsplash answered that this hour's requests are used up (docs/environment-variables.md: UNSPLASH_ACCESS_KEY).
+  stock_rate_limited: [429, "Stock photos are busy right now. Try again in a few minutes."],
+  style_changed: [409, "This style changed in another window. Reload it to see the latest version."],
+  style_full: [409, "A moodboard holds up to 30 images. Remove one to add another."],
+  style_limit: [409, "This workspace has 500 styles, the most it can hold. Delete one to make another."],
 } as const;
 
 export class ApiError extends Error {
