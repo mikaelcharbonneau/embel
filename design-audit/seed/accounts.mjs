@@ -59,55 +59,77 @@ async function findUser(admin, email) {
   }
 }
 
-/** Deletes one audit account and everything it owns, the way Settings → Delete account does. */
+/**
+ * Deletes one audit account and everything it owns, the way Settings → Delete account does: first
+ * each workspace the account owns (as the app's workspace deletion does), then the account itself.
+ * Since December 2 every brand, run, file and credit belongs to a workspace, and new accounts get a
+ * workspace with its own id; the account purge refuses while such a workspace remains.
+ */
 export async function resetAccount(stack, email) {
   if (!/^audit-[a-z]+@example\.test$/u.test(email)) throw new Error(`Refusing to reset a non-audit account: ${email}`);
   const admin = adminClient(stack);
   const user = await findUser(admin, email);
   if (!user) return false;
-  const owner = user.id;
+  const person = user.id;
   const call = async (fn, args) => {
     const { data, error } = await admin.rpc(fn, args);
     if (error) throw new Error(`${fn}: ${error.message}`);
     return data;
   };
-  // Stop anything still running for the account first (the stand-in answers quickly anyway).
-  await withDatabase(stack, (db) =>
-    db.query(
-      "update public.generation_runs set cancel_requested_at = coalesce(cancel_requested_at, now()) where owner_id = $1 and status in ('queued','running')",
-      [owner],
-    ),
-  );
-  await call("account_deletion_begin", { p_owner: owner });
-  // Known app issue (November 11): the purge alone is refused (account_purge_blocked) for any
-  // account that chose a name, because name_candidates -> name_selections -> naming_sessions
-  // (current_selection_id) -> name_candidates form a foreign-key cycle. Clearing the session's
-  // current selection in the same transaction breaks the cycle; the purge then deletes it all.
-  await withDatabase(stack, async (db) => {
-    await db.query("begin");
-    try {
-      await db.query(
-        "update public.naming_sessions set current_selection_id = null where owner_id = $1 and current_selection_id is not null",
-        [owner],
-      );
-      await db.query("select public.account_deletion_purge($1)", [owner]);
-      await db.query("commit");
-    } catch (error) {
-      await db.query("rollback");
-      throw new Error(`account_deletion_purge for ${email}: ${error.message} ${error.detail ?? ""}`);
+  const removeFiles = async (owner) => {
+    for (;;) {
+      const paths = await call("account_storage_objects", { p_owner: owner, p_limit: 100 });
+      if (!paths?.length) break;
+      const { error } = await admin.storage.from(BUCKET).remove(paths);
+      if (error) throw new Error(`storage remove: ${error.message}`);
+      await call("account_deletion_files_removed", { p_owner: owner, p_count: paths.length });
     }
+  };
+  const workspaces = await withDatabase(stack, async (db) => {
+    const { rows } = await db.query(
+      "select workspace_id from public.workspace_members where user_id = $1 and role = 'owner'",
+      [person],
+    );
+    const ids = rows.map((row) => row.workspace_id);
+    // Stop anything still running in them first (the stand-in answers quickly anyway).
+    await db.query(
+      "update public.generation_runs set cancel_requested_at = coalesce(cancel_requested_at, now()) where owner_id = any($1::uuid[]) and status in ('queued','running')",
+      [[person, ...ids]],
+    );
+    // Known app issue (November 11): name_candidates -> name_selections -> naming_sessions
+    // (current_selection_id) -> name_candidates form a foreign-key cycle that blocks a purge.
+    // Clearing the sessions' current selection first breaks it.
+    await db.query(
+      "update public.naming_sessions set current_selection_id = null where owner_id = any($1::uuid[]) and current_selection_id is not null",
+      [[person, ...ids]],
+    );
+    return ids.filter((id) => id !== person);
   });
-  for (;;) {
-    const paths = await call("account_storage_objects", { p_owner: owner, p_limit: 100 });
-    if (!paths?.length) break;
-    const { error } = await admin.storage.from(BUCKET).remove(paths);
-    if (error) throw new Error(`storage remove: ${error.message}`);
-    await call("account_deletion_files_removed", { p_owner: owner, p_count: paths.length });
+  for (const workspace of workspaces) {
+    await call("workspace_deletion_begin", { p_workspace: workspace });
+    await call("workspace_deletion_purge", { p_workspace: workspace });
+    await removeFiles(workspace);
+    await call("workspace_deletion_complete", { p_workspace: workspace });
   }
-  const { error } = await admin.auth.admin.deleteUser(owner, false);
+  await call("account_deletion_begin", { p_owner: person });
+  await call("account_deletion_purge", { p_owner: person });
+  await removeFiles(person);
+  const { error } = await admin.auth.admin.deleteUser(person, false);
   if (error && !/not.?found/iu.test(error.message)) throw new Error(`deleteUser: ${error.message}`);
-  await call("account_deletion_complete", { p_owner: owner });
+  await call("account_deletion_complete", { p_owner: person });
   return true;
+}
+
+/** The workspace an account owns (its first one): brands, credits and the plan belong to it. */
+export async function workspaceOf(stack, person) {
+  return withDatabase(stack, async (db) => {
+    const { rows } = await db.query(
+      "select workspace_id from public.workspace_members where user_id = $1 and role = 'owner' order by created_at limit 1",
+      [person],
+    );
+    if (!rows[0]) throw new Error(`No workspace for account ${person}`);
+    return rows[0].workspace_id;
+  });
 }
 
 export async function createAccount(stack, email, password) {

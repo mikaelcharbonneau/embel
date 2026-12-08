@@ -25,6 +25,7 @@ import {
   resetAccount,
   saveCredentials,
   settleCredits,
+  workspaceOf,
 } from "./accounts.mjs";
 import { ACCOUNTS, BRANDS } from "./brands.mjs";
 import { launchBrowser, seedBrand, signIn } from "./journey.mjs";
@@ -56,11 +57,11 @@ const owners = {};
 if (only) {
   const admin = adminClient(stack);
   const { data } = await admin.auth.admin.listUsers({ perPage: 200 });
-  for (const a of ACCOUNTS) owners[a.key] = data.users.find((u) => u.email === a.email)?.id;
+  for (const a of ACCOUNTS) owners[a.key] = await workspaceOf(stack, data.users.find((u) => u.email === a.email)?.id);
 } else {
   for (const a of ACCOUNTS) {
     if (await resetAccount(stack, a.email)) log(`Reset ${a.email}`);
-    owners[a.key] = await createAccount(stack, a.email, passwords[a.email]);
+    owners[a.key] = await workspaceOf(stack, await createAccount(stack, a.email, passwords[a.email]));
     log(`Created ${a.email} (${a.plan})`);
   }
   saveCredentials(stack, ACCOUNTS, passwords);
