@@ -19,7 +19,7 @@ import {
   type StockFailure,
   type StockSource,
 } from "./stock-source";
-import type { BoardImage, SourceImage, StudioStep } from "./studio-state";
+import type { BoardImage, ImageCredit, SourceImage, StudioStep } from "./studio-state";
 import styles from "./studio.module.css";
 
 export type SourceTab = "stock" | "library" | "upload";
@@ -688,25 +688,31 @@ function SourceGrid({
                 <img src={image.thumb} alt="" draggable={false} loading="lazy" />
                 {added && <AddedMark />}
               </span>
-              <span className={styles.tileName}>{image.label}</span>
-              {image.detail && <span className={styles.tileDetail}>{image.detail}</span>}
             </button>
-            {image.credit && (
-              <p className={styles.credit}>
-                Photo by{" "}
-                <a href={image.credit.profileUrl} target="_blank" rel="noreferrer">
-                  {image.credit.name}
-                </a>{" "}
-                on{" "}
-                <a href={UNSPLASH_HOME_URL} target="_blank" rel="noreferrer">
-                  Unsplash
-                </a>
-              </p>
-            )}
+            {image.credit && <UnsplashCredit credit={image.credit} className={styles.tileCredit} />}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * Unsplash asks for "Photo by NAME on Unsplash", linked, wherever a photo is shown: over a photo in the list while it
+ * is pointed at or focused, and under the selected photo on the board.
+ */
+export function UnsplashCredit({ credit, className }: { credit: ImageCredit; className?: string }) {
+  return (
+    <p className={className}>
+      Photo by{" "}
+      <a href={credit.profileUrl} target="_blank" rel="noreferrer">
+        {credit.name}
+      </a>{" "}
+      on{" "}
+      <a href={UNSPLASH_HOME_URL} target="_blank" rel="noreferrer">
+        Unsplash
+      </a>
+    </p>
   );
 }
 

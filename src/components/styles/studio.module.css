@@ -208,6 +208,7 @@
   list-style: none;
 }
 .grid > li {
+  position: relative;
   display: grid;
   gap: var(--space-1);
   min-width: 0;
@@ -279,13 +280,35 @@
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
-.credit {
+/* The Unsplash credit sits over the bottom of a photo, shown while the photo is pointed at or focused from the
+   keyboard. Only its links take clicks, so the rest of the photo still adds it to the board. */
+.tileCredit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
   margin: 0;
+  padding: var(--space-1) var(--space-1-5);
+  border-radius: 0 0 var(--radius-inset) var(--radius-inset);
+  background: var(--color-bg-inverse);
+  color: var(--color-text-inverse);
   font: var(--text-caption);
-  color: var(--color-text-muted);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) ease;
 }
-.credit a {
+.tileCredit a {
   color: inherit;
+  pointer-events: auto;
+}
+.grid > li:hover > .tileCredit,
+.grid > li:has(:focus-visible) > .tileCredit {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tileCredit {
+    transition: none;
+  }
 }
 .dropzone {
   display: grid;
@@ -500,6 +523,19 @@
   position: absolute;
   top: var(--space-1);
   right: var(--space-1);
+}
+/* Under the selected Unsplash photo on the board. */
+.itemCredit {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--text-caption);
+  white-space: nowrap;
+}
+.itemCredit a {
+  color: inherit;
 }
 
 /* ---------- Composer (floats over the board; moved by its grip, resized from its bottom-left corner) ---------- */

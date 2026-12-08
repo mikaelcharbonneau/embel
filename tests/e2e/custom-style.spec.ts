@@ -298,8 +298,25 @@ test("builds a style from a moodboard and saves it to the workspace as it goes",
     "href",
     "https://unsplash.com/@test?utm_source=embel&utm_medium=referral",
   );
+  // Photos show without their descriptions; the Unsplash credit is under the selected photo on the board.
+  await expect(studio(page).getByText("Clay vase", { exact: true })).toHaveCount(0);
   await studio(page).getByRole("button", { name: "Add to board: Stoneware cup" }).click();
   await expect(board(page).getByRole("button", { name: "Stoneware cup" })).toHaveAttribute("aria-pressed", "true");
+  await expect(board(page).getByText("Photo by Test Photographer on Unsplash")).toBeVisible();
+  await expect(board(page).getByRole("link", { name: "Unsplash" })).toHaveAttribute(
+    "href",
+    "https://unsplash.com/?utm_source=embel&utm_medium=referral",
+  );
+  if (!mobile) {
+    const tile = studio(page).getByRole("button", { name: "Add to board: Clay vase" });
+    await tile.hover();
+    const credit = studio(page)
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: "Add to board: Clay vase" }) })
+      .getByText("Photo by Test Photographer on Unsplash");
+    await expect(credit).toHaveCSS("opacity", "1");
+    await testInfo.attach("stock", { body: await page.screenshot(), contentType: "image/png" });
+  }
 
   // A note about the selected image is saved with it.
   const composer = studio(page).getByRole("form", { name: "Tell Embel about your moodboard" });
