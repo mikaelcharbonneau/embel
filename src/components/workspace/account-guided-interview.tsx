@@ -13,15 +13,12 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { AccountBriefEditor } from "./account-brief-editor";
 import { BriefFiles } from "@/features/home-inputs/brief-files";
 import { useChatAttachments } from "@/features/home-inputs/use-chat-attachments";
 import { ProjectNamingWorkspace } from "@/components/naming/project-naming-workspace";
-import { InspirationWorkspace } from "@/components/inspiration/inspiration-workspace";
-import { InspirationLikeCount } from "@/components/inspiration/inspiration-like-count";
-import { LogoCreationWorkspace } from "@/components/logo-creation/logo-creation-workspace";
-import { VisualDirectionsPage } from "@/components/visual-directions/visual-directions-page";
 import { Button, Spinner } from "@/components/ui/button";
 import { InlineMessage } from "@/components/ui/message";
 import { useProjectProgress } from "./project-progress";
@@ -88,6 +85,25 @@ import {
 import { WorkspaceSlotContext, type WorkspaceStepSummary, type WorkspaceSummaryStep } from "./workspace-slots";
 import type { StepReply } from "@/features/logo-creation/model/step-reply";
 import "@/styles/conversation.css";
+
+// The Identity steps load when they are first reached, so opening a brand does not download the
+// inspiration catalog, the logo tools and the creative direction boards up front.
+const stepLoading = () => <Spinner size="md" label="Loading" />;
+const InspirationWorkspace = dynamic(
+  () => import("@/components/inspiration/inspiration-workspace").then((module) => module.InspirationWorkspace),
+  { loading: stepLoading },
+);
+const InspirationLikeCount = dynamic(() =>
+  import("@/components/inspiration/inspiration-like-count").then((module) => module.InspirationLikeCount),
+);
+const LogoCreationWorkspace = dynamic(
+  () => import("@/components/logo-creation/logo-creation-workspace").then((module) => module.LogoCreationWorkspace),
+  { loading: stepLoading },
+);
+const VisualDirectionsPage = dynamic(
+  () => import("@/components/visual-directions/visual-directions-page").then((module) => module.VisualDirectionsPage),
+  { loading: stepLoading },
+);
 
 function subscribeToHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
