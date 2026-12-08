@@ -71,6 +71,9 @@ const partLabel = (part: InspirationPart) => inspirationPartLabels[part].toLower
 // A heart's name stays "Like …"; whether it is liked is its pressed state, so it is never "Unlike …, pressed".
 const wholeLabel = (brand: InspirationBrand) => `Like the whole ${brand.brand} brand`;
 const partLikeLabel = (brand: InspirationBrand, part: InspirationPart) => `Like ${brand.brand} ${partLabel(part)}`;
+// The open brand's text buttons: each name starts from the words on the button, so speech control can say them.
+const wholeButtonLabel = (brand: InspirationBrand) => `Like the whole brand of ${brand.brand}`;
+const logoButtonLabel = (brand: InspirationBrand) => `Like this logo from ${brand.brand}`;
 
 // Reference artwork served as is from public/inspiration/brands.
 function BrandImage({
@@ -361,7 +364,7 @@ export function BrandOverlay({
                 className="inspiration-overall"
                 type="button"
                 aria-pressed={partLiked(choice, image.part)}
-                aria-label={partLikeLabel(brand, image.part)}
+                aria-label={logoButtonLabel(brand)}
                 disabled={likes.disabled}
                 onClick={() => likes.onChange(togglePart(choice, image.part))}
               >
@@ -377,7 +380,7 @@ export function BrandOverlay({
                 className="inspiration-overall"
                 type="button"
                 aria-pressed={choice.ensemble}
-                aria-label={wholeLabel(brand)}
+                aria-label={wholeButtonLabel(brand)}
                 disabled={likes.disabled}
                 onClick={() => likes.onChange(toggleWhole(choice))}
               >

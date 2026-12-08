@@ -28,6 +28,7 @@ import {
   type ReplyFloatBounds,
 } from "./floating-reply";
 import { setJourneyPanelOpen } from "./shell-signals";
+import { useKeyboardScrollableQuestions } from "./scroll-region-access";
 
 const WIDE_QUERY = "(min-width: 1024px)";
 
@@ -134,6 +135,7 @@ export function Workspace({
   const panelMode = hasWork && mode === "panel" && wide;
   const panelShown = panelMode && !closed;
   const floating = panelShown && hasReply && preferences.collapsed;
+  useKeyboardScrollableQuestions(dock, hasReply);
   const layout = floating ? "float" : panelShown ? "split" : "column";
   const workHidden = hasWork && ((panelMode && closed) || (mode === "question" && !inlineWork));
 

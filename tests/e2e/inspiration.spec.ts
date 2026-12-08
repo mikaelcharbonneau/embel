@@ -196,8 +196,12 @@ test("whole-brand and part likes are independent, reloadable and visible in Like
   await expect(
     dialog.getByRole("button", { name: `Like ${brand.brand} colors`, exact: true, pressed: true }),
   ).toBeEnabled();
-  await dialog.getByRole("button", { name: `Like the whole ${brand.brand} brand`, exact: true, pressed: true }).click();
-  await expect(dialog.getByRole("button", { name: `Like the whole ${brand.brand} brand`, exact: true })).toBeEnabled();
+  await dialog
+    .getByRole("button", { name: `Like the whole brand of ${brand.brand}`, exact: true, pressed: true })
+    .click();
+  await expect(
+    dialog.getByRole("button", { name: `Like the whole brand of ${brand.brand}`, exact: true }),
+  ).toBeEnabled();
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.getByRole("button", { name: "Liked · 1", exact: true })).toBeVisible();
@@ -222,7 +226,7 @@ test("a lost successful response is recovered by reading, without repeating the 
   await expect(dialog.getByRole("button", { name: "Save my changes" })).toBeDisabled();
   await dialog.getByRole("button", { name: "Check saved choices" }).click();
   await expect(
-    dialog.getByRole("button", { name: `Like the whole ${brand.brand} brand`, pressed: true }),
+    dialog.getByRole("button", { name: `Like the whole brand of ${brand.brand}`, pressed: true }),
   ).toBeEnabled();
   expect(fixture.writes).toBe(1);
 });
@@ -240,7 +244,7 @@ test("a failed write retains intent and requires check then explicit retry", asy
   fixture.fail = false;
   await dialog.getByRole("button", { name: "Save my changes" }).click();
   await expect(
-    dialog.getByRole("button", { name: `Like the whole ${brand.brand} brand`, pressed: true }),
+    dialog.getByRole("button", { name: `Like the whole brand of ${brand.brand}`, pressed: true }),
   ).toBeEnabled();
   expect(fixture.writes).toBe(2);
   expect(fixture.overview.choices[0]?.ensemble).toBe(true);
