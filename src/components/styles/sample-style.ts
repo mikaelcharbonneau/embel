@@ -58,9 +58,26 @@ function lightness(hex: string) {
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
 
+/** Small words a photo's description starts with ("a", "the", "close-up of"), skipped when naming. */
+const FILLER = new Set([
+  "the",
+  "and",
+  "with",
+  "for",
+  "from",
+  "that",
+  "this",
+  "some",
+  "two",
+  "three",
+  "photo",
+  "close",
+  "view",
+]);
+
 function nameFrom(board: readonly BoardImage[]) {
   const words = board
-    .map((image) => image.label.split(/[\s,.:;]+/u).find((word) => word.length > 2))
+    .map((image) => image.label.split(/[\s,.:;-]+/u).find((word) => word.length > 2 && !FILLER.has(word.toLowerCase())))
     .filter((word): word is string => Boolean(word));
   const [first, second] = [...new Set(words.map((word) => word.toLowerCase()))];
   if (!first) return "Untitled style";

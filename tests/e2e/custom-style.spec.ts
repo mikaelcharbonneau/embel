@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { watchNormalAppErrors } from "./account-check";
 
-// The Create a custom style screen in phase 1: sample stock, a stand-in Build style and styles kept for the visit.
-// Signed out, so every API call is refused and nothing is written.
+// The Create a custom style screen: Unsplash stock (a stand-in route here), a stand-in Build style and styles kept for
+// the visit. Signed out, so every other API call is refused and nothing is written.
 async function signedOut(page: Page) {
   const writes: string[] = [];
   await page.route("**/api/**", (route) => {
@@ -12,12 +12,62 @@ async function signedOut(page: Page) {
   return writes;
 }
 
+// A stand-in for Embel's Unsplash search route: a few photos, filtered by the words searched. Unsplash's image
+// addresses answer with a tiny picture, so nothing leaves the test.
+const PHOTOS = [
+  { id: "linen", alt: "linen in morning light", colour: "#efe8dc", tags: "interiors textures aesthetic" },
+  { id: "window", alt: "window shadow on plaster", colour: "#e8e0d4", tags: "interiors architecture aesthetic" },
+  { id: "cup", alt: "stoneware cup", colour: "#f0ebe3", tags: "ceramics objects aesthetic" },
+  { id: "vase", alt: "clay vase", colour: "#d8c8b0", tags: "ceramics objects aesthetic" },
+  { id: "sun", alt: "desert sun", colour: "#e8d8bc", tags: "nature landscapes aesthetic" },
+];
+const PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==",
+  "base64",
+);
+async function stockPhotos(page: Page, answer: "photos" | 401 | 503 = "photos") {
+  const searches: string[] = [];
+  await page.route("https://images.unsplash.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
+  );
+  await page.route("**/api/stock/unsplash?**", (route) => {
+    const query = new URL(route.request().url()).searchParams.get("query") ?? "";
+    searches.push(query);
+    if (answer !== "photos")
+      return route.fulfill({
+        status: answer,
+        json: { error: { code: answer === 401 ? "unauthenticated" : "integration_unavailable" } },
+      });
+    const words = query.toLowerCase().split(/\s+/u);
+    const photos = PHOTOS.filter((photo) => words.every((word) => `${photo.alt} ${photo.tags}`.includes(word))).map(
+      (photo) => ({
+        provider: "unsplash",
+        id: photo.id,
+        imageUrl: `https://images.unsplash.com/photo-${photo.id}?ixid=test&w=1080`,
+        thumbUrl: `https://images.unsplash.com/photo-${photo.id}?ixid=test&w=400`,
+        width: 1080,
+        height: 1350,
+        colour: photo.colour,
+        alt: photo.alt,
+        photographerName: "Test Photographer",
+        photographerUrl: "https://unsplash.com/@test",
+        photoUrl: `https://unsplash.com/photos/${photo.id}`,
+        downloadLocation: `https://api.unsplash.com/photos/${photo.id}/download`,
+        token: `token-${photo.id}`,
+      }),
+    );
+    return route.fulfill({ status: 200, json: { photos, page: 1, totalPages: 1 } });
+  });
+  return searches;
+}
+
 const studio = (page: Page) => page.getByRole("dialog", { name: "Create a custom style" });
 const board = (page: Page) => studio(page).getByRole("region", { name: "Moodboard" });
 
 test("builds a style from a moodboard and saves it to the Styles page", async ({ page }, testInfo) => {
   const errors = watchNormalAppErrors(page);
   const writes = await signedOut(page);
+  const searches = await stockPhotos(page);
   const mobile = testInfo.project.name === "mobile";
   await page.goto("/styles");
   await page.getByRole("link", { name: /Create a custom style/u }).click();
@@ -39,6 +89,11 @@ test("builds a style from a moodboard and saves it to the Styles page", async ({
   await studio(page).getByRole("group", { name: "Categories" }).getByRole("button", { name: "Ceramics" }).click();
   await expect(studio(page).getByRole("button", { name: /Clay vase$/u })).toBeVisible();
   await expect(studio(page).getByRole("button", { name: /Desert sun$/u })).toHaveCount(0);
+  expect(searches).toEqual(["aesthetic", "ceramics"]);
+  await expect(studio(page).getByRole("link", { name: "Test Photographer" }).first()).toHaveAttribute(
+    "href",
+    "https://unsplash.com/@test?utm_source=embel&utm_medium=referral",
+  );
 
   // A note about the selected image, then one about the whole board.
   const composer = studio(page).getByRole("form", { name: "Tell Embel about your moodboard" });
@@ -102,6 +157,7 @@ test("builds a style from a moodboard and saves it to the Styles page", async ({
 
 test("asks before leaving a moodboard, and shows Library only when signed in", async ({ page }) => {
   await signedOut(page);
+  await stockPhotos(page);
   await page.goto("/styles/new");
   await expect(studio(page)).toBeVisible();
   await studio(page).getByRole("tab", { name: "Library" }).click();
@@ -117,4 +173,15 @@ test("asks before leaving a moodboard, and shows Library only when signed in", a
   await leave.getByRole("button", { name: "Leave" }).click();
   await expect(page).toHaveURL(/\/styles$/u);
   await expect(studio(page)).toHaveCount(0);
+});
+
+test("explains when stock photos can't be searched", async ({ page }) => {
+  await signedOut(page);
+  await stockPhotos(page, 401);
+  await page.goto("/styles/new");
+  await expect(studio(page).getByText("Sign in to search stock photos from Unsplash.")).toBeVisible();
+  // Routes added later win: now the search answers as it does before the Unsplash key is set.
+  await stockPhotos(page, 503);
+  await studio(page).getByRole("searchbox", { name: "Search stock photos" }).fill("olive");
+  await expect(studio(page).getByText("Stock photos aren’t available right now.")).toBeVisible();
 });

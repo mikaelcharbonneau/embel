@@ -7,7 +7,7 @@ import { InlineMessage } from "@/components/ui/message";
 import { useToast } from "@/components/ui/toast";
 import { canBuildStyle, STYLE_BOARD_MAX_IMAGES, STYLE_BOARD_MIN_IMAGES_TO_BUILD } from "@/domain/custom-styles";
 import { saveStyleForVisit } from "./saved-styles";
-import { searchSampleStock, type StockSource } from "./sample-stock";
+import { searchUnsplashStock, type StockSource } from "./stock-source";
 import { sampleBuiltStyle, writeStylePrompt } from "./sample-style";
 import { StudioBoard } from "./studio-board";
 import { imageSize, StudioSources, type SourceTab } from "./studio-sources";
@@ -24,11 +24,11 @@ const newId = () => crypto.randomUUID();
 
 /**
  * Create a custom style: a near full-window overlay with the image sources on the left and the board, rules or
- * preview on a gridded canvas. Phase 1: sample stock, a stand-in Build style, and nothing saved beyond this tab.
+ * preview on a gridded canvas. Stock searches Unsplash; Build style is still a stand-in, and nothing is saved beyond this tab.
  */
 export function CustomStyleStudio({
   onClose,
-  searchStock = searchSampleStock,
+  searchStock = searchUnsplashStock,
 }: {
   onClose: () => void;
   searchStock?: StockSource;

@@ -191,7 +191,7 @@ export function StudioBoard({
                 onClick={() => onSelect(image.id)}
                 onKeyDown={(event) => itemKey(event, image)}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element -- sample drawings, local files and Unsplash addresses */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- local files and Unsplash addresses (hotlinked, never optimised) */}
                 <img src={image.src} alt="" draggable={false} />
               </button>
               {image.note && (
