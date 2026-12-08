@@ -8,6 +8,11 @@
 // - POST /v1/responses/:id/cancel              cancelled
 // - POST /v1/images/generations | /edits       one 1024 x 1024 PNG
 // - GET  /__health, GET /__stats               readiness and what was served
+// - POST /__script {kind, outcomes}             the next requests of one kind fail on purpose, in order:
+//   "failed" (a background response that ends failed), "http500" (a transient server error the
+//   engine retries) or "http400" (a request the provider refuses). Kinds are those counted in
+//   /__stats ("strategy.competitors", "naming", ...) and "image.logo" / "image.board".
+// - POST /__reset                               forgets every scripted outcome
 // The engine reaches it only through EMBEL_OPENAI_BASE_URL, which production ignores
 // (src/server/engine/provider-origin.ts). Listens on loopback only.
 import { createServer } from "node:http";
@@ -19,6 +24,20 @@ const WORK_MS = Number(process.env.FAKE_OPENAI_WORK_MS ?? "1500");
 const responses = new Map();
 const stats = { responses: {}, images: { logo: 0, board: 0 }, cancelled: 0, unknown: 0 };
 let sequence = 0;
+/** Scripted outcomes per kind, consumed one per request (POST /__script). */
+const scripts = new Map();
+const OUTCOMES = new Set(["failed", "http500", "http400"]);
+const nextOutcome = (kind) => {
+  const queue = scripts.get(kind);
+  const outcome = queue?.shift() ?? null;
+  if (queue && !queue.length) scripts.delete(kind);
+  if (outcome) count(`${kind}!${outcome}`);
+  return outcome;
+};
+const providerError = (res, outcome) =>
+  outcome === "http500"
+    ? json(res, 500, { error: { message: "fake provider: scripted server error", type: "server_error" } })
+    : json(res, 400, { error: { message: "fake provider: scripted refusal", type: "invalid_request_error" } });
 const count = (key) => {
   stats.responses[key] = (stats.responses[key] ?? 0) + 1;
 };
@@ -310,6 +329,13 @@ function envelope(entry, status) {
 function current(entry) {
   if (entry.final) return entry.final;
   if (Date.now() - entry.createdAt < WORK_MS) return envelope(entry, "in_progress");
+  if (entry.scriptedFailure) {
+    entry.final = {
+      ...envelope(entry, "failed"),
+      error: { code: "server_error", message: "fake provider: scripted failure" },
+    };
+    return entry.final;
+  }
   try {
     entry.final = completedBody(entry);
   } catch (error) {
@@ -366,16 +392,31 @@ const server = createServer(async (req, res) => {
       body = await readBody(req);
     if (req.method === "GET" && path === "/__health") return json(res, 200, { ok: true });
     if (req.method === "GET" && path === "/__stats") return json(res, 200, stats);
+    if (req.method === "POST" && path === "/__reset") {
+      scripts.clear();
+      return json(res, 200, { ok: true });
+    }
+    if (req.method === "POST" && path === "/__script") {
+      const { kind, outcomes } = JSON.parse(body.toString("utf8"));
+      if (typeof kind !== "string" || !Array.isArray(outcomes) || !outcomes.every((item) => OUTCOMES.has(item)))
+        return json(res, 400, { error: { message: "fake-openai: kind and outcomes expected" } });
+      scripts.set(kind, [...(scripts.get(kind) ?? []), ...outcomes]);
+      return json(res, 200, { ok: true });
+    }
     if (req.method === "POST" && path === "/v1/responses/input_tokens")
       return json(res, 200, { object: "response.input_tokens", input_tokens: 1200 });
     if (req.method === "POST" && path === "/v1/responses") {
       const request = JSON.parse(body.toString("utf8"));
+      const kind = classify(request),
+        outcome = nextOutcome(kind);
+      if (outcome === "http500" || outcome === "http400") return providerError(res, outcome);
       const entry = {
         id: `resp_fake${Date.now().toString(36)}${(++sequence).toString(36)}`,
         request,
-        kind: classify(request),
+        kind,
         createdAt: Date.now(),
         final: null,
+        scriptedFailure: outcome === "failed",
       };
       responses.set(entry.id, entry);
       count(entry.kind);
@@ -398,6 +439,8 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && (path === "/v1/images/generations" || path === "/v1/images/edits")) {
       const fields = await imageFields(req, body);
       const board = fields.background === "opaque";
+      const outcome = nextOutcome(board ? "image.board" : "image.logo");
+      if (outcome) return providerError(res, outcome === "failed" ? "http400" : outcome);
       const n = board ? stats.images.board++ : stats.images.logo++;
       const png = await (board ? boardPng(n) : logoPng(n));
       return json(res, 200, {

@@ -39,7 +39,9 @@ export function LibraryAttachDialog({
   const pictures = (library.page?.items ?? []).filter(
     (item) => item.displayedVersion && canPreviewAsset(item.displayedVersion),
   );
-  const brands = groupLibrary(pictures, false);
+  // Numbered like the Library page ("Direction board 2") once the whole list is loaded, so pictures of one kind
+  // in one brand have distinct names, for screen readers and for the attached file's name.
+  const brands = groupLibrary(pictures, Boolean(library.page) && !library.page?.nextCursor);
   const entries = brands.flatMap((brand) => brand.entries);
   const full = chosen.length >= room;
 

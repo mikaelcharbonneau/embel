@@ -56,8 +56,9 @@ brand, newest first; PNG, JPEG and WebP only). Pictures toggle on a press; "Add"
 - Limits: the picture is copied, not linked (the brand holds its own copy); files that are not pictures (SVG,
   PDF, ZIP) are not offered; as for every attached image, Logo and Creative direction do not use it yet.
 - Code: `library-attach-dialog.tsx` (the dialog), `library-file.ts` (name and fitting), `attachment-picker.tsx`
-  (the button). Tests: `tests/client/library-attach.test.tsx`. The full-journey browser test does not cover the
-  dialog yet.
+  (the button). Tests: `tests/client/library-attach.test.tsx`, and the full-journey browser test attaches a Library
+  picture to a new brand (`tests/journey/full-journey.spec.ts`). Pictures of one kind in one brand are numbered
+  in the dialog as on the Library page ("Direction board 2") once the whole list is loaded.
 
 ## Attach in the brand conversation
 
