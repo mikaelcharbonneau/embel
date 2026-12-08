@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { reportClientError } from "@/components/monitoring/report-client-error";
 
 // This replaces the root layout, including its providers, styles and fonts.
 // Keep recovery independent of those dependencies and never display raw errors.
@@ -18,11 +19,16 @@ const MARK_PATHS = [
   "M1019.03 510.976L1272.96 510.959L1272.96 679.229L1272.99 733.417C1273 742.734 1273.33 754.797 1272.8 763.965L1019.03 763.97C1018.62 735.299 1019 705.628 1019 676.889L1019.03 510.976Z",
 ];
 
-export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
+export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
   }, []);
+  // The error is never shown. Its type and code locations (not its message) go to the server so
+  // the failure can be found and fixed (docs/monitoring.md).
+  useEffect(() => {
+    reportClientError(error, "boundary");
+  }, [error]);
 
   return (
     <html lang="en">

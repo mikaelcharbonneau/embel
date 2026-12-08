@@ -1,4 +1,5 @@
 import "server-only";
+import { alertOwner } from "../monitoring/alerts";
 
 export type ApiErrorCode =
   | "unauthenticated"
@@ -193,8 +194,21 @@ export function logServerError(event: string, error: unknown, details: Record<st
             .filter((line) => line.startsWith("at "))
             .slice(0, MAX_FRAMES)
         : [];
-    console.error(JSON.stringify({ event, name, code, ...details, frames }));
+    logServerEvent(event, { name, code, ...details, frames });
   } catch {
     /* A broken logger must never change the response. */
   }
+}
+
+/**
+ * Writes one failure line from fields that are already safe to keep (see logServerError), and
+ * emails the owner about it when alerts are switched on (docs/monitoring.md). Never throws.
+ */
+export function logServerEvent(event: string, fields: Record<string, string | string[] | undefined>): void {
+  try {
+    console.error(JSON.stringify({ event, ...fields }));
+  } catch {
+    /* A broken logger must never change the response. */
+  }
+  alertOwner(event, fields);
 }

@@ -4,16 +4,22 @@ import { useEffect, useRef } from "react";
 
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
+import { reportClientError } from "@/components/monitoring/report-client-error";
 import { Icon } from "@/components/ui/icon";
 
 // This boundary is below the root layout, so the account provider and navigation
 // stay mounted. Do not clear recovery buffers or automatically retry here.
 // The page-error pattern: the Empty state layout with the danger visual, like the 404 page.
-export default function RouteError({ retry }: { error: unknown; retry: () => void }) {
+export default function RouteError({ error, retry }: { error: unknown; retry: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
   }, []);
+  // The error is never shown. Its type and code locations (not its message) go to the server so
+  // the failure can be found and fixed (docs/monitoring.md).
+  useEffect(() => {
+    reportClientError(error, "boundary");
+  }, [error]);
 
   return (
     <div className="page e-container e-page route-state">

@@ -77,5 +77,19 @@ export async function finishRun(
   errorCode: string | null,
 ): Promise<{ id: string; status: RunStatus; errorCode: string | null }> {
   "use step";
-  return call("engine_finish", [runId, status, errorCode]);
+  const finished = await call<{ id: string; status: RunStatus; errorCode: string | null }>("engine_finish", [
+    runId,
+    status,
+    errorCode,
+  ]);
+  if (status === "failed") {
+    // The one place every failed run passes, so it shows in the logs and can alert the owner
+    // (docs/monitoring.md). The code is the engine's own short word, never a provider's message.
+    const { logServerError } = await import("@/server/http/errors");
+    logServerError("generation_run_failed", new Error("generation_run_failed"), {
+      run: runId,
+      reason: errorCode?.slice(0, 60) ?? undefined,
+    });
+  }
+  return finished;
 }
