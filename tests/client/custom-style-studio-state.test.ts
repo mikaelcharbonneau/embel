@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sampleBuiltStyle, writeStylePrompt } from "@/components/styles/sample-style";
-import { fromStockPhoto, searchUnsplashStock, StockSearchError, stockQuery } from "@/components/styles/stock-source";
+import {
+  fromStockPhoto,
+  rememberStockSearches,
+  searchUnsplashStock,
+  StockSearchError,
+  stockQuery,
+} from "@/components/styles/stock-source";
 import {
   clampToBoard,
   initialStudioState,
@@ -210,5 +216,27 @@ describe("Unsplash stock search", () => {
     await expect(
       searchUnsplashStock({ query: "clay", orientation: null, color: null }, new AbortController().signal),
     ).rejects.toMatchObject({ reason: "failed" });
+  });
+
+  it("remembers answers for an hour, and never a failure", async () => {
+    let now = 0;
+    const source = vi.fn<Parameters<typeof rememberStockSearches>[0]>(async (request) => [
+      image(`stock:${request.query}`),
+    ]);
+    const search = rememberStockSearches(source, () => now);
+    const signal = new AbortController().signal;
+    const request = { query: "clay", orientation: null, color: null };
+    await search(request, signal);
+    await search({ ...request }, signal);
+    expect(source).toHaveBeenCalledTimes(1);
+    await search({ ...request, color: "orange" }, signal);
+    expect(source).toHaveBeenCalledTimes(2);
+    now = 60 * 60 * 1000;
+    await search(request, signal);
+    expect(source).toHaveBeenCalledTimes(3);
+    source.mockRejectedValueOnce(new StockSearchError("busy"));
+    await expect(search({ ...request, query: "olive" }, signal)).rejects.toBeInstanceOf(StockSearchError);
+    await search({ ...request, query: "olive" }, signal);
+    expect(source).toHaveBeenCalledTimes(5);
   });
 });

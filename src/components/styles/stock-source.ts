@@ -46,6 +46,28 @@ export type StockSource = (
   signal: AbortSignal,
 ) => Promise<SourceImage[]>;
 
+/** A remembered answer is used again for an hour; Unsplash's selection tokens last a day. */
+const REMEMBER_MS = 60 * 60 * 1000;
+const REMEMBER_MAX = 40;
+
+/**
+ * Remembers answers while the screen is open, so going back to the Stock tab, or from the rules back to the board,
+ * shows the same photos without searching Unsplash again (its hourly request limit is small).
+ */
+export function rememberStockSearches(source: StockSource, now: () => number = Date.now): StockSource {
+  const answers = new Map<string, { at: number; images: SourceImage[] }>();
+  return async (request, signal) => {
+    const key = JSON.stringify([request.query, request.orientation ?? null, request.color ?? null]);
+    const known = answers.get(key);
+    if (known && now() - known.at < REMEMBER_MS) return known.images;
+    const images = await source(request, signal);
+    answers.delete(key);
+    answers.set(key, { at: now(), images });
+    if (answers.size > REMEMBER_MAX) answers.delete(answers.keys().next().value!);
+    return images;
+  };
+}
+
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A search result as the screen shows it, with "Photo by NAME on Unsplash". */

@@ -17,7 +17,10 @@ export type AccountErrorCode =
   | "first_workspace"
   | "workspace_has_members"
   | "workspace_deletion_incomplete"
-  | "daily_limit";
+  | "daily_limit"
+  | "style_changed"
+  | "style_full"
+  | "style_limit";
 const ACCOUNT_ERROR_CODES: Record<number, readonly AccountErrorCode[]> = {
   409: [
     "naming_history_capacity",
@@ -28,6 +31,9 @@ const ACCOUNT_ERROR_CODES: Record<number, readonly AccountErrorCode[]> = {
     "workspace_limit",
     "first_workspace",
     "workspace_has_members",
+    "style_changed",
+    "style_full",
+    "style_limit",
   ],
   // Today's limit for a step, as opposed to a rate limit in front of the app (which has no JSON code).
   429: ["daily_limit"],

@@ -4,11 +4,15 @@ import {
   STYLE_NAME_MAX_LENGTH,
   STYLE_NOTE_MAX_LENGTH,
   STYLE_RULES_PER_HEADING_MAX,
+  type CustomStyleDetail,
   type StockSearchPhoto,
+  type StyleBoardItemView,
   type StylePaletteColour,
   type StyleRule,
   type StyleRuleHeading,
+  type StyleStatus,
 } from "@/domain/custom-styles";
+import { withUnsplashUtm } from "@/domain/stock-images";
 
 /**
  * The Create a custom style screen's state, kept apart from the screen so it can be tested without a browser.
@@ -39,6 +43,8 @@ export type SourceImage = {
   credit: ImageCredit | null;
   /** The search result, kept so saving can hand Unsplash's token to the server. */
   stock: StockSearchPhoto | null;
+  /** A Library picture's asset version, which saving copies onto the board. */
+  assetVersionId?: string;
 };
 
 export type BoardImage = SourceImage & {
@@ -64,6 +70,8 @@ export type StudioState = {
   name: string;
   palette: StylePaletteColour[];
   rules: StyleRule[];
+  /** "saved" once Save style was pressed; a style closed before that stays a draft. */
+  status: StyleStatus;
   sampleSeed: number;
 };
 
@@ -87,6 +95,7 @@ export const initialStudioState: StudioState = {
   name: "Untitled style",
   palette: [],
   rules: [],
+  status: "draft",
   sampleSeed: 0,
 };
 
@@ -109,7 +118,10 @@ export type StudioAction =
   | { type: "rule-remove"; id: string }
   | { type: "rule-add"; heading: StyleRuleHeading; id: string }
   | { type: "rebuild"; style: BuiltStyle }
-  | { type: "regenerate" };
+  | { type: "regenerate" }
+  | { type: "load"; detail: CustomStyleDetail }
+  | { type: "status"; status: StyleStatus }
+  | { type: "drop"; id: string };
 
 /** Where a new image lands when it is clicked in rather than dropped: a loose cascade that stays in view. */
 function cascade(count: number) {
@@ -196,6 +208,16 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
         palette: action.style.palette,
         rules: action.style.rules,
       };
+    case "load":
+      return studioStateFromDetail(action.detail);
+    case "status":
+      return { ...state, status: action.status };
+    case "drop":
+      return {
+        ...state,
+        board: state.board.filter((image) => image.id !== action.id),
+        selectedId: state.selectedId === action.id ? null : state.selectedId,
+      };
     case "build-failed":
       return { ...state, building: false };
     case "step":
@@ -258,5 +280,64 @@ export function clampToBoard(
   return {
     x: Math.max(0, Math.min(Math.max(0, board.width - frame.w), Math.round(frame.x))),
     y: Math.max(0, Math.min(Math.max(0, board.height - frame.h), Math.round(frame.y))),
+  };
+}
+
+/** A saved board image as the screen shows it: Unsplash photos from Unsplash, files through Embel's image route. */
+export function boardImageFromItem(item: StyleBoardItemView, styleId: string): BoardImage {
+  const place = { id: item.id, x: item.x, y: item.y, w: item.w, z: item.z, note: item.note };
+  if (item.source.kind === "stock") {
+    const photo = item.source.photo;
+    return {
+      ...place,
+      key: `stock:${photo.id}`,
+      origin: "stock",
+      src: photo.imageUrl,
+      thumb: photo.thumbUrl,
+      width: photo.width,
+      height: photo.height,
+      label: photo.alt?.trim()
+        ? photo.alt.trim().charAt(0).toUpperCase() + photo.alt.trim().slice(1)
+        : `Photo by ${photo.photographerName}`,
+      detail: "",
+      colour: photo.colour,
+      credit: {
+        name: photo.photographerName,
+        profileUrl: withUnsplashUtm(photo.photographerUrl),
+        photoUrl: withUnsplashUtm(photo.photoUrl),
+      },
+      stock: null,
+    };
+  }
+  const src = item.previewUrl ?? `/api/styles/${styleId}/items/${item.id}/image`;
+  return {
+    ...place,
+    key: `item:${item.id}`,
+    origin: item.source.origin,
+    src,
+    thumb: src,
+    width: item.source.width,
+    height: item.source.height,
+    label: item.source.name,
+    detail: "",
+    colour: null,
+    credit: null,
+    stock: null,
+  };
+}
+
+/** An existing style reopened: its board, and its rule sheet when it has been built. */
+export function studioStateFromDetail(detail: CustomStyleDetail): StudioState {
+  const { style, board } = detail;
+  const built = style.rules.length > 0;
+  return {
+    ...initialStudioState,
+    built,
+    board: board.map((item) => boardImageFromItem(item, style.id)),
+    boardNote: style.boardNote,
+    name: style.name,
+    palette: style.palette,
+    rules: style.rules,
+    status: style.status,
   };
 }

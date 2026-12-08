@@ -1,51 +1,169 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InlineMessage } from "@/components/ui/message";
 import { useToast } from "@/components/ui/toast";
-import { canBuildStyle, STYLE_BOARD_MAX_IMAGES, STYLE_BOARD_MIN_IMAGES_TO_BUILD } from "@/domain/custom-styles";
-import { saveStyleForVisit } from "./saved-styles";
-import { searchUnsplashStock, type StockSource } from "./stock-source";
+import { useAccountSession } from "@/components/workspace/account-session";
+import { AccountRequestError } from "@/components/workspace/account-api";
+import { STYLE_UPLOAD_MAX_BYTES, STYLE_UPLOAD_TYPES } from "@/domain/custom-style-saving";
+import {
+  canBuildStyle,
+  STYLE_BOARD_MAX_IMAGES,
+  STYLE_BOARD_MIN_IMAGES_TO_BUILD,
+  type CustomStyleDetail,
+} from "@/domain/custom-styles";
 import { sampleBuiltStyle, writeStylePrompt } from "./sample-style";
+import { getStyle } from "./style-api";
+import { useStyleSync, type RejectedImage, type SyncStatus } from "./style-sync";
+import { rememberStockSearches, searchUnsplashStock, type StockSource } from "./stock-source";
 import { StudioBoard } from "./studio-board";
 import { imageSize, StudioSources, type SourceTab } from "./studio-sources";
 import { StudioPreview, StudioRules } from "./studio-steps";
-import { initialStudioState, rulesEdited, studioReducer, type BuiltStyle, type SourceImage } from "./studio-state";
+import {
+  initialStudioState,
+  rulesEdited,
+  studioReducer,
+  studioStateFromDetail,
+  type BuiltStyle,
+  type SourceImage,
+} from "./studio-state";
 import styles from "./studio.module.css";
 
-const UPLOAD_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
-const UPLOAD_MAX_BYTES = 20 * 1024 * 1024;
+const UPLOAD_TYPES = new Set<string>(STYLE_UPLOAD_TYPES);
+const UPLOAD_MAX_MB = Math.round(STYLE_UPLOAD_MAX_BYTES / 1024 / 1024);
 /** How long the stand-in for Build style takes, so the busy state is visible. */
 const SAMPLE_BUILD_MS = 900;
 
 const newId = () => crypto.randomUUID();
 
 /**
- * Create a custom style: a near full-window overlay with the image sources on the left and the board, rules or
- * preview on a gridded canvas. Stock searches Unsplash; Build style is still a stand-in, and nothing is saved beyond this tab.
+ * Create a custom style, or open one again (`styleId`): a near full-window overlay with the image sources on the left
+ * and the board, rules or preview on a gridded canvas. Signed in, everything saves to the workspace as you go
+ * (docs/custom-styles.md); Build style is still a stand-in until the AI reading is built.
  */
 export function CustomStyleStudio({
   onClose,
+  styleId,
   searchStock = searchUnsplashStock,
 }: {
   onClose: () => void;
+  styleId?: string;
   searchStock?: StockSource;
 }) {
-  const [state, dispatch] = useReducer(studioReducer, initialStudioState);
+  const { session } = useAccountSession();
+  const search = useMemo(() => rememberStockSearches(searchStock), [searchStock]);
+  const [loaded, setLoaded] = useState<{ id: string; detail: CustomStyleDetail } | "failed" | "missing" | null>(null);
+  const account = session.status === "ready" ? session : null;
+
+  useEffect(() => {
+    if (!styleId || !account) return;
+    const controller = new AbortController();
+    getStyle(styleId, controller.signal).then(
+      (detail) => setLoaded({ id: styleId, detail }),
+      (error: unknown) => {
+        if (controller.signal.aborted) return;
+        setLoaded(error instanceof AccountRequestError && error.status === 404 ? "missing" : "failed");
+      },
+    );
+    return () => controller.abort();
+  }, [styleId, account]);
+
+  if (!styleId) return <StudioEditor onClose={onClose} searchStock={search} initial={null} />;
+  if (loaded && typeof loaded === "object" && loaded.id === styleId)
+    return <StudioEditor key={styleId} onClose={onClose} searchStock={search} initial={loaded.detail} />;
+  const message =
+    session.status === "checking"
+      ? "Loading your style…"
+      : !account
+        ? "Sign in to open your styles."
+        : loaded === "missing"
+          ? "This style isn’t available. It may have been deleted, or it belongs to another workspace."
+          : loaded === "failed"
+            ? "This style couldn’t be loaded. Check your connection and try again."
+            : "Loading your style…";
+  return <StudioShell message={message} onClose={onClose} />;
+}
+
+/** The overlay while a style loads, or when it can't be opened. */
+function StudioShell({ message, onClose }: { message: string; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.studio}
+      aria-label="Custom style"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <div className={styles.canvas}>
+        <div className={styles.actions}>
+          <IconButton icon="x" label="Close" variant="outlined" size="sm" onClick={onClose} />
+        </div>
+        <div className={styles.boardEmpty}>
+          <span role="status">{message}</span>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+function StudioEditor({
+  onClose,
+  searchStock,
+  initial,
+}: {
+  onClose: () => void;
+  searchStock: StockSource;
+  initial: CustomStyleDetail | null;
+}) {
+  const { session } = useAccountSession();
+  const signedIn = session.status === "ready";
+  const [state, dispatch] = useReducer(studioReducer, initial, (detail) =>
+    detail ? studioStateFromDetail(detail) : initialStudioState,
+  );
+  const [styleId] = useState(() => initial?.style.id ?? newId());
   const [tab, setTab] = useState<SourceTab>("stock");
   const [collapsed, setCollapsed] = useState(false);
   const [uploads, setUploads] = useState<SourceImage[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"leave" | "rebuild" | null>(null);
-  const [builtRules, setBuiltRules] = useState<BuiltStyle["rules"]>([]);
+  const [builtRules, setBuiltRules] = useState<BuiltStyle["rules"]>(() => initial?.style.rules ?? []);
+  const [finishing, setFinishing] = useState<"save" | "close" | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const objectUrls = useRef<string[]>([]);
+  const files = useRef(new Map<string, File>());
   const buildTimer = useRef<number | null>(null);
   const toast = useToast();
   const prompt = writeStylePrompt(state.name, state.rules);
   const canBuild = canBuildStyle(state.board);
+
+  const rejected = useCallback(({ image, reason }: RejectedImage) => {
+    dispatch({ type: "drop", id: image.id });
+    setNotice(
+      reason === "full"
+        ? `The board holds up to ${STYLE_BOARD_MAX_IMAGES} images. Remove one to add another.`
+        : `“${image.label}” couldn’t be added. Try another picture.`,
+    );
+  }, []);
+  const {
+    status: syncStatus,
+    flush,
+    retry,
+  } = useStyleSync({
+    enabled: signedIn,
+    styleId,
+    state,
+    initial,
+    files,
+    onRejected: rejected,
+  });
 
   useEffect(() => {
     const element = dialog.current;
@@ -57,9 +175,34 @@ export function CustomStyleStudio({
     };
   }, []);
 
-  function requestClose() {
-    if (state.board.length > 0) setConfirm("leave");
-    else onClose();
+  // Save style marks the style saved; once the server has it, the overlay closes.
+  useEffect(() => {
+    if (finishing !== "save" || state.status !== "saved") return;
+    let active = true;
+    void flush().then((saved) => {
+      if (!active) return;
+      setFinishing(null);
+      if (!saved) return;
+      toast("Style saved. It’s on your Styles page.");
+      onClose();
+    });
+    return () => {
+      active = false;
+    };
+  }, [finishing, state.status, flush, toast, onClose]);
+
+  async function requestClose() {
+    if (finishing) return;
+    if (!signedIn) {
+      if (state.board.length > 0) setConfirm("leave");
+      else onClose();
+      return;
+    }
+    setFinishing("close");
+    const saved = await flush();
+    setFinishing(null);
+    if (saved) onClose();
+    else setConfirm("leave");
   }
 
   function add(image: SourceImage, at?: { x: number; y: number }) {
@@ -70,9 +213,9 @@ export function CustomStyleStudio({
     dispatch({ type: "add", image, id: newId(), at });
   }
 
-  async function addFiles(files: File[], at?: { x: number; y: number }) {
+  async function addFiles(chosen: File[], at?: { x: number; y: number }) {
     const room = STYLE_BOARD_MAX_IMAGES - state.board.length;
-    const usable = files.filter((file) => UPLOAD_TYPES.has(file.type) && file.size <= UPLOAD_MAX_BYTES);
+    const usable = chosen.filter((file) => UPLOAD_TYPES.has(file.type) && file.size <= STYLE_UPLOAD_MAX_BYTES);
     const kept = usable.slice(0, Math.max(0, room));
     const added: SourceImage[] = [];
     for (const [index, file] of kept.entries()) {
@@ -92,6 +235,7 @@ export function CustomStyleStudio({
           credit: null,
           stock: null,
         };
+        files.current.set(image.key, file);
         added.push(image);
         dispatch({
           type: "add",
@@ -104,10 +248,10 @@ export function CustomStyleStudio({
       }
     }
     setUploads((previous) => [...added, ...previous]);
-    const left = files.length - added.length;
+    const left = chosen.length - added.length;
     setNotice(
       left > 0
-        ? `${left} ${left === 1 ? "file wasn’t" : "files weren’t"} added. Use PNG, JPEG or WebP up to 20 MB; the board holds ${STYLE_BOARD_MAX_IMAGES} images.`
+        ? `${left} ${left === 1 ? "file wasn’t" : "files weren’t"} added. Use PNG, JPEG or WebP up to ${UPLOAD_MAX_MB} MB; the board holds ${STYLE_BOARD_MAX_IMAGES} images.`
         : null,
     );
   }
@@ -130,26 +274,32 @@ export function CustomStyleStudio({
   }
 
   function save() {
-    const cover = state.board.find((image) => !image.src.startsWith("blob:"))?.src ?? null;
-    saveStyleForVisit({
-      id: newId(),
-      name: state.name,
-      palette: state.palette,
-      imageCount: state.board.length,
-      cover,
-    });
-    toast("Style saved. It’s on your Styles page.");
-    onClose();
+    if (!signedIn || finishing) return;
+    setFinishing("save");
+    dispatch({ type: "status", status: "saved" });
   }
+
+  const saveButton = (variant: "primary" | "secondary") => (
+    <Button
+      variant={variant}
+      size="sm"
+      loading={finishing === "save"}
+      disabled={!signedIn}
+      title={signedIn ? undefined : "Sign in to save styles"}
+      onClick={save}
+    >
+      Save style
+    </Button>
+  );
 
   return (
     <dialog
       ref={dialog}
       className={styles.studio}
-      aria-label="Create a custom style"
+      aria-label={initial ? `Edit ${initial.style.name}` : "Create a custom style"}
       onCancel={(event) => {
         event.preventDefault();
-        if (!confirm) requestClose();
+        if (!confirm) void requestClose();
       }}
     >
       <div className={styles.layout}>
@@ -164,11 +314,12 @@ export function CustomStyleStudio({
           uploads={uploads}
           searchStock={searchStock}
           onAdd={(image) => add(image)}
-          onFiles={(files) => void addFiles(files)}
+          onFiles={(chosen) => void addFiles(chosen)}
           onEditBoard={() => dispatch({ type: "step", step: "board" })}
         />
         <div className={styles.canvas}>
           <div className={styles.actions}>
+            <SaveState status={syncStatus} session={session.status} onRetry={retry} />
             {state.step === "board" && (
               <span className={styles.buildHost}>
                 <Button
@@ -192,20 +343,21 @@ export function CustomStyleStudio({
             )}
             {state.step === "rules" && (
               <>
-                <Button size="sm" onClick={save}>
-                  Save style
-                </Button>
+                {saveButton("secondary")}
                 <Button variant="primary" size="sm" onClick={() => dispatch({ type: "step", step: "preview" })}>
                   Preview samples
                 </Button>
               </>
             )}
-            {state.step === "preview" && (
-              <Button variant="primary" size="sm" onClick={save}>
-                Save style
-              </Button>
-            )}
-            <IconButton icon="x" label="Close" variant="outlined" size="sm" onClick={requestClose} />
+            {state.step === "preview" && saveButton("primary")}
+            <IconButton
+              icon="x"
+              label="Close"
+              variant="outlined"
+              size="sm"
+              disabled={finishing === "close"}
+              onClick={() => void requestClose()}
+            />
           </div>
           {notice && (
             <div className={styles.notice}>
@@ -225,7 +377,7 @@ export function CustomStyleStudio({
               onMove={(id, x, y) => dispatch({ type: "move", id, x, y })}
               onRemove={(id) => dispatch({ type: "remove", id })}
               onDropImage={(image, at) => add(image, at)}
-              onDropFiles={(files, at) => void addFiles(files, at)}
+              onDropFiles={(chosen, at) => void addFiles(chosen, at)}
               onDraft={(text) => dispatch({ type: "draft", text })}
               onSend={() => dispatch({ type: "send" })}
               onComposer={(frame) => dispatch({ type: "composer", frame })}
@@ -257,8 +409,12 @@ export function CustomStyleStudio({
       </div>
       {confirm === "leave" && (
         <Dialog
-          title="Leave without saving?"
-          description="This moodboard isn’t kept yet, so its images and notes will be gone."
+          title={signedIn ? "Leave without saving your latest changes?" : "Leave without saving?"}
+          description={
+            signedIn
+              ? "Your latest changes couldn’t be saved. What was saved before stays on your Styles page."
+              : "Sign in to keep moodboards. This one’s images and notes will be gone."
+          }
           size="sm"
           onClose={() => setConfirm(null)}
           footer={
@@ -299,4 +455,43 @@ export function CustomStyleStudio({
       )}
     </dialog>
   );
+}
+
+/** Beside the actions: nothing while saved, "Saving…" while a save runs, and a way forward when one fails. */
+function SaveState({ status, session, onRetry }: { status: SyncStatus; session: string; onRetry: () => void }) {
+  if (session === "checking") return <span className={styles.saveState} role="status" />;
+  if (session !== "ready")
+    return (
+      <span className={styles.saveState} role="status">
+        Sign in to save styles
+      </span>
+    );
+  if (status === "saving")
+    return (
+      <span className={styles.saveState} role="status">
+        Saving…
+      </span>
+    );
+  if (status === "failed")
+    return (
+      <span className={styles.saveState} role="alert">
+        Couldn’t save your latest changes.{" "}
+        <button type="button" className="e-link" onClick={onRetry}>
+          Try again
+        </button>
+      </span>
+    );
+  if (status === "conflict")
+    return (
+      <span className={styles.saveState} role="alert">
+        This style changed in another window. Close it and open it again.
+      </span>
+    );
+  if (status === "signed_out")
+    return (
+      <span className={styles.saveState} role="alert">
+        You’re signed out. Sign in again to keep saving.
+      </span>
+    );
+  return <span className={styles.saveState} role="status" />;
 }

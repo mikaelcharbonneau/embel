@@ -506,6 +506,7 @@ function LibraryPictures({
         colour: null,
         credit: null,
         stock: null,
+        assetVersionId: entry.item.displayedVersion!.versionId,
       });
     } catch {
       setFailed(`${entry.name} of ${entry.item.project.title} couldn’t be added. Try again.`);

@@ -58,18 +58,27 @@ style's own workspace.
 
 Stored pictures are re-encoded as WebP, turned upright and at most 2048 px a side; metadata is dropped.
 
-**Saving as you go:** the screen keeps one save queue per style and sends one `PATCH` at a time with
-the revision of the last answer, merging changes made meanwhile into the next one. A pending or failed
-save shows beside the composer with a retry; `style_changed` means another window saved first: reload
-the style. (Wiring the screen to these routes is the next step; part 1 runs on sample data.)
+**Saving as you go** (`src/components/styles/style-sync.ts`): signed in, the screen compares what it
+shows with the last answer from the server, 600 ms after the last change, and sends the difference one
+request at a time. The style is created with its first image; each new image goes through its own
+route; moves, notes, removals and the rule sheet go in one `PATCH` with the revision of the last
+answer. Rules still empty are left out, and the name, palette, rules and prompt are sent only once the
+style is built. An image the server refuses (unreadable, or a full board) is taken off the board with a
+message. Any other failure stops saving and shows "Couldn’t save your latest changes" with Try again;
+`style_changed` asks to close and reopen the style. Save style marks the style saved and closes once
+the server has everything; closing waits for the last save, and asks before leaving only when it
+failed. Signed out, nothing is saved and Save style is off. The Styles page lists the workspace's
+styles (drafts marked), opens one at `/styles/{id}`, and renames, duplicates or deletes from each
+card's menu. The rule sheet is still the stand-in example until part 3 is built.
 
 ## Unsplash
 
 [Unsplash API guidelines](https://help.unsplash.com/api-guidelines/unsplash-api-guidelines), as built:
 
 - **Key:** `UNSPLASH_ACCESS_KEY`, server only ([environment-variables.md](environment-variables.md)).
-  Not set yet: until it is, the search answers 503 and the Stock tab should say stock photos are
-  unavailable. A demo key allows 50 requests an hour; apply for production access before launch.
+  Set in production on December 8, 2026. Without it the search answers 503 and the Stock tab says
+  stock photos aren’t available. A demo key allows 50 requests an hour (the screen remembers each
+  search for an hour while it is open); apply for production access before launch.
 - **Search:** through Embel's server (`src/server/stock/unsplash.ts`), safe content only
   (`content_filter=high`). Each result carries a token signed with a key derived from the access key,
   valid 24 hours, so adding a photo needs no second Unsplash request and a board can only hold photos
