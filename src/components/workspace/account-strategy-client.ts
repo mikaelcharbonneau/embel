@@ -196,7 +196,9 @@ export function strategyErrorMessage(error: unknown) {
     if (error.status === 422)
       return "This request could not be accepted. Review the current request limits and your project details.";
     if (error.status === 429)
-      return "The current request limit was reached. Your draft is kept here. Try again when capacity is available.";
+      return error.code === "daily_limit"
+        ? "You’ve reached today’s limit for this step. Try again tomorrow. Your conversation is saved."
+        : "Too many requests right now. Your conversation is saved. Wait a moment, then try again.";
     if (error.status === 404) return "This strategy result is not available to your account.";
     if (error.status === 502) return "The strategy response could not be verified. No result was added to your brief.";
   }

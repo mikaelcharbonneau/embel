@@ -335,7 +335,7 @@ describe("guided Strategy availability presentation", () => {
   // What may be repeated or stopped is the hook's reading (`view`, docs/state-machines.md J8).
   it.each([
     [402, "You’ve used this month’s credits. Your conversation is saved."],
-    [429, "The current request limit was reached. Your draft is kept here. Try again when capacity is available."],
+    [429, "You’ve reached today’s limit for this step. Try again tomorrow. Your conversation is saved."],
   ])("does not offer a retry that would be refused again after a %i start", async (httpStatus, sentence) => {
     addGuidedTurn();
     strategy.overview = { availability: available, jobs: [] };

@@ -33,6 +33,15 @@ async function downloadedBytes(download: Download): Promise<Buffer> {
   expect(await download.failure()).toBeNull();
   return readFile((await download.path())!);
 }
+/** Tells the stand-in provider to fail the next requests of one kind (tests/journey/fake-openai.mjs). */
+async function scriptProvider(script: { kind: string; outcomes: ("failed" | "http500" | "http400")[] }) {
+  const response = await fetch(`${journeyStack().fakeProviderOrigin}/__script`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(script),
+  });
+  expect(response.status).toBe(200);
+}
 const isPng = (bytes: Buffer) =>
   bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
 const question = (page: Page, name: string) => page.getByRole("group", { name, exact: true });
@@ -197,11 +206,20 @@ test("a new brand goes from the first prompt to downloadable assets", async ({ p
         .first(),
     ).toBeVisible();
     await expectNoCostEstimate(page);
+    // The image provider refuses one of the six drawings: that concept fails alone and its credit comes back.
+    await scriptProvider({ kind: "image.logo", outcomes: ["http400"] });
+    const beforeLogo = await creditBalance(page);
     // One deliberate click starts the round: no quote or confirmation screen.
     await draw.click();
     const concepts = page.getByRole("region", { name: "Logo concepts", exact: true });
     // Artwork only (decision 4): each ready concept is one picture button, named after the concept.
+    await expect(concepts.getByRole("button", { name: /^Concept [1-6]$/u })).toHaveCount(5, { timeout: GENERATION });
+    await expect(page.getByText(/^Concept [1-6] couldn’t be drawn\./u).first()).toBeVisible({ timeout: GENERATION });
+    await expect.poll(() => creditBalance(page), { timeout: 30_000 }).toBe(beforeLogo - 5);
+    // Retrying draws only the failed one, for its one credit.
+    await page.getByRole("button", { name: "Retry 1 failed concept", exact: true }).click();
     await expect(concepts.getByRole("button", { name: /^Concept [1-6]$/u })).toHaveCount(6, { timeout: GENERATION });
+    await expect.poll(() => creditBalance(page), { timeout: 30_000 }).toBe(beforeLogo - 6);
     await concepts.getByRole("button", { name: "Concept 1", exact: true }).click();
     await expect(concepts.getByRole("heading", { name: "Your logo", exact: true })).toBeVisible();
     await expect(replyBox(page).getByText("Logo: Concept 1", { exact: true })).toBeVisible();
@@ -412,6 +430,67 @@ test("a dictated prompt with an attached file starts competitor research without
     const { responses } = await (await page.request.get(`${journeyStack().fakeProviderOrigin}/__stats`)).json();
     // One reading on the first research run, one for the file added here.
     expect(responses["brief.files"]).toBe(2);
+  });
+  expect(pageErrors).toEqual([]);
+});
+
+// Attach from the Library (docs/home-prompt-inputs.md). Runs after the journey above, on the same account, whose
+// Library now holds the logo concepts and direction boards it made.
+test("a picture from the Library is attached to a new brand and read with it", async ({ page }) => {
+  const email = process.env.EMBEL_JOURNEY_EMAIL,
+    password = process.env.EMBEL_JOURNEY_PASSWORD;
+  if (!email || !password)
+    throw new Error("Run with playwright.journey.config.ts: its global setup creates the test account.");
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.goto("/sign-in");
+  const form = page.getByRole("form", { name: "Sign in", exact: true });
+  await form.getByRole("textbox", { name: "Email" }).fill(email);
+  await form.getByLabel("Password", { exact: true }).fill(password);
+  await form.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).not.toHaveURL(/sign-in/u);
+  const stats = async () =>
+    ((await (await page.request.get(`${journeyStack().fakeProviderOrigin}/__stats`)).json()).responses as Record<
+      string,
+      number
+    >) ?? {};
+  const readBefore = (await stats())["brief.files"] ?? 0;
+  await page.goto("/");
+  const composer = page.locator(".home-composer");
+  await page.getByRole("textbox", { name: "Your prompt", exact: true }).fill(PROMPT);
+
+  let attachedName = "";
+  await test.step("the Library dialog lists the pictures made in earlier brands and adds one", async () => {
+    await composer.getByRole("button", { name: "Add from your Library", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Add from your Library", exact: true });
+    // Each picture is a toggle named after what it is and its brand ("Logo concept · Brand").
+    const offered = dialog.getByRole("button", { name: / · /u, pressed: false }).first();
+    await expect(offered).toBeVisible({ timeout: GENERATION });
+    // Pictures of one kind are numbered ("Direction board 2 · Brand"), so every name is distinct.
+    const names = await dialog
+      .getByRole("button", { name: / · /u })
+      .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
+    expect(new Set(names).size).toBe(names.length);
+    const first = dialog.getByRole("button", { name: (await offered.getAttribute("aria-label"))!, exact: true });
+    await first.click();
+    await expect(first).toHaveAttribute("aria-pressed", "true");
+    await dialog.getByRole("button", { name: "Add 1 picture", exact: true }).click();
+    await expect(dialog).toHaveCount(0, { timeout: GENERATION });
+    const attached = composer.getByRole("list", { name: "Attached files", exact: true }).getByRole("listitem");
+    await expect(attached).toHaveCount(1);
+    attachedName = ((await attached.textContent()) ?? "").trim();
+    expect(attachedName).toMatch(/\.(png|jpe?g)$/u);
+  });
+
+  await test.step("Send saves the brand with the picture, and Embel reads it", async () => {
+    await composer.getByRole("button", { name: "Send prompt", exact: true }).click();
+    await expect(page).toHaveURL(/\/brands\/account\//u, { timeout: GENERATION });
+    await expect(question(page, "Which competitors should we keep in mind?")).toBeVisible({ timeout: GENERATION });
+    const file = page.getByRole("list", { name: "Attached files", exact: true }).getByRole("listitem");
+    await expect(file).toHaveCount(1);
+    await expect(file).toContainText(attachedName);
+    await expect(file).toContainText("A warm orange colour field with no lettering.", { timeout: GENERATION });
+    expect(((await stats())["brief.files"] ?? 0) - readBefore).toBe(1);
   });
   expect(pageErrors).toEqual([]);
 });
