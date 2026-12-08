@@ -12,7 +12,6 @@ import { accountProjectResponseSchema } from "@/domain/project-api";
 import type { ContextSnapshot } from "@/domain/projects";
 import { AccountRequestError } from "@/components/workspace/account-api";
 import type { VerifiedAccount } from "@/components/workspace/account-session";
-import { verifyLogoVectorDetailHashes } from "@/features/logo-vector/client/verify-detail";
 import {
   initializeExistingBrandLogoInputSchema,
   isExistingBrandLogoReceipt,
@@ -350,6 +349,9 @@ export function createAccountLogoClient(
     );
     if (!detail || !current() || signal?.aborted) return null;
     try {
+      // Loaded on demand: the SVG parser and geometry checks are large, and project
+      // cards on Home and Projects create this client without ever reading a vector.
+      const { verifyLogoVectorDetailHashes } = await import("@/features/logo-vector/client/verify-detail");
       const document = await verifyLogoVectorDetailHashes(detail, () => current() && !signal?.aborted);
       return document && current() && !signal?.aborted ? { ...detail, document } : null;
     } catch {

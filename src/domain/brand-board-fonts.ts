@@ -1,4 +1,6 @@
-import fontProvenance from "../../public/fonts/brand/provenance.json" with { type: "json" };
+// The character coverage of each font, compacted from public/fonts/brand/provenance.json by
+// scripts/build-brand-font-coverage.mjs (the full record is too large to ship to the browser).
+import fontCoverage from "./brand-board-font-coverage.json" with { type: "json" };
 
 /** Original, unmodified OFL variable faces. Generation and downloads share the
  * same inspected coverage; no system-font substitution is allowed. */
@@ -259,16 +261,38 @@ export const BRAND_BOARD_FONTS = [
 
 export type BrandBoardFont = (typeof BRAND_BOARD_FONTS)[number];
 export type BrandBoardFontFamily = BrandBoardFont["family"];
-const inspected = new Map(fontProvenance.files.map((font) => [font.id, font]));
+/** Decodes one font's ranges from the compact form described in scripts/build-brand-font-coverage.mjs. */
+export function decodeFontCoverage(encoded: string): [number, number][] {
+  let previous = 0;
+  return encoded.split(",").map((pair) => {
+    const [gap, length = "0"] = pair.split(".");
+    const start = previous + parseInt(gap!, 36);
+    previous = start + parseInt(length, 36);
+    return [start, previous];
+  });
+}
+type InspectedFont = { byteLength: number; characterRanges: [number, number][] };
+const coverage: Record<string, { byteLength: number; ranges: string }> = fontCoverage;
+const inspectedFonts = new Map<string, InspectedFont>();
+/** Decoded on first use, so modules that never check text pay nothing. */
+function inspectedFont(id: string): InspectedFont | undefined {
+  const cached = inspectedFonts.get(id);
+  if (cached) return cached;
+  const entry = coverage[id];
+  if (!entry) return undefined;
+  const font = { byteLength: entry.byteLength, characterRanges: decodeFontCoverage(entry.ranges) };
+  inspectedFonts.set(id, font);
+  return font;
+}
 
 export function brandBoardFont(family: string): BrandBoardFont | null {
   return BRAND_BOARD_FONTS.find((font) => font.family === family) ?? null;
 }
 export function brandBoardFontByteLength(font: BrandBoardFont): number {
-  return inspected.get(font.id)?.byteLength ?? 0;
+  return inspectedFont(font.id)?.byteLength ?? 0;
 }
 export function fontSupportsBrandText(font: BrandBoardFont, text: string): boolean {
-  const ranges = inspected.get(font.id)?.characterRanges;
+  const ranges = inspectedFont(font.id)?.characterRanges;
   if (!ranges) return false;
   return [...text].every((character) => {
     const code = character.codePointAt(0)!;

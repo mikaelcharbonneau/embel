@@ -2,7 +2,7 @@ import { z } from "zod";
 import { logoBriefDraftSchema, logoReferenceSelectionSchema, type LogoType } from "./logo-workspace";
 import { logoCounterSchema, logoRevisionSchema, logoUuidSchema } from "./logo-vector";
 import { LIKED_LETTERING, LIKED_LOGO_STYLE } from "./logo-style-notes";
-import { INSPIRATION_REFERENCE_LIMIT } from "./inspiration";
+import { INSPIRATION_REFERENCE_LIMIT } from "./inspiration-limits";
 
 export const LOGO_SAVED_INPUTS_MAX_BYTES = 65_536;
 /** Liked uploads used as images: a logo refinement sends its base preview plus

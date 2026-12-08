@@ -9,10 +9,10 @@ import { projectScopeSchema } from "./projects";
 import catalogData from "./inspiration-catalog.json" with { type: "json" };
 import brandData from "./inspiration-brands.json" with { type: "json" };
 import logoData from "./inspiration-logos.json" with { type: "json" };
+import { INSPIRATION_REFERENCE_LIMIT } from "./inspiration-limits";
 
+export { INSPIRATION_REFERENCE_LIMIT };
 export const INSPIRATION_CATALOG_VERSION = "2026-10-13.1";
-/** Most catalog references (and saved choices) one overview may list. */
-export const INSPIRATION_REFERENCE_LIMIT = 3000;
 /** The five images every brand has, in display order. */
 export type InspirationPart = "logo" | "colors" | "typefaces" | "socials" | "visuals";
 export type InspirationPartImage = {
