@@ -177,7 +177,7 @@ test("a new brand goes from the first prompt to downloadable assets", async ({ p
     await expect(libraryLike).toHaveAttribute("aria-pressed", "true");
     await gallery.getByRole("button", { name: "Open Mailchimp: logo", exact: true }).click();
     const overlay = page.getByRole("dialog", { name: "Mailchimp", exact: true });
-    await expect(overlay.getByRole("button", { name: "Like Mailchimp logo", exact: true })).toHaveAttribute(
+    await expect(overlay.getByRole("button", { name: "Like this logo from Mailchimp", exact: true })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
