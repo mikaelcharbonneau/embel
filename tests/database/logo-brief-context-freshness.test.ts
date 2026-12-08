@@ -1,7 +1,9 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { asRole, createTestDatabase, OWNER_A, OWNER_B, resetFixture, type TestDatabase } from "./local-supabase";
+import { guidedMessageContext } from "../../src/domain/guided-start";
 import { logoWorkspaceV2Schema } from "../../src/domain/logo-workspace";
+import { contextSnapshotSchema, type ContextSnapshot } from "../../src/domain/projects";
 import { ownerQuery, startLogoFixture } from "./logo-project-fixture";
 
 describe("logo brief freshness compares exact owned saved context", () => {
@@ -84,4 +86,43 @@ describe("logo brief freshness compares exact owned saved context", () => {
       expect((await read(project)).staleStages).toEqual([]);
     },
   );
+
+  // Saves the next revision of the brand as the app does, as its owner.
+  async function append(project: string, expected: number, context: ContextSnapshot) {
+    const json = JSON.stringify(context);
+    await asRole(db, "authenticated", OWNER_A, () =>
+      db.query("select public.append_project_revision($1,$2,$3::jsonb,$4)", [
+        project,
+        expected,
+        json,
+        createHash("sha256").update(json).digest("hex"),
+      ]),
+    );
+  }
+
+  it("keeps the brief current after a message to Embel or a rename, and not after a change to the brand", async () => {
+    const project = (await start()).projectId;
+    const saved = contextSnapshotSchema.parse(
+      (
+        await db.query<{ context: unknown }>(
+          "select context from public.project_revisions where project_id=$1 and revision=1",
+          [project],
+        )
+      ).rows[0]!.context,
+    );
+    // A question typed after the logo was drawn (a message and its interview turn), then a Rename: neither feeds
+    // the brief, so the chosen logo stays usable for Creative direction (20261208120000).
+    const asked = guidedMessageContext(saved, "Could the logo feel a little warmer?", 2, "2026-12-08T12:00:00.000Z");
+    expect(asked.intake.conversation?.at(-1)).toMatchObject({ kind: "user_message" });
+    await append(project, 1, asked);
+    await append(project, 2, { ...asked, displayName: "Spring launch" });
+    expect((await read(project)).heads.projectRevision).toBe(3);
+    expect((await read(project)).staleStages).toEqual([]);
+    // A change to what the brief is made from still sends the logo back for review.
+    await append(project, 3, { ...asked, displayName: "Spring launch", activity: "Late-night kitchen" });
+    expect((await read(project)).staleStages).toContainEqual({
+      stage: "brief_references",
+      reasons: ["project_revision_changed"],
+    });
+  });
 });
