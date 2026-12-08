@@ -239,6 +239,7 @@ describe("the reply box", () => {
         sendLabel: "Continue to Creative direction",
         canSend: true,
         acceptsText: true,
+        holdsText: true,
         outOfCredits: false,
         working: false,
         stopLabel: "Stop drawing",
@@ -247,9 +248,52 @@ describe("the reply box", () => {
     });
     expect(view(concepts).reply).toMatchObject({
       chips: [],
-      box: { placeholder: "Choose a concept, then press Send…", canSend: false, acceptsText: false },
+      box: { placeholder: "Choose a concept, then press Send…", canSend: false, acceptsText: false, holdsText: false },
     });
     expect(view(chosen, { chosenLabel: "" }).reply?.chips).toEqual([]);
+  });
+
+  it("takes a change whenever the chosen logo can be changed, even while Send can't continue", () => {
+    for (const change of [{ canContinue: false }, { continueHandled: false }, { continueHidden: true }])
+      expect(view(chosen, change).reply?.box, JSON.stringify(change)).toMatchObject({
+        canSend: false,
+        acceptsText: true,
+        textStatus: undefined,
+      });
+  });
+
+  it("otherwise keeps a typed change in the reply box and says why, in this order", () => {
+    const held = { canDescribeChange: false, canContinue: false };
+    const status = (change: Partial<LogoScreenSituation>) => view(chosen, { ...held, ...change }).reply?.box;
+    const all: Partial<LogoScreenSituation> = {
+      choiceSaving: true,
+      chosenLogoLoading: true,
+      chosenLogoFailed: true,
+      chosenLogoOutdated: true,
+      engine: false,
+      noCredits: true,
+    };
+    expect(status(all)).toMatchObject({ acceptsText: false, holdsText: true, textStatus: "Saving your choice…" });
+    const loaded = { ...all, choiceSaving: false };
+    expect(status(loaded)?.textStatus).toBe("Loading your chosen logo…");
+    expect(status({ ...loaded, chosenLogoLoading: false })?.textStatus).toBe(
+      "Your chosen logo could not be loaded. Try choosing it again.",
+    );
+    const shown = { ...loaded, chosenLogoLoading: false, chosenLogoFailed: false };
+    expect(status(shown)?.textStatus).toBe("Choose a concept made with your current brand details and liked images.");
+    expect(status({ ...shown, chosenLogoOutdated: false })?.textStatus).toBe(
+      "Changing logos is unavailable right now. Your message is kept.",
+    );
+    // At 0 credits the chat says so (D-014): the change waits without a second note.
+    expect(status({ ...shown, chosenLogoOutdated: false, engine: true })?.textStatus).toBe("");
+    expect(status({})?.textStatus).toBe("Your change can be sent in a moment.");
+    // An outdated logo takes no change even when one could start.
+    expect(view(chosen, { chosenLogoOutdated: true }).reply?.box).toMatchObject({ acceptsText: false });
+    // While a run works, Stop stands in for Send and the chat shows its progress.
+    expect(status({ runActive: true, refineRunActive: true })).toMatchObject({
+      holdsText: true,
+      textStatus: undefined,
+    });
   });
 
   it("Send continues only with a saved choice, an owner that opens the next step, credits and no run", () => {

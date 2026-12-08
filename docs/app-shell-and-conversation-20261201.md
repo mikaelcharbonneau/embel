@@ -58,7 +58,12 @@ right and this page says why.
   use Send.
 - **Typed text.** On a question, typed text goes to Embel, who reads it as the person's own answer or
   as a question. On Slogan, typed text is the person's own slogan ("Use this slogan"), unless it ends
-  with a question mark; Send with nothing typed or chosen skips the slogan.
+  with a question mark; Send with nothing typed or chosen skips the slogan. At Logo, once a logo is
+  chosen, typed text is a change to it ("Describe a change"): it is sent as soon as the logo can be
+  changed, and until then it waits in the reply box with the reason (for example "Saving your
+  choice…"); it never goes to Embel as a message (December 8). Elsewhere in Identity typed text is a
+  question to Embel. A message never makes the chosen logo outdated: only a change to what the logo
+  brief is made from does (migration `20261208120000_logo_brief_ignores_conversation.sql`).
 - **Results open in a side panel.** Names, inspiration, logo concepts and creative directions open in a
   panel beside the conversation, which becomes a side chat on the left. The panel can be closed (a
   card in the conversation reopens it); the next results reopen it.

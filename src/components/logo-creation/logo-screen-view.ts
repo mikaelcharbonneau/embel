@@ -141,6 +141,24 @@ export function logoScreenView(situation: LogoScreenSituation): LogoScreenView {
       ? "Choose a concept made with your current brand details and liked images"
       : "Select a logo and wait for it to save";
 
+  // Once a logo is chosen, text typed in the reply box is a change to it. A change starts only for a current logo
+  // that can be changed now; otherwise the text waits in the reply box, with why, and never becomes a message.
+  const changeNow = canDescribeChange && !situation.chosenLogoOutdated;
+  const changeWait = choiceSaving
+    ? "Saving your choice…"
+    : situation.chosenLogoLoading
+      ? "Loading your chosen logo…"
+      : situation.chosenLogoFailed
+        ? "Your chosen logo could not be loaded. Try choosing it again."
+        : situation.chosenLogoOutdated
+          ? "Choose a concept made with your current brand details and liked images."
+          : situation.engine === false
+            ? "Changing logos is unavailable right now. Your message is kept."
+            : // At 0 credits the chat already says so (D-014); otherwise the change is a moment away.
+              noCredits
+              ? ""
+              : "Your change can be sent in a moment.";
+
   const gridTitle = !hasBatch
     ? (drawingNow || runActive) && !savedBatchUnavailable
       ? "Drawing your concepts"
@@ -225,7 +243,10 @@ export function logoScreenView(situation: LogoScreenSituation): LogoScreenView {
               !situation.continueHidden &&
               !noCredits &&
               !runActive,
-            acceptsText: canDescribeChange,
+            acceptsText: changeNow,
+            holdsText: hasChosenLogo,
+            // While a run works, Stop takes Send's place and the chat shows its progress: nothing more to say.
+            textStatus: hasChosenLogo && !changeNow && !runActive ? changeWait : undefined,
             outOfCredits: noCredits,
             working: runActive,
             stopLabel: refineRunActive ? "Stop changing the logo" : "Stop drawing",

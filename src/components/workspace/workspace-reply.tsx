@@ -40,6 +40,9 @@ export type WorkspaceReplyAction = {
   /** Typed text for this step ("describe a change"). Without it, typed text is a message to Embel. When it resolves
    * true, the text was taken and the reply box clears it (unless it was changed meanwhile). */
   onSendText?: (text: string) => void | Promise<boolean>;
+  /** Typed text belongs to this step but can't be sent yet (the chosen logo is still saving): the reply box keeps it,
+   * Send stays off for it and it never goes to Embel as a message. The text is shown beside it when not empty. */
+  textHeld?: string;
   /** Send's accessible name while text is typed ("Use this slogan"); "Send prompt" when absent. */
   textLabel?: string;
   /** Why Send cannot start the work (no credits): Send is aria-disabled and described by this. */
@@ -59,12 +62,15 @@ const chipLabel = (chip: WorkspaceReplyChip) => (typeof chip === "string" ? chip
  * this turns it into what the reply box shows. */
 export function stepReplyAction(reply: StepReply): WorkspaceReplyAction {
   const usable = reply.canSend && !reply.outOfCredits;
+  // A typed change goes to the step whenever the step can take it, whether or not Send could also continue now.
+  const textNow = reply.acceptsText && !reply.outOfCredits && !reply.working;
   return {
     chips: reply.chips.map((chip) => ({ label: chip.label, onRemove: chip.onRemove })),
     placeholder: reply.placeholder,
     label: reply.sendLabel,
     onSend: usable ? () => reply.send("") : undefined,
-    onSendText: reply.acceptsText && usable ? (text) => reply.send(text) : undefined,
+    onSendText: textNow ? (text) => reply.send(text) : undefined,
+    textHeld: reply.holdsText && !textNow ? (reply.textStatus ?? "") : undefined,
     // At 0 credits the step says so once, in the chat, with when credits return and See plans (D-014). Send stays
     // off; the reply box adds no second message.
     blockedReason: undefined,
@@ -98,6 +104,7 @@ function actionKey(action: WorkspaceReplyAction | null) {
     action.label ?? null,
     Boolean(action.onSend),
     Boolean(action.onSendText),
+    action.textHeld ?? null,
     action.textLabel ?? null,
     action.blockedReason ?? null,
     action.working
@@ -145,6 +152,7 @@ export function useWorkspaceReply(action: WorkspaceReplyAction | null, options: 
       blockedReason: shape.blockedReason,
       onSend: shape.onSend ? () => latest.current?.onSend?.() : undefined,
       onSendText: shape.onSendText ? (text) => latest.current?.onSendText?.(text) : undefined,
+      textHeld: shape.textHeld,
       working: shape.working && {
         label: shape.working.label,
         stopping: shape.working.stopping,
@@ -215,7 +223,9 @@ export function WorkspaceReplyBox({
   const chips = action?.chips ?? [];
   const typed = value.trim();
   const working = action?.working;
-  const sendText = action?.onSendText ?? onSendText;
+  // Text the step holds never falls back to the conversation's handler: it would reach Embel as a message.
+  const textHeld = action?.textHeld;
+  const sendText = textHeld === undefined ? (action?.onSendText ?? onSendText) : undefined;
   const canSendText = Boolean(typed && sendText && !textDisabled);
   const canSendEmpty = Boolean(!typed && action?.onSend);
   const blocked = Boolean(!typed && action?.blockedReason);
@@ -306,7 +316,15 @@ export function WorkspaceReplyBox({
       />
       <div className="e-composer__actions">
         <span className="e-grow workspace-reply__notice" id={`${id}-notice`}>
-          {attach?.status ? <span role="status">{attach.status}</span> : blocked ? action?.blockedReason : notice}
+          {attach?.status ? (
+            <span role="status">{attach.status}</span>
+          ) : blocked ? (
+            action?.blockedReason
+          ) : typed && textHeld ? (
+            <span role="status">{textHeld}</span>
+          ) : (
+            notice
+          )}
         </span>
         {/* Dictation: one press and the spoken words join the reply; it never sends. Off while a message is
             being saved or Embel works. */}
