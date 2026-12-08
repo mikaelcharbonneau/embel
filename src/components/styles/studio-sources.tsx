@@ -10,12 +10,22 @@ import { AssetPreview } from "@/components/assets/asset-preview";
 import { useAssetLibrary } from "@/components/assets/use-asset-library";
 import { useAccountSession, type VerifiedAccount } from "@/components/workspace/account-session";
 import type { StockColour, StockOrientation } from "@/domain/custom-styles";
-import { STOCK_CATEGORIES, stockQuery, type StockCategory, type StockSource } from "./sample-stock";
+import { UNSPLASH_HOME_URL } from "@/domain/stock-images";
+import {
+  STOCK_CATEGORIES,
+  StockSearchError,
+  stockQuery,
+  type StockCategory,
+  type StockFailure,
+  type StockSource,
+} from "./stock-source";
 import type { BoardImage, SourceImage, StudioStep } from "./studio-state";
 import styles from "./studio.module.css";
 
 export type SourceTab = "stock" | "library" | "upload";
 export const DRAG_TYPE = "application/x-embel-style-image";
+/** Typing pauses this long before a search goes out: the Unsplash key allows a limited number an hour. */
+const STOCK_SEARCH_DELAY_MS = 450;
 
 const TABS: { id: SourceTab; label: string; icon: IconName }[] = [
   { id: "stock", label: "Stock", icon: "search" },
@@ -121,7 +131,7 @@ export function StudioSources({
           <ul className={styles.miniBoard} aria-label="Images on the board">
             {board.map((image) => (
               <li key={image.id}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- sample drawings, Library blobs and Unsplash addresses */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- Library blobs, uploads and Unsplash addresses (hotlinked, never optimised) */}
                 <img src={image.thumb} alt={image.label} style={{ background: image.colour ?? undefined }} />
               </li>
             ))}
@@ -199,7 +209,7 @@ function StockTab({
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ key: string; images?: SourceImage[]; failed?: boolean } | null>(null);
+  const [result, setResult] = useState<{ key: string; images?: SourceImage[]; failed?: StockFailure } | null>(null);
   const query = stockQuery(search, category);
   const requestKey = JSON.stringify([query, filters, attempt]);
   const filterId = useId();
@@ -217,11 +227,12 @@ function StockTab({
         (images) => {
           if (!controller.signal.aborted) setResult({ key: requestKey, images });
         },
-        () => {
-          if (!controller.signal.aborted) setResult({ key: requestKey, failed: true });
+        (error: unknown) => {
+          if (controller.signal.aborted) return;
+          setResult({ key: requestKey, failed: error instanceof StockSearchError ? error.reason : "failed" });
         },
       );
-    }, 250);
+    }, STOCK_SEARCH_DELAY_MS);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
@@ -287,16 +298,7 @@ function StockTab({
       </div>
       <div className={styles.sourceScroll}>
         {current?.failed ? (
-          <InlineMessage
-            tone="danger"
-            actions={
-              <Button size="sm" onClick={() => setAttempt((value) => value + 1)}>
-                Try again
-              </Button>
-            }
-          >
-            Stock photos couldn’t load.
-          </InlineMessage>
+          <StockFailureMessage reason={current.failed} onRetry={() => setAttempt((value) => value + 1)} />
         ) : !current ? (
           <p className={styles.muted} role="status">
             Loading images…
@@ -311,6 +313,25 @@ function StockTab({
         )}
       </div>
     </>
+  );
+}
+
+function StockFailureMessage({ reason, onRetry }: { reason: StockFailure; onRetry: () => void }) {
+  if (reason === "signed_out") return <p className={styles.muted}>Sign in to search stock photos from Unsplash.</p>;
+  if (reason === "unavailable") return <InlineMessage>Stock photos aren’t available right now.</InlineMessage>;
+  return (
+    <InlineMessage
+      tone="danger"
+      actions={
+        <Button size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      }
+    >
+      {reason === "busy"
+        ? "Stock photos are busy right now. Try again in a few minutes."
+        : "Stock photos couldn’t load."}
+    </InlineMessage>
   );
 }
 
@@ -662,12 +683,12 @@ function SourceGrid({
               }}
             >
               <span className={styles.tileImage} style={{ background: image.colour ?? undefined }}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- sample drawings, uploads and Unsplash addresses */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- Library blobs, uploads and Unsplash addresses (hotlinked, never optimised) */}
                 <img src={image.thumb} alt="" draggable={false} loading="lazy" />
                 {added && <AddedMark />}
               </span>
               <span className={styles.tileName}>{image.label}</span>
-              <span className={styles.tileDetail}>{image.detail}</span>
+              {image.detail && <span className={styles.tileDetail}>{image.detail}</span>}
             </button>
             {image.credit && (
               <p className={styles.credit}>
@@ -676,7 +697,7 @@ function SourceGrid({
                   {image.credit.name}
                 </a>{" "}
                 on{" "}
-                <a href="https://unsplash.com/?utm_source=embel&utm_medium=referral" target="_blank" rel="noreferrer">
+                <a href={UNSPLASH_HOME_URL} target="_blank" rel="noreferrer">
                   Unsplash
                 </a>
               </p>

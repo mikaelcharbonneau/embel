@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { sampleBuiltStyle, writeStylePrompt } from "@/components/styles/sample-style";
-import { searchSampleStock, stockQuery } from "@/components/styles/sample-stock";
+import { fromStockPhoto, searchUnsplashStock, StockSearchError, stockQuery } from "@/components/styles/stock-source";
 import {
   clampToBoard,
   initialStudioState,
@@ -131,14 +131,84 @@ describe("the stand-ins used until saving and the AI are connected", () => {
     );
   });
 
-  it("searches the sample stock by words, orientation and colour", async () => {
+  it("asks Unsplash for the search box, else the category, else a broad search", () => {
     expect(stockQuery("  clay ", "Nature")).toBe("clay");
-    expect(stockQuery("", "Ceramics")).toBe("Ceramics");
-    expect(stockQuery("", "All")).toBe("");
-    const ceramics = await searchSampleStock({ query: "ceramics", orientation: null, color: null });
-    expect(ceramics.map((item) => item.label)).toEqual(["Clay vase", "Stoneware cup"]);
-    const landscapes = await searchSampleStock({ query: "", orientation: "landscape", color: "orange" });
-    expect(landscapes.map((item) => item.label)).toEqual(["Desert sun", "Oak grain"]);
-    expect(ceramics.every((item) => item.credit === null && item.src.startsWith("data:image/svg+xml,"))).toBe(true);
+    expect(stockQuery("", "Ceramics")).toBe("ceramics");
+    expect(stockQuery("", "All")).toBe("aesthetic");
+  });
+});
+
+describe("Unsplash stock search", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const photo = {
+    provider: "unsplash" as const,
+    id: "abc123",
+    imageUrl: "https://images.unsplash.com/photo-abc123?ixid=x&w=1080",
+    thumbUrl: "https://images.unsplash.com/photo-abc123?ixid=x&w=400",
+    width: 1080,
+    height: 1350,
+    colour: "#d8c8b0",
+    alt: "a clay vase on a shelf",
+    photographerName: "Ana Lee",
+    photographerUrl: "https://unsplash.com/@analee",
+    photoUrl: "https://unsplash.com/photos/abc123",
+    downloadLocation: "https://api.unsplash.com/photos/abc123/download",
+    token: "signed",
+  };
+  const answer = (status: number, body: unknown) =>
+    vi.fn<typeof fetch>(
+      async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }),
+    );
+
+  it("shows a result with Unsplash's credit and keeps the signed token for saving", () => {
+    const image = fromStockPhoto(photo);
+    expect(image).toMatchObject({
+      key: "stock:abc123",
+      origin: "stock",
+      src: photo.imageUrl,
+      thumb: photo.thumbUrl,
+      label: "A clay vase on a shelf",
+      colour: "#d8c8b0",
+      credit: {
+        name: "Ana Lee",
+        profileUrl: "https://unsplash.com/@analee?utm_source=embel&utm_medium=referral",
+        photoUrl: "https://unsplash.com/photos/abc123?utm_source=embel&utm_medium=referral",
+      },
+    });
+    expect(image.stock?.token).toBe("signed");
+    expect(fromStockPhoto({ ...photo, alt: null }).label).toBe("Photo by Ana Lee");
+  });
+
+  it("searches through Embel's route with the filters", async () => {
+    const fetch = answer(200, { photos: [photo], page: 1, totalPages: 1 });
+    vi.stubGlobal("fetch", fetch);
+    const images = await searchUnsplashStock(
+      { query: "clay", orientation: "portrait", color: "orange" },
+      new AbortController().signal,
+    );
+    expect(images.map((image) => image.key)).toEqual(["stock:abc123"]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0]?.[0]).toBe(
+      "/api/stock/unsplash?query=clay&perPage=30&orientation=portrait&color=orange",
+    );
+  });
+
+  it.each([
+    [401, "signed_out"],
+    [429, "busy"],
+    [503, "unavailable"],
+    [500, "failed"],
+  ] as const)("explains a %i answer as %s", async (status, reason) => {
+    vi.stubGlobal("fetch", answer(status, { error: { code: "x" } }));
+    const search = searchUnsplashStock({ query: "clay", orientation: null, color: null }, new AbortController().signal);
+    await expect(search).rejects.toBeInstanceOf(StockSearchError);
+    await expect(search).rejects.toMatchObject({ reason });
+  });
+
+  it("refuses an answer that isn't a search result", async () => {
+    vi.stubGlobal("fetch", answer(200, { photos: [{ ...photo, imageUrl: "http://example.com/x.jpg" }], page: 1 }));
+    await expect(
+      searchUnsplashStock({ query: "clay", orientation: null, color: null }, new AbortController().signal),
+    ).rejects.toMatchObject({ reason: "failed" });
   });
 });

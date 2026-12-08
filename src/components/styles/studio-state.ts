@@ -18,7 +18,7 @@ import {
 export type StudioStep = "board" | "rules" | "preview";
 export type ImageOrigin = "stock" | "library" | "upload";
 
-/** "Photo by NAME on Unsplash", with links; null for sample images and the person's own pictures. */
+/** "Photo by NAME on Unsplash", with links; null for the person's own pictures. */
 export type ImageCredit = { name: string; profileUrl: string; photoUrl: string };
 
 /** An image the board can hold, from any of the three sources. */
