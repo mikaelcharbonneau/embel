@@ -262,6 +262,19 @@ describe("Usage tab lifetime", () => {
     expect(panel("usage").firstElementChild).toBe(host.querySelector(".recorded-usage"));
   });
 
+  it("shows usage when a link opens Settings on its tab", async () => {
+    window.history.replaceState(null, "", "/settings?tab=usage");
+    try {
+      await render();
+      expect(tab("usage").getAttribute("aria-selected")).toBe("true");
+      expect(fixture.usageMount).toHaveBeenCalledOnce();
+      expect(panel("usage").firstElementChild).toBe(host.querySelector(".recorded-usage"));
+      expect(host.querySelector(".recorded-usage")!.getAttribute("data-active")).toBe("true");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("retains the same usage section while switching tabs", async () => {
     await render();
     await select("usage");
