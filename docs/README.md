@@ -39,6 +39,8 @@ the document.
 - [security-rate-limits.md](security-rate-limits.md): BotID and WAF rate limits on paid AI routes.
 - [auth-captcha.md](auth-captcha.md): the Turnstile CAPTCHA on sign-up, sign-in and password reset (off until keyed).
 - [dependency-audit.md](dependency-audit.md): the production dependency audit in CI and its accepted advisories.
+- [security-review-20261208.md](security-review-20261208.md): the pre-launch security review: what holds, and seven
+  items to decide before launch.
 
 ## Screens
 
