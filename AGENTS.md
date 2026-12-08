@@ -58,9 +58,9 @@ technical dependencies when changing them.
   guidelines, Design system). Competitor research starts automatically after
   the first message on Home, with no extra start click.
 - App shell (December 1): the sidebar holds the Embel mark, New brand, Home,
-  Projects and Library, with Settings, the credits left and the account menu at
-  the bottom. It collapses to icons, narrows by itself while the conversation's
-  side panel is open, and is a drawer on small screens. There is no step bar and
+  Projects, Library and Styles (December 8: a gallery of styles, interface only
+  for now), with Settings, the credits left and the account menu at the bottom.
+  It collapses to icons, narrows by itself while the conversation's side panel is open, and is a drawer on small screens. There is no step bar and
   no Saved indicator; a pending or failed save shows by the reply box. A
   workspace switcher sits under the Embel mark (December 2; `docs/workspaces.md`).
   No Tools link until it exists.

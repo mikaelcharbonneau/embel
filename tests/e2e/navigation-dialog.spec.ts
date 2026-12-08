@@ -12,6 +12,7 @@ const destinations = [
   ["Home", "/"],
   ["Projects", "/brands"],
   ["Library", "/assets"],
+  ["Styles", "/styles"],
   ["Sign in", "/sign-in"],
   ["Create account", "/sign-up"],
 ] as const;
@@ -33,8 +34,8 @@ async function expectEveryDestination(page: Page) {
     await expect(link).toHaveAttribute("href", href);
   }
   const pages = sidebar(page).getByRole("navigation", { name: "Main navigation", exact: true }).getByRole("link");
-  await expect(pages).toHaveCount(3);
-  for (const [index, name] of ["Home", "Projects", "Library"].entries())
+  await expect(pages).toHaveCount(4);
+  for (const [index, name] of ["Home", "Projects", "Library", "Styles"].entries())
     await expect(pages.nth(index)).toHaveAccessibleName(name);
   await expect(pages.nth(2)).toHaveAttribute("aria-current", "page");
 }

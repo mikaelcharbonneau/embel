@@ -51,6 +51,7 @@ const primary: NavItem[] = [
   { href: "/", label: "Home", icon: "house" },
   { href: "/brands", label: "Projects", icon: "folder" },
   { href: "/assets", label: "Library", icon: "library" },
+  { href: "/styles", label: "Styles", icon: "palette" },
 ];
 
 export function AppShell({ children, auth }: { children: React.ReactNode; auth: React.ReactNode }) {
