@@ -176,6 +176,7 @@ export function HomeInputControls({
         }
         busy={busy}
         onAdd={add}
+        account={account}
         onSignIn={account ? undefined : onSignIn}
       />
       <HomeVoiceControl
