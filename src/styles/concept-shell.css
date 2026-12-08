@@ -1,6 +1,6 @@
 /* App shell (December 1 design): a full-height sidebar (src/components/journey/app-sidebar.module.css) beside the page
    area. No bar sits above the page: #main-content starts at the very top of its column and is the page's scroll
-   container. Plain canvas, no dot grid. */
+   container. Plain canvas, no dot grid (Home alone has a tight white line grid: home-concept.css). */
 .concept-shell {
   --shell-menu-clearance: calc(var(--space-3) + var(--button-height-sm) + var(--space-2));
   display: grid;

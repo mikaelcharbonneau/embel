@@ -33,8 +33,9 @@ technical dependencies when changing them.
   on a transparent background (Creative direction boards: medium quality, opaque).
 - Follow the December 1 design: a full-height left sidebar with no top bar,
   sharp corners (6 px controls, 8 px cards and panels, no pill shapes), flat
-  depth (borders, not soft shadows), a plain canvas with no dot grid, and a
-  neutral ink accent. Do not use magenta. Improve the layout, labels and
+  depth (borders, not soft shadows), a plain canvas with no dot grid (December 8:
+  Home alone has a very tight grid of white lines), and a neutral ink accent. Do
+  not use magenta. Improve the layout, labels and
   interaction flow as needed; old references and pixel specifications do not
   freeze those details. The record is `docs/app-shell-and-conversation-20261201.md`;
   it replaces the navigation, shape and layout parts of
