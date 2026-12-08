@@ -245,3 +245,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Home only (December 8): a very tight grid of white lines on the canvas, behind the page. It sits on the page
+   column, which does not scroll, so the grid stays still while Home scrolls. Other pages keep the plain canvas. */
+.concept-home .workspace-main {
+  --home-grid-cell: 8px;
+  background-image:
+    linear-gradient(to right, var(--color-bg-paper) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-bg-paper) 1px, transparent 1px);
+  background-size: var(--home-grid-cell) var(--home-grid-cell);
+}
