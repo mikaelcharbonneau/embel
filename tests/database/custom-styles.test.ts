@@ -320,6 +320,18 @@ describe("custom styles", () => {
     ).toBe("not_found");
   });
 
+  it("sorts JSON keys in byte order whatever the database's collation", async () => {
+    // Production sorts text with en_US.UTF-8, where "photographerName" comes before "photoUrl"; PGlite sorts
+    // in C order, so the shape checks must name the C collation themselves (20261208160000_style_photo_key_order.sql).
+    for (const fn of ["style_palette_valid(jsonb)", "style_rules_valid(jsonb)", "style_stock_photo_valid(jsonb)"]) {
+      const definition = (
+        await db.query<{ d: string }>(`select pg_get_functiondef('fluid_private.${fn}'::regprocedure) as d`)
+      ).rows[0]!.d;
+      expect(definition, fn).toContain('order by k collate "C"');
+      expect(definition, fn).not.toMatch(/order by k\)/);
+    }
+  });
+
   it("goes with its workspace, keeps the style when its author's account is deleted, and lists stray files", async () => {
     const style = (await create(C)).id;
     const kept = randomUUID();

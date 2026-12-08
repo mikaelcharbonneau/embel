@@ -11,7 +11,7 @@ to a workspace, like brands: every member sees and edits them. The shared shapes
 
 ## Data
 
-Migration `supabase/migrations/20261208150000_custom_styles.sql`.
+Migrations `supabase/migrations/20261208150000_custom_styles.sql` and `20261208160000_style_photo_key_order.sql` (the JSON shape checks sort keys with `collate "C"`, because production sorts text in en_US order).
 
 | Table | What it holds |
 | --- | --- |
