@@ -46,7 +46,7 @@ December 7, 2026 that signed-in app requests skip it on the four routes that sta
 `/api/projects/{id}/generations`, `.../naming/feed/ensure`, `.../naming/steering` and
 `.../identity/batches` (`assertNotBotUnlessApp()` in `src/server/http/bot-protection.ts`).
 
-What still stands in front of those requests: the token is verified with the Auth server before any
+What always stands in front of those requests: the token is verified with the Auth server before any
 work starts (a made-up token gets 401), the account needs a confirmed email, and credits, per-kind daily
 limits, the global and Free-plan cost caps and the WAF rate limits per IP
 ([security-rate-limits.md](security-rate-limits.md)) all apply as before.
@@ -54,7 +54,43 @@ limits, the global and Free-plan cost caps and the WAF rate limits per IP
 Every other BotID-protected route stays strict for app requests too: the account forms (the app signs in
 with Supabase directly and does not use them), checkout and the invitation routes.
 
-**Before the app is public:** replace the skip with Apple App Attest, so only the genuine app is let
-through without BotID.
+### Apple App Attest (December 8, 2026)
 
-Tests: `tests/server/app-token.test.ts`, `tests/server/bot-protection.test.ts`.
+App Attest replaces the skip: only the genuine Embel app, on a genuine iPhone, can sign a request. It is
+switched by `EMBEL_APP_ATTEST` ([environment-variables.md](environment-variables.md)) and is **off** until
+the release lead sets it, so nothing changes on deploy.
+
+| Mode | Attest routes | App AI requests |
+|---|---|---|
+| `off` (default) | 503; the app carries on without a key | let through on the token alone, as since December 7 |
+| `report` | work | assertion checked and its outcome logged (`app_attest_check`), let through either way |
+| `enforce` | work | need a valid assertion, else 403 `app_attest_required` |
+
+How it works:
+
+1. **Once per install**, the app makes a key in the Secure Enclave (`DCAppAttestService.generateKey`),
+   asks `POST /api/app/attest/challenge` for a one-time challenge (five minutes, at most 20 an hour per
+   account), has Apple attest the key with `clientDataHash = SHA-256(challenge)`, and sends
+   `POST /api/app/attest/keys` `{ keyId, attestation, challenge }`. The server checks Apple's certificate
+   chain to the App Attest root, the nonce, the key id, the App ID (`TEAMID.bundle.id`, from
+   `EMBEL_APP_ATTEST_APP_IDS`), a zero counter and the environment (development keys, from apps run from
+   Xcode, only with `EMBEL_APP_ATTEST_ALLOW_DEVELOPMENT=true`), then spends the challenge and keeps the
+   public key for that account (`src/server/app/attest/verify.ts`, `fluid_private.app_attest_keys`).
+2. **On each AI request**, the app signs
+   `embel-app-attest-v1\n<METHOD>\n<path>\n<hex SHA-256 of the exact body>` with the key and sends
+   `X-Embel-Attest-Key: <keyId>` and `X-Embel-Attest-Assertion: <base64 assertion>`. The server checks the
+   signature against the stored key of the account the token names, the App ID, and that the counter is
+   above the last one recorded, which it then records, so a captured request can't be sent again.
+3. If the key is unknown (a reinstall, a deleted account) the app gets `app_attest_required`, forgets its
+   key, attests a new one and retries once.
+
+If the check itself can't run (the database is unreachable), the request is let through and the failure
+logged, as BotID fails open. Credits, limits and caps still apply.
+
+**Turning it on** (release lead): apply `supabase/migrations/20261208100000_app_attest.sql`, set
+`EMBEL_APP_ATTEST_APP_IDS` to the app's App ID and `EMBEL_APP_ATTEST=report`, install an app build that
+attests, and watch `app_attest_check` in the logs. Once real phones pass, switch to `enforce`; to go back,
+set `off`. App Attest doesn't run in the iOS Simulator, so a simulator build is refused once enforced.
+
+Tests: `tests/server/app-token.test.ts`, `tests/server/bot-protection.test.ts`, `tests/server/app-attest.test.ts`
+(Apple's published sample attestation), `tests/server/app-attest-routes.test.ts`, `tests/database/app-attest.test.ts`.

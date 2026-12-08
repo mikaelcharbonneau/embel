@@ -23,6 +23,20 @@ export function appAccessToken(requestHeaders: Headers): string | null {
   return token;
 }
 
+/** The token's `sub` claim (the account it names), or `null` when it can't be read. Only a claim: the route
+ * still verifies the token with the Auth server before it acts. */
+export function accessTokenSubject(token: string): string | null {
+  try {
+    const payload: unknown = JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString("utf8"));
+    const sub = (payload as { sub?: unknown } | null)?.sub;
+    return typeof sub === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sub)
+      ? sub.toLowerCase()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The token's `exp` claim in seconds, or `null` when it can't be read. Used only to describe the session
  * to the Supabase client; the Auth server decides whether the token is valid. */
 export function accessTokenExpiry(token: string): number | null {

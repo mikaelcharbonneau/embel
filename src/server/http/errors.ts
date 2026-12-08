@@ -30,6 +30,8 @@ export type ApiErrorCode =
   | "daily_limit"
   | "insufficient_credits"
   | "bot_detected"
+  | "app_attest_required"
+  | "app_attest_invalid"
   | "reauthentication_required"
   | "confirmation_mismatch"
   | "deletion_incomplete"
@@ -98,6 +100,10 @@ const failures = {
   daily_limit: [429, "You’ve reached today’s limit for this step. Try again tomorrow."],
   insufficient_credits: [402, "You’re out of credits for this month."],
   bot_detected: [403, "This request looks automated and was blocked. Reload the page and try again."],
+  // iPhone app only (docs/iphone-app-access.md): the request's App Attest assertion was missing or wrong,
+  // or the attestation of a new key failed. The app answers by attesting a new key once.
+  app_attest_required: [403, "This request couldn’t be verified as coming from the Embel app. Try again."],
+  app_attest_invalid: [422, "This device couldn’t be verified. Update the app and try again."],
   reauthentication_required: [403, "For your security, sign in again before deleting your account."],
   confirmation_mismatch: [422, "The email doesn’t match this account."],
   deletion_incomplete: [

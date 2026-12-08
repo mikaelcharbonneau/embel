@@ -29,8 +29,9 @@ them. A blocked request answers 403, and the forms already say "This request cou
 Refresh the page and try again." Tests: `tests/server/bot-protection-auth.test.ts`.
 
 **iPhone app (December 7, 2026).** A request that signs in with the app's Bearer token skips BotID on the
-four AI routes (owner's decision); the account forms, checkout and invitations stay strict. Details and
-what still applies: [iphone-app-access.md](iphone-app-access.md).
+four AI routes (owner's decision); the account forms, checkout and invitations stay strict. Apple App Attest
+(December 8, off until `EMBEL_APP_ATTEST` is set) replaces that skip with a signature only the genuine app can
+make. Details and what still applies: [iphone-app-access.md](iphone-app-access.md).
 
 **Fail open.** If BotID errors, is unreachable or takes longer than 3 seconds, the request goes
 through and `botid_check_failed` is logged with `logServerError`. Reason: BotID is an extra layer;

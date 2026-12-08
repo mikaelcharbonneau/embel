@@ -472,6 +472,11 @@ describe("independent database boundary attacks", () => {
       "public.billing_claim_checkout(uuid)",
       "public.billing_release_checkout(uuid)",
       "public.billing_live_subscription_count(uuid)",
+      // 20261208100000_app_attest: the iPhone app's App Attest challenges and keys (service_role only).
+      "public.app_attest_issue_challenge(uuid, text)",
+      "public.app_attest_register_key(uuid, text, text, text, text, text)",
+      "public.app_attest_key(uuid, text)",
+      "public.app_attest_record_counter(uuid, text, bigint)",
     ]);
     // The baseline grants the worker helpers by name to production's roles, so a login
     // created afterwards executes nothing.

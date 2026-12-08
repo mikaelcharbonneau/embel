@@ -1,6 +1,8 @@
 import "server-only";
 import { checkBotId } from "botid/server";
-import { appAccessToken } from "../auth/app-token";
+import { checkAppAssertion } from "../app/attest/request";
+import { appAttestConfiguration } from "../app/attest/config";
+import { accessTokenSubject, appAccessToken } from "../auth/app-token";
 import { ApiError, logServerError } from "./errors";
 
 /** How long a route waits for BotID's verdict before letting the request through. */
@@ -36,14 +38,31 @@ export async function assertNotBot(): Promise<void> {
 }
 
 /**
- * `assertNotBot` for the routes that start AI work (owner's decision, December 7, 2026). A request from the
- * iPhone app can't carry BotID's browser challenge, so it is checked by its Bearer token instead: these
- * routes verify that token with the Auth server before anything else, so a made-up token gets 401 and
- * starts nothing, and credits, daily limits, the cost caps and the WAF rate limits still apply. Apple App
- * Attest is to replace this before the app is public. Never use it on a route that works without an
- * account (the account forms), where a Bearer header proves nothing.
+ * `assertNotBot` for the routes that start AI work. A request from the iPhone app can't carry BotID's
+ * browser challenge, so it is checked by what the app can prove instead (docs/iphone-app-access.md):
+ *
+ * - Always: its Bearer token. These routes verify it with the Auth server before anything else, so a
+ *   made-up token gets 401 and starts nothing, and credits, daily limits, the cost caps and the WAF rate
+ *   limits still apply (owner's decision, December 7, 2026).
+ * - With `EMBEL_APP_ATTEST=report` or `enforce`: its Apple App Attest assertion, which only the genuine
+ *   app on a genuine iPhone can make. `report` checks and logs it but lets the request through either
+ *   way; `enforce` answers 403 `app_attest_required` when it is missing or wrong. If the check itself
+ *   can't run (the database is unreachable), the request goes through and the failure is logged, as
+ *   BotID fails open.
+ *
+ * Never use it on a route that works without an account (the account forms), where a Bearer header
+ * proves nothing.
  */
 export async function assertNotBotUnlessApp(request: Request): Promise<void> {
-  if (appAccessToken(request.headers)) return;
-  await assertNotBot();
+  const token = appAccessToken(request.headers);
+  if (!token) return assertNotBot();
+  const configuration = appAttestConfiguration();
+  if (configuration.mode === "off") return;
+  const outcome = await checkAppAssertion(request, accessTokenSubject(token), configuration);
+  if (outcome !== "valid") {
+    logServerError("app_attest_check", new Error("app_attest"), { outcome, mode: configuration.mode });
+  }
+  if (configuration.mode === "enforce" && outcome !== "valid" && outcome !== "unavailable") {
+    throw new ApiError("app_attest_required");
+  }
 }
