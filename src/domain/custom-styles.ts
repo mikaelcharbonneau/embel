@@ -147,7 +147,10 @@ export const styleBoardItemSchema = z.strictObject({
 export type StyleBoardItem = z.infer<typeof styleBoardItemSchema>;
 
 /** A board item as the browser receives it: stored files come with a short-lived private preview address. */
-export const styleBoardItemViewSchema = styleBoardItemSchema.extend({ previewUrl: httpsUrl.nullable() });
+/** A same-origin private route for stored files (membership checked on each request), the Unsplash address for stock. */
+const previewAddress = z.string().min(1).max(2_048);
+
+export const styleBoardItemViewSchema = styleBoardItemSchema.extend({ previewUrl: previewAddress.nullable() });
 export type StyleBoardItemView = z.infer<typeof styleBoardItemViewSchema>;
 
 export const styleStatusSchema = z.enum(["draft", "saved"]);
@@ -156,7 +159,8 @@ export type StyleStatus = z.infer<typeof styleStatusSchema>;
 export const customStyleSchema = z.strictObject({
   id: z.uuid(),
   workspaceId: z.uuid(),
-  createdBy: z.uuid(),
+  /** Cleared when the person who made it deletes their account; the style stays in the workspace. */
+  createdBy: z.uuid().nullable(),
   name: z.string().trim().min(1).max(STYLE_NAME_MAX_LENGTH),
   description: z.string().trim().max(STYLE_DESCRIPTION_MAX_LENGTH).nullable(),
   status: styleStatusSchema,
@@ -187,7 +191,7 @@ export const customStyleSummarySchema = z.strictObject({
   description: z.string().max(STYLE_DESCRIPTION_MAX_LENGTH).nullable(),
   status: styleStatusSchema,
   palette: z.array(stylePaletteColourSchema).max(STYLE_PALETTE_MAX_COLOURS),
-  coverUrl: httpsUrl.nullable(),
+  coverUrl: previewAddress.nullable(),
   updatedAt: timestamp,
 });
 export type CustomStyleSummary = z.infer<typeof customStyleSummarySchema>;
