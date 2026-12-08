@@ -33,6 +33,7 @@ the document.
 
 ## Operations and releases
 
+- [monitoring.md](monitoring.md): where failures are recorded, browser error reports and the owner's alert emails.
 - [emergency-stop.md](emergency-stop.md): stop AI spending fast, for everything or one step.
 - [database-release.md](database-release.md): how database changes reach production, and what CI checks.
 - [baseline-release.md](baseline-release.md): the one-time step that recorded the baseline migration.

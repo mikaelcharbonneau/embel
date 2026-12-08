@@ -23,8 +23,10 @@ changes before that action.
 
 ## Data and accessibility guarantees
 
-The fallback never reads, renders or logs the supplied error (including message,
-stack or digest). It never clears browser storage or session memory and never
+The fallback never renders the supplied error and never writes it to the browser
+console. Since December 8, 2026 it reports the error's type, digest and code
+locations (never its message) to the server so the failure can be found
+([monitoring.md](monitoring.md)). It never clears browser storage or session memory and never
 claims that unacknowledged changes are saved. Owner-bound drafts survive a
 child-route failure only insofar as they already live above that boundary. Local
 component state can be lost when a failed subtree unmounts. Global failures can

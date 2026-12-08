@@ -34,6 +34,7 @@ also be 24.x.
 | Variable | What it does | Default |
 |---|---|---|
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Turns on the Turnstile captcha widget on the sign-in forms. | Off |
+| `EMBEL_ALERT_EMAIL` | One email address that hears about failures: each kind of logged failure sends at most one email an hour through the app's own sender ([monitoring.md](monitoring.md)). Production only; needs `RESEND_API_KEY`. | Off |
 | `FLUID_NAMECOM_ENVIRONMENT` | Name.com environment; live checks only run for `production`. | Not production |
 | `FLUID_RDAP_CHECKS_ENABLED` | Set `false` to turn off the RDAP domain check. | On |
 | `FLUID_VERCEL_DOMAIN_CHECKS_ENABLED` | Set `false` to turn off the Vercel domain check. | On |
