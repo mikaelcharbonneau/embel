@@ -261,7 +261,7 @@ function StockTab({
             <button
               ref={filterButton}
               type="button"
-              className={`e-icon-button e-icon-button--outlined ${styles.filterButton}`}
+              className={`e-icon-button e-icon-button--outlined e-icon-button--sm ${styles.filterButton}`}
               aria-label={active ? "Filters, some on" : "Filters"}
               title="Filters"
               aria-expanded={filtersOpen}
