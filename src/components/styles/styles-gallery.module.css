@@ -1,0 +1,94 @@
+/* The Styles page. The page, header, grid and card shapes come from the design system (.e-container, .e-page-header,
+   .e-grid-cards, .e-card); this file only places them. */
+.page {
+  display: grid;
+  align-content: start;
+  gap: var(--space-8);
+}
+.grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grid > li {
+  display: grid;
+  min-width: 0;
+}
+.card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+}
+.line {
+  display: block;
+}
+
+/* The placeholder's picture area: a type specimen over a row of neutral swatches. */
+.media {
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+}
+.specimen {
+  font: var(--text-title-xl);
+  letter-spacing: var(--tracking-title-xl);
+  color: var(--color-text);
+}
+.swatches {
+  display: flex;
+  gap: var(--space-1);
+}
+.swatches > span {
+  width: var(--space-6);
+  height: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-inset);
+}
+.swatches > span:nth-child(1) {
+  background: var(--color-bg-inverse);
+}
+.swatches > span:nth-child(2) {
+  background: var(--color-text-muted);
+}
+.swatches > span:nth-child(3) {
+  background: var(--color-border-strong);
+}
+.swatches > span:nth-child(4) {
+  background: var(--color-bg-paper);
+}
+
+/* The create card: the same size as a style card, dashed to read as an empty place. */
+.create {
+  grid-template-rows: none;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: calc(var(--space-16) * 3);
+  padding: var(--space-card);
+  border-style: dashed;
+  border-color: var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text);
+  text-align: center;
+  cursor: pointer;
+}
+.create:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+@media (hover: hover) and (pointer: fine) {
+  .create:hover {
+    background: var(--color-bg-hover);
+  }
+}
+.plus {
+  display: grid;
+  place-items: center;
+  width: var(--button-height);
+  height: var(--button-height);
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-paper);
+}

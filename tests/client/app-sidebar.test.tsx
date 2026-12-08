@@ -126,6 +126,7 @@ describe("sidebar contents", () => {
       "Home",
       "Projects",
       "Library",
+      "Styles",
       "Settings",
       "112 credits left, Pro plan",
       "Account menu",

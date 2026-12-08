@@ -30,6 +30,9 @@ right and this page says why.
   current one ticked), Create workspace and Workspace settings. In the icon strip only the initial
   shows (the name is its accessible name and tooltip); the phone drawer has the same row. Code:
   `src/components/workspaces/`, contract in [workspaces-part3-contract.md](workspaces-part3-contract.md).
+- **Styles** (December 8): a fourth page after Library, at `/styles`: a gallery of style cards and a card to
+  create a custom style. Interface only for now, with one placeholder style; nothing is read or saved. Code:
+  `src/components/styles/`.
 - **Not built yet:** a Tools page (left out until there is something real behind it). The sidebar has
   a place reserved for it, and nothing is shown for it meanwhile.
 - Code: `src/components/workspace/app-shell.tsx`, `src/components/journey/app-sidebar.tsx`,

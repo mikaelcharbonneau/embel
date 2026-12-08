@@ -158,7 +158,7 @@ describe("persistent workspace shell", () => {
       frame = sidebar(),
       generation = account.session.generation;
     expect(mainNav().closest("header")).toBe(frame);
-    expect(links.map((link) => link.textContent)).toEqual(["Home", "Projects", "Library"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Home", "Projects", "Library", "Styles"]);
     links.forEach((link) => expect(link.querySelector(".e-icon")).not.toBeNull());
     // The mark is a CSS mask, not an image.
     expect(mark).not.toBeNull();
@@ -203,7 +203,7 @@ describe("persistent workspace shell", () => {
     expect(sidebar()).toBe(frame);
     expect(navLinks()).toEqual(links);
     // Projects stays highlighted inside a project.
-    expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([null, "page", null]);
+    expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([null, "page", null, null]);
     expect(host.querySelectorAll("header")).toHaveLength(1);
     expect(host.querySelector('nav[aria-label="Brand journey"]')).toBeNull();
     expect(host.textContent).not.toContain("Loading project…");
@@ -492,7 +492,7 @@ describe("persistent workspace shell", () => {
 it("reaches every destination from the sidebar without a separate Tools menu", async () => {
   await render();
   await until(() => expect(avatar().textContent).toBe("PN"));
-  expect(navLinks().map((link) => link.getAttribute("href"))).toEqual(["/", "/brands", "/assets"]);
+  expect(navLinks().map((link) => link.getAttribute("href"))).toEqual(["/", "/brands", "/assets", "/styles"]);
   expect(mainNav().querySelector("details")).toBeNull();
   await openMenu();
   expect(rows().map((row) => row.getAttribute("href"))).toEqual(["/settings", "/plans", null, "/help", null]);
