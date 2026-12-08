@@ -119,8 +119,10 @@ export function verifyStockSelection(token: unknown, options: { env?: Env; now?:
   if (typeof token !== "string" || token.length > STOCK_TOKEN_MAX_LENGTH || !TOKEN_SHAPE.test(token))
     throw new ApiError("invalid_input");
   const [payload, sent] = token.split(".") as [string, string];
-  const given = Buffer.from(sent, "base64url");
-  const expected = signature(payload, key);
+  // Compared as text: the last base64url character carries two unused bits, so comparing decoded bytes would also
+  // accept a signature that differs from the issued one in that character.
+  const given = Buffer.from(sent, "utf8");
+  const expected = Buffer.from(signature(payload, key).toString("base64url"), "utf8");
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) throw new ApiError("invalid_input");
   let decoded: unknown;
   try {

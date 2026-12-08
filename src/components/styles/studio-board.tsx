@@ -5,7 +5,7 @@ import { IconButton } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { STYLE_BOARD_MAX_IMAGES } from "@/domain/custom-styles";
 import { GripGlyph, MessageGlyph } from "./studio-glyphs";
-import { DRAG_TYPE } from "./studio-sources";
+import { DRAG_TYPE, UnsplashCredit } from "./studio-sources";
 import {
   clampToBoard,
   COMPOSER_DEFAULT_WIDTH,
@@ -199,6 +199,7 @@ export function StudioBoard({
                   <MessageGlyph size={14} />
                 </span>
               )}
+              {selected && image.credit && <UnsplashCredit credit={image.credit} className={styles.itemCredit} />}
               {selected && (
                 <span className={styles.itemRemove}>
                   <IconButton
