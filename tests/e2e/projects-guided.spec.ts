@@ -111,6 +111,9 @@ test("Projects: an empty account shows no toolbar and one way to start a project
   await page.goto("/brands");
   await expect(page.getByRole("heading", { name: "Projects", level: 1, exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "No projects yet", exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Each brand you start is saved here. Describe your idea on Home to begin."),
+  ).toBeVisible();
   await expect(page.locator(".projects-toolbar")).toHaveCount(0);
   await expect(page.locator(".project-card")).toHaveCount(0);
   const start = page.getByRole("link", { name: "New project", exact: true });
