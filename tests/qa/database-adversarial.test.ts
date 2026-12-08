@@ -477,6 +477,11 @@ describe("independent database boundary attacks", () => {
       "public.app_attest_register_key(uuid, text, text, text, text, text)",
       "public.app_attest_key(uuid, text)",
       "public.app_attest_record_counter(uuid, text, bigint)",
+      // 20261208150000_custom_styles: adding a signed Unsplash photo or a stored file, and
+      // duplicating a style, for the person the server verified (service_role only).
+      "public.add_style_stock_item(uuid, uuid, uuid, jsonb, integer, integer, integer, integer)",
+      "public.add_style_file_item(uuid, uuid, uuid, text, text, integer, integer, integer, integer, integer, integer)",
+      "public.duplicate_style(uuid, uuid, uuid)",
     ]);
     // The baseline grants the worker helpers by name to production's roles, so a login
     // created afterwards executes nothing.
