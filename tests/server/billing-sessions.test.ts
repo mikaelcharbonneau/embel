@@ -161,6 +161,15 @@ describe("billing per workspace", () => {
     expect(sessions.create).not.toHaveBeenCalled();
   });
 
+  it("refuses Checkout and the portal for a workspace that pays through Google Play", async () => {
+    const { deps, sessions } = fakes({
+      [first]: { customerId: null, subscription: null, googleLive: true },
+    });
+    expect(await refusal(startCheckout(deps, { id: first, email: null }, "pro"))).toBe("billing_active_google");
+    expect(await refusal(startPortal(deps, first))).toBe("billing_active_google");
+    expect(sessions.create).not.toHaveBeenCalled();
+  });
+
   it("opens the portal on the workspace's own customer, and refuses a workspace that never paid", async () => {
     const { deps, portal } = fakes({ [second]: { customerId: "cus_Second", subscription: null } });
     expect(await refusal(startPortal(deps, first))).toBe("not_found");

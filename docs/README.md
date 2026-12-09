@@ -61,6 +61,8 @@ the document.
 - [payments.md](payments.md): paid plans with Stripe Managed Payments, the Plans page and the release steps.
 - [apple-billing.md](apple-billing.md): paid plans bought in the iPhone and iPad app with Apple's In-App Purchase:
   server checks, App Store notifications, the one-way-to-pay rule and the App Store Connect setup.
+- [google-billing.md](google-billing.md): paid plans bought in the Android app with Google Play Billing: server
+  checks, real-time developer notifications, the one-way-to-pay rule and the Google Cloud and Play Console setup.
 - [project-deletion.md](project-deletion.md): recoverable project deletion (the lock and job sections are historical).
 - [recoverable-error-boundaries.md](recoverable-error-boundaries.md): what shows when a screen fails to render.
 

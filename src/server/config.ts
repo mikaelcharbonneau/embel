@@ -94,3 +94,39 @@ export function getAppleBillingConfiguration(env: Environment = process.env) {
   if (env.EMBEL_APPLE_ACCEPT_XCODE?.trim() === "1" && env.VERCEL_ENV !== "production") environments.add("Xcode");
   return { bundleId, appAppleId, environments };
 }
+
+/**
+ * Google Play Billing settings (server only, docs/google-billing.md). `packageName`: the Android app's package
+ * (`GOOGLE_PLAY_PACKAGE_NAME`, default com.embel.android). `serviceAccount`: the Google Cloud service account
+ * the server reads purchases with (`GOOGLE_PLAY_SERVICE_ACCOUNT_KEY`, its JSON key, a secret); null when it is
+ * missing or unreadable, and then nothing from Google Play is accepted. `notificationAudience` and
+ * `notificationSender`: what the Pub/Sub push token for real-time developer notifications must carry
+ * (`GOOGLE_PLAY_RTDN_AUDIENCE`, default the notifications address on this site; `GOOGLE_PLAY_RTDN_SENDER`,
+ * default the same service account).
+ */
+export function getGooglePlayBillingConfiguration(env: Environment = process.env) {
+  const packageName = env.GOOGLE_PLAY_PACKAGE_NAME?.trim() || "com.embel.android";
+  if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/u.test(packageName) || packageName.length > 150) {
+    throw new ApiError("integration_unavailable");
+  }
+  let serviceAccount: { email: string; privateKey: string } | null = null;
+  const rawKey = env.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY?.trim();
+  if (rawKey) {
+    try {
+      const key = JSON.parse(rawKey) as { client_email?: unknown; private_key?: unknown };
+      if (
+        typeof key.client_email === "string" &&
+        /^[^@\s]{1,100}@[A-Za-z0-9.-]{1,150}$/u.test(key.client_email) &&
+        typeof key.private_key === "string" &&
+        key.private_key.includes("PRIVATE KEY")
+      ) {
+        serviceAccount = { email: key.client_email, privateKey: key.private_key };
+      }
+    } catch {
+      serviceAccount = null;
+    }
+  }
+  const audience = env.GOOGLE_PLAY_RTDN_AUDIENCE?.trim() || null;
+  const sender = env.GOOGLE_PLAY_RTDN_SENDER?.trim() || serviceAccount?.email || null;
+  return { packageName, serviceAccount, notificationAudience: audience, notificationSender: sender };
+}

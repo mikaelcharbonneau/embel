@@ -60,6 +60,9 @@ export type ApiErrorCode =
   | "billing_active_stripe"
   | "apple_other_workspace"
   | "apple_transaction_invalid"
+  | "billing_active_google"
+  | "google_other_workspace"
+  | "google_purchase_invalid"
   | "workspace_owner_required"
   | "billing_pending"
   | "checkout_opening"
@@ -150,6 +153,16 @@ const failures = {
     "Your Apple ID already pays for another Embel workspace. Change or cancel that plan in your iPhone’s Settings.",
   ],
   apple_transaction_invalid: [400, "This purchase couldn’t be confirmed with Apple."],
+  // The same rules for Google Play (docs/google-billing.md).
+  billing_active_google: [
+    409,
+    "This workspace pays for its plan through Google Play. Change or cancel it in the Google Play Store app.",
+  ],
+  google_other_workspace: [
+    409,
+    "Your Google account already pays for another Embel workspace. Change or cancel that plan in Google Play.",
+  ],
+  google_purchase_invalid: [400, "This purchase couldn’t be confirmed with Google Play."],
   // Billing of a workspace is its owner's: a member sees the plan and credits but cannot change them.
   workspace_owner_required: [403, "Only the workspace owner can change the plan."],
   billing_pending: [409, "A plan payment is still being confirmed. Check again in a few minutes."],

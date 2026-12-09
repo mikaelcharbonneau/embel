@@ -37,6 +37,7 @@
     "fflate": "0.8.3",
     "fontkit": "2.0.4",
     "geist": "1.7.2",
+    "google-auth-library": "^11.4.0",
     "harfbuzzjs": "1.6.2",
     "next": "16.4.6",
     "openai": "7.35.0",

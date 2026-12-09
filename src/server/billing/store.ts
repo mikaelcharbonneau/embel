@@ -19,12 +19,19 @@ export interface BillingStore {
   releaseCheckout(ownerId: string): Promise<void>;
   liveSubscriptionCount(ownerId: string): Promise<number>;
   /** Saves an Apple subscription and grants its transaction's credits once (docs/apple-billing.md). Refusals:
-   * `apple_other_workspace`, `billing_active_stripe`, `not_found` (the workspace is gone). */
+   * `apple_other_workspace`, `billing_active_stripe`, `billing_active_google`, `not_found` (the workspace is gone). */
   applyAppleTransaction(record: AppleTransactionRecord): Promise<void>;
   /** The workspace an Apple subscription belongs to, or null when none has recorded it. */
   appleOwner(originalTransactionId: string): Promise<string | null>;
   appleNotificationSeen(notificationId: string): Promise<boolean>;
   recordAppleNotification(notificationId: string, type: string): Promise<void>;
+  /** Saves a Google Play subscription and grants its order's credits once (docs/google-billing.md). Refusals:
+   * `google_other_workspace`, `billing_active_stripe`, `billing_active_apple`, `not_found` (the workspace is gone). */
+  applyGooglePurchase(record: GooglePurchaseRecord): Promise<void>;
+  /** The workspace a Google purchase token belongs to, or null when none has recorded it. */
+  googleOwner(purchaseToken: string): Promise<string | null>;
+  googleNotificationSeen(messageId: string): Promise<boolean>;
+  recordGoogleNotification(messageId: string, type: string): Promise<void>;
   applyInvoice(input: {
     ownerId: string;
     invoiceId: string;
@@ -67,6 +74,24 @@ export type AppleTransactionRecord = {
   signedAt: Date;
 };
 
+/** One Google Play subscription as the server just read it from Google's Play Developer API. `orderId` is
+ * Google's latest successful order, which grants credits once; null when Google names none. */
+export type GooglePurchaseRecord = {
+  ownerId: string;
+  purchaseToken: string;
+  linkedPurchaseToken: string | null;
+  orderId: string | null;
+  productId: string;
+  planId: PaidPlanId;
+  testPurchase: boolean;
+  periodStart: Date;
+  periodEnd: Date;
+  status: "active" | "grace" | "hold" | "paused" | "expired";
+  autoRenew: boolean;
+  pendingPlanId: PaidPlanId | null;
+  syncedAt: Date;
+};
+
 const ownerStateSchema = z.object({
   customerId: z.string().nullable().optional(),
   subscription: z
@@ -81,12 +106,15 @@ const ownerStateSchema = z.object({
     .nullable()
     .optional(),
   appleLive: z.boolean().optional(),
+  googleLive: z.boolean().optional(),
 });
 export type BillingOwnerState = {
   customerId: string | null;
   subscription: z.infer<typeof ownerStateSchema>["subscription"];
   /** The workspace pays through Apple (a live Apple subscription). */
   appleLive?: boolean;
+  /** The workspace pays through Google Play (a live Google subscription). */
+  googleLive?: boolean;
 };
 
 function failure(step: string, error: { code?: string } | null) {
@@ -104,6 +132,7 @@ export function supabaseBillingStore(admin: SupabaseClient): BillingStore {
         customerId: parsed.customerId ?? null,
         subscription: parsed.subscription ?? null,
         appleLive: parsed.appleLive === true,
+        googleLive: parsed.googleLive === true,
       };
     },
     async linkCustomer(ownerId, customerId) {
@@ -178,6 +207,7 @@ export function supabaseBillingStore(admin: SupabaseClient): BillingStore {
         const message = typeof error.message === "string" ? error.message : "";
         if (message.includes("apple_other_workspace")) throw new ApiError("apple_other_workspace");
         if (message.includes("billing_active_stripe")) throw new ApiError("billing_active_stripe");
+        if (message.includes("billing_active_google")) throw new ApiError("billing_active_google");
         if (error.code === "P0002") throw new ApiError("not_found");
       }
       failure("apply_apple_transaction", error);
@@ -201,6 +231,48 @@ export function supabaseBillingStore(admin: SupabaseClient): BillingStore {
         p_type: type,
       });
       failure("record_apple_notification", error);
+    },
+    async applyGooglePurchase(record) {
+      const { error } = await admin.rpc("billing_apply_google_purchase", {
+        p_owner: record.ownerId,
+        p_token: record.purchaseToken,
+        p_linked_token: record.linkedPurchaseToken,
+        p_order: record.orderId,
+        p_product: record.productId,
+        p_plan: record.planId,
+        p_test: record.testPurchase,
+        p_period_start: record.periodStart.toISOString(),
+        p_period_end: record.periodEnd.toISOString(),
+        p_status: record.status,
+        p_auto_renew: record.autoRenew,
+        p_pending_plan: record.pendingPlanId,
+        p_synced_at: record.syncedAt.toISOString(),
+      });
+      if (error) {
+        const message = typeof error.message === "string" ? error.message : "";
+        if (message.includes("google_other_workspace")) throw new ApiError("google_other_workspace");
+        if (message.includes("billing_active_stripe")) throw new ApiError("billing_active_stripe");
+        if (message.includes("billing_active_apple")) throw new ApiError("billing_active_apple");
+        if (error.code === "P0002") throw new ApiError("not_found");
+      }
+      failure("apply_google_purchase", error);
+    },
+    async googleOwner(purchaseToken) {
+      const { data, error } = await admin.rpc("billing_google_owner", { p_token: purchaseToken });
+      failure("google_owner", error);
+      return z
+        .uuid()
+        .nullable()
+        .parse(data ?? null);
+    },
+    async googleNotificationSeen(messageId) {
+      const { data, error } = await admin.rpc("billing_google_notification_seen", { p_message: messageId });
+      failure("google_notification_seen", error);
+      return data === true;
+    },
+    async recordGoogleNotification(messageId, type) {
+      const { error } = await admin.rpc("billing_record_google_notification", { p_message: messageId, p_type: type });
+      failure("record_google_notification", error);
     },
     async applyInvoice(input) {
       const { error } = await admin.rpc("billing_apply_invoice", {
