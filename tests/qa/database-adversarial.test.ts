@@ -482,6 +482,12 @@ describe("independent database boundary attacks", () => {
       "public.add_style_stock_item(uuid, uuid, uuid, jsonb, integer, integer, integer, integer)",
       "public.add_style_file_item(uuid, uuid, uuid, text, text, integer, integer, integer, integer, integer, integer)",
       "public.duplicate_style(uuid, uuid, uuid)",
+      // 20261208170000_apple_billing: Apple In-App Purchase transactions and App Store Server
+      // Notifications (service_role only).
+      "public.billing_apply_apple_transaction(uuid, text, text, text, text, text, timestamp with time zone, timestamp with time zone, text, boolean, text, timestamp with time zone)",
+      "public.billing_apple_owner(text)",
+      "public.billing_apple_notification_seen(uuid)",
+      "public.billing_record_apple_notification(uuid, text)",
     ]);
     // The baseline grants the worker helpers by name to production's roles, so a login
     // created afterwards executes nothing.
