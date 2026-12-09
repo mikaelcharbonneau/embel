@@ -77,7 +77,8 @@ import { useStrategyJobs, type RunThinking } from "./use-strategy-jobs";
 import type { ReplyRating } from "@/domain/reply-feedback";
 import { arrivedJustNow, RevealText, ShimmerText, ThinkingPanel } from "./chat-motion";
 import { ReplyActions, useReplyFeedback } from "./reply-actions";
-import { Workspace, type WorkspaceMode } from "./workspace-layout";
+import { Workspace, useWideWorkspace, type WorkspaceMode } from "./workspace-layout";
+import { useJourneyPanelRemembered } from "./shell-signals";
 import {
   useReplyRegistry,
   useWorkspaceReply,
@@ -843,6 +844,7 @@ export function AccountGuidedInterview({
       (item) => item.kind === "turn" && (item.turn.stage === "personality" || item.turn.stage === "slogan"),
     ),
     projectReach: projectReach(nextPath, projectBase),
+    progressChecked: !(progress?.projectId === saved.id && progress.pending),
     hash,
   });
   const brandName = context.selectedName?.trim() || saved.title;
@@ -868,14 +870,15 @@ export function AccountGuidedInterview({
   const [chatSlot, setChatSlot] = useState<HTMLDivElement | null>(null);
   // The question attached to the reply box, for the steps that render theirs with a portal (names, logo types).
   const [questionSlot, setQuestionSlot] = useState<HTMLDivElement | null>(null);
-  const [resultOwners, setResultOwners] = useState<ReadonlySet<symbol>>(new Set());
+  // The steps that have said whether their results are on screen. A step that has not said yet is still loading.
+  const [resultOwners, setResultOwners] = useState<ReadonlyMap<symbol, boolean>>(new Map());
   const [summaries, setSummaries] = useState<Partial<Record<WorkspaceSummaryStep, WorkspaceStepSummary>>>({});
-  const setResults = useCallback((owner: symbol, shown: boolean) => {
+  const setResults = useCallback((owner: symbol, shown: boolean | null) => {
     setResultOwners((previous) => {
-      if (previous.has(owner) === shown) return previous;
-      const next = new Set(previous);
-      if (shown) next.add(owner);
-      else next.delete(owner);
+      if ((previous.get(owner) ?? null) === shown) return previous;
+      const next = new Map(previous);
+      if (shown === null) next.delete(owner);
+      else next.set(owner, shown);
       return next;
     });
   }, []);
@@ -903,7 +906,12 @@ export function AccountGuidedInterview({
     () => ({ chat: chatSlot, question: questionSlot, setResults, setSummary, setMessage }),
     [chatSlot, questionSlot, setResults, setSummary, setMessage],
   );
-  const stepResultsShown = resultOwners.size > 0;
+  // The memory is of the panel beside the conversation, which only exists at 1024 px and up. On a narrower screen
+  // there is nothing to hold in place, so a waiting brand shows its conversation and no loading mark of its own.
+  const wideWorkspace = useWideWorkspace();
+  const panelRemembered = useJourneyPanelRemembered(saved.id) && wideWorkspace;
+  const stepResultsShown = [...resultOwners.values()].some(Boolean);
+  const stepResultsKnown = resultOwners.size > 0;
   // The names render into their host with a portal; once they are there, the conversation opens its panel for them.
   const namesShown = useHasChildren(namingResults);
   const [likes, setLikes] = useState<number | null>(null);
@@ -1028,12 +1036,20 @@ export function AccountGuidedInterview({
       ? answerLabels(competitorsAnswer)
       : context.competitors.filter((item) => item.selected).map((item) => item.name)
     : [];
+  // The words of a chosen answer come from the saved requests. Until those are read, a bar holds their place.
+  const answersPending = !historyChecked;
+  const foldedLabels = (answer: Parameters<typeof answerLabels>[0]) =>
+    answersPending ? [{ text: "", pending: true }] : answerLabels(answer).map((text) => ({ text }));
   const strategyFolded = positioningAnswer ? (
     <FoldedAnswer
       label="Strategy"
-      answers={[...(audienceAnswer ? answerLabels(audienceAnswer) : []), ...answerLabels(positioningAnswer)].map(
-        (text) => ({ text }),
-      )}
+      answers={
+        answersPending
+          ? [{ text: "", pending: true }]
+          : [...(audienceAnswer ? answerLabels(audienceAnswer) : []), ...answerLabels(positioningAnswer)].map(
+              (text) => ({ text }),
+            )
+      }
     >
       <FoldedPart
         label="Competitors"
@@ -1073,7 +1089,7 @@ export function AccountGuidedInterview({
       {audienceAnswer && (
         <FoldedAnswer
           label="Audience"
-          answers={answerLabels(audienceAnswer).map((text) => ({ text }))}
+          answers={foldedLabels(audienceAnswer)}
           editName={`Change answer: ${questionOf("audience")}`}
           onEdit={() => void revisit("audience", turnOf("audience")?.userMessageId ?? null)}
           editDisabled={editDisabled}
@@ -1091,12 +1107,15 @@ export function AccountGuidedInterview({
     <FoldedAnswer
       label="Voice"
       answers={[
-        ...(personalityAnswer ? answerLabels(personalityAnswer) : []),
-        context.selectedName ?? "",
-        ...(sloganAnswer?.customText ? [sloganAnswer.customText] : []),
-      ]
-        .filter(Boolean)
-        .map((text) => ({ text }))}
+        ...(personalityAnswer && answersPending ? [{ text: "", pending: true }] : []),
+        ...[
+          ...(personalityAnswer && !answersPending ? answerLabels(personalityAnswer) : []),
+          context.selectedName ?? "",
+          ...(sloganAnswer?.customText ? [sloganAnswer.customText] : []),
+        ]
+          .filter(Boolean)
+          .map((text) => ({ text })),
+      ]}
     >
       {personalityAnswer && (
         <FoldedPart
@@ -1127,7 +1146,7 @@ export function AccountGuidedInterview({
       {personalityAnswer && (
         <FoldedAnswer
           label="Personality"
-          answers={answerLabels(personalityAnswer).map((text) => ({ text }))}
+          answers={foldedLabels(personalityAnswer)}
           editName={`Change answer: ${questionOf("personality")}`}
           onEdit={() => void revisit("personality", turnOf("personality")?.userMessageId ?? null)}
           editDisabled={editDisabled}
@@ -1546,11 +1565,19 @@ export function AccountGuidedInterview({
       }}
     />
   ) : null;
-  const work =
+  const loadingWork = (
+    <div className="conversation-slot conversation-loading">
+      <Spinner size="md" label="Loading your brand" />
+    </div>
+  );
+  const stepWork =
     view === "naming" ? (
       <div ref={setNamingResults} className="guided-naming-results" />
     ) : view === "slogan" ? (
       sloganWork
+    ) : view === "loading" ? (
+      // A returning brand whose Identity step is not known yet: the panel is already where it will be.
+      loadingWork
     ) : view === "inspiration" ? (
       <InspirationWorkspace projectId={saved.id} variant="workspace" continueHidden onLikes={setLikes} />
     ) : view === "logo" ? (
@@ -1576,26 +1603,51 @@ export function AccountGuidedInterview({
     ) : null;
   // Questions sit in one centred column; a step with results opens them in the panel beside the conversation. The
   // names and the logo concepts ask their questions first and open the panel once their results are on screen.
-  const mode: WorkspaceMode =
-    view === "inspiration" ||
-    view === "directions" ||
-    (view === "naming" && namesShown) ||
-    (view === "logo" && stepResultsShown)
-      ? "panel"
-      : "question";
+  // Until the saved conversation, the brand's progress and the Logo step's saved concepts have been read, the
+  // conversation does not know which of the two it is. It then lays itself out as this browser last saw the brand
+  // (docs/layout-stability.md), so a returning brand does not start as one and jump to the other.
+  const layoutPending =
+    !historyChecked || view === "loading" || ((view === "logo" || view === "naming") && !stepResultsKnown);
+  const mode: WorkspaceMode = (
+    layoutPending
+      ? panelRemembered
+      : view === "inspiration" ||
+        view === "directions" ||
+        (view === "naming" && (namesShown || stepResultsShown)) ||
+        (view === "logo" && stepResultsShown)
+  )
+    ? "panel"
+    : "question";
+  // A remembered panel that has nothing of its own to show yet holds its place with "Loading your brand".
+  const waitingPanel = layoutPending && panelRemembered;
+  const work =
+    waitingPanel && (view === "choices" || view === "slogan") ? (
+      loadingWork
+    ) : waitingPanel && view === "naming" && !namesShown ? (
+      <>
+        {stepWork}
+        {loadingWork}
+      </>
+    ) : (
+      stepWork
+    );
   // The panel names the step; a finished brand's own heading says "Your brand" beneath it.
   const workTitle =
     view === "naming"
       ? "Names"
-      : view === "inspiration"
-        ? "Inspiration"
-        : view === "logo"
-          ? "Logo concepts"
-          : view === "directions"
-            ? brandShown
-              ? "Creative direction"
-              : "Creative directions"
-            : undefined;
+      : view === "loading"
+        ? "Identity"
+        : waitingPanel && (view === "choices" || view === "slogan")
+          ? brandName
+          : view === "inspiration"
+            ? "Inspiration"
+            : view === "logo"
+              ? "Logo concepts"
+              : view === "directions"
+                ? brandShown
+                  ? "Creative direction"
+                  : "Creative directions"
+                : undefined;
 
   // ----- The reply box: Send is the one way forward -----
   const nextStepName: Record<GuidedStage, string> = {
@@ -1736,7 +1788,8 @@ export function AccountGuidedInterview({
             workTitle={workTitle}
             mode={mode}
             // The names' host stays out of sight until the names are in it.
-            inlineWork={view !== "naming"}
+            inlineWork={view !== "naming" && !(layoutPending && view === "logo")}
+            pending={layoutPending}
             panelKey={`${view}:${reopened ?? ""}`}
             status={action?.working ? (action.working.status ?? "Embel is working…") : null}
           />

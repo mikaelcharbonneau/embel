@@ -879,6 +879,23 @@
 .conversation-folded .e-badge .e-icon {
   --icon-size: var(--space-3);
 }
+/* Answers that are still being read: a bar the size of a short answer, so the line keeps its height and the steps
+   below it stay where they are (docs/layout-stability.md). */
+.conversation-folded__pending {
+  width: 96px;
+  border-color: transparent;
+  background: var(--color-bg-skeleton);
+  animation: e-pulse var(--duration-loop-pulse) ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .conversation-folded__pending {
+    animation: none;
+  }
+}
+/* A returning brand's work area while its step is read. */
+.conversation-loading {
+  padding: var(--space-2) 0;
+}
 .conversation-folded__thumb {
   width: calc(var(--space-10) + var(--space-1));
   height: calc(var(--space-10) + var(--space-1));
@@ -1085,7 +1102,10 @@
 .reply-question .guided-choices .e-grid-choices {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
 }
+/* The remove button is as tall as the chip, which also has a border: it overlaps the border so a chip with a remove
+   button is the height of one without. */
 .workspace-reply__remove {
+  margin-block: -1px;
   margin-right: calc(var(--space-2) * -1);
 }
 

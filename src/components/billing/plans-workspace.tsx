@@ -104,7 +104,7 @@ export function PlansWorkspace({ returnState = null }: { returnState?: PlansRetu
       />
     );
   else if (session.status === "signed_out") body = <PlanGrid view={{ kind: "signed_out" }} />;
-  else if (session.status === "checking") body = <LoadingPlans />;
+  else if (session.status === "checking") body = <LoadingPlans checking />;
   else
     body = (
       <>
@@ -129,11 +129,22 @@ export function PlansWorkspace({ returnState = null }: { returnState?: PlansRetu
   );
 }
 
-function LoadingPlans() {
+/**
+ * The plan and credits while they load, at the size they will have (docs/layout-stability.md): the same three
+ * numbers and the renewal sentence. Before the account is known (`checking`), the workspace line and the summary
+ * show only in a browser that was signed in last time, since a signed-out visitor gets neither.
+ */
+function LoadingPlans({ checking = false }: { checking?: boolean }) {
+  const accountOnly = checking ? " plans-account-only" : "";
   return (
     <>
+      {checking && (
+        <p className="plans-workspace plans-account-only" aria-hidden="true">
+          <Skeleton shape="line" className="plans-workspace__skeleton" />
+        </p>
+      )}
       <div
-        className="e-card e-card--pad plans-summary"
+        className={`e-card e-card--pad plans-summary${accountOnly}`}
         role="status"
         aria-label="Loading this workspace’s plan"
         aria-busy="true"
@@ -147,7 +158,12 @@ function LoadingPlans() {
             <span className="e-stat__label">Credits left this month</span>
             <Skeleton shape="title" className="plans-summary__skeleton plans-summary__skeleton--short" />
           </div>
+          <div className="e-stat">
+            <span className="e-stat__label">People</span>
+            <Skeleton shape="title" className="plans-summary__skeleton" />
+          </div>
         </div>
+        <Skeleton shape="line" className="plans-summary__detail-skeleton" />
       </div>
       <PlanGrid view={{ kind: "loading" }} />
     </>
@@ -289,11 +305,16 @@ function OwnedPlans({
 
   return (
     <>
-      {workspace?.name && (
+      {workspace?.name ? (
         <p className="plans-workspace">
           For <strong className="plans-workspace__name">{workspace.name}</strong>
         </p>
-      )}
+      ) : !summary && !loadError && !failure ? (
+        // The line's place while the plan is read, so the plans below do not move when it arrives.
+        <p className="plans-workspace" aria-hidden="true">
+          <Skeleton shape="line" className="plans-workspace__skeleton" />
+        </p>
+      ) : null}
       {failure && (
         <InlineMessage
           tone="danger"

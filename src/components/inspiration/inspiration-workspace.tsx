@@ -18,6 +18,7 @@ import {
 } from "@/domain/inspiration";
 import { AccountStatus, useAccountSession } from "@/components/workspace/account-session";
 import { publishInspirationLikes } from "@/components/workspace/inspiration-likes-signal";
+import { useProjectProgress } from "@/components/workspace/project-progress";
 import { Icon } from "@/components/ui/icon";
 import {
   bentoLayout,
@@ -264,7 +265,10 @@ function OwnedInspiration({
   // A complete brand shows Inspiration in its conversation, right after Voice;
   // the standalone page only remains for projects without that conversation.
   // The page variant sits in the project conversation once the project is read.
-  const inConversation = variant === "page" && Boolean(controller.overview);
+  // A page that already has the brand (it was opened from the brand's own address) moves on at once, before the
+  // gallery of the standalone page has been laid out.
+  const progress = useProjectProgress();
+  const inConversation = variant === "page" && (Boolean(controller.overview) || progress?.projectId === projectId);
   useEffect(() => {
     if (inConversation) router.replace(`/brands/account/${projectId}?view=strategy#journey-identity`);
   }, [inConversation, router, projectId]);

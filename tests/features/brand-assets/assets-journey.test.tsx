@@ -160,7 +160,10 @@ describe("Assets delivery page", () => {
     const { container, buttons, downloadFile } = await render({ pack: null, status: "Preparing your files…" });
     const kit = buttons().find((button) => button.textContent === "Preparing brand kit")!;
     expect(kit.getAttribute("aria-busy")).toBe("true");
-    expect(container.textContent).toContain("Preparing your brand images and guidelines…");
+    // Progress is a line on the tab bar and the button's own words, with the status for screen readers: no card
+    // above the results that would push them down and let go again (docs/layout-stability.md).
+    expect(container.querySelector('.e-progress[data-state="running"]')).not.toBeNull();
+    expect(container.querySelector('[role="status"]')!.textContent).toBe("Preparing your files…");
     await act(async () => kit.click());
     expect(downloadFile).toHaveBeenCalledWith();
   });

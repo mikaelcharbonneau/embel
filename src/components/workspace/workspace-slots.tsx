@@ -27,8 +27,8 @@ type Slots = {
   /** The `reply-question` host attached to the reply box. Optional: without one the step keeps its question where
    * it renders it. */
   question?: HTMLElement | null;
-  /** Optional: a conversation that always shows the results ignores it. */
-  setResults?: (owner: symbol, shown: boolean) => void;
+  /** Optional: a conversation that always shows the results ignores it. `null` when the step goes away. */
+  setResults?: (owner: symbol, shown: boolean | null) => void;
   setSummary: (step: WorkspaceSummaryStep, summary: WorkspaceStepSummary | null) => void;
   /** Optional: a Workspace without per-step messages ignores them. */
   setMessage?: (step: WorkspaceSummaryStep, text: string | null) => void;
@@ -47,14 +47,23 @@ export function useWorkspaceQuestionSlot(): HTMLElement | null {
 }
 
 /** Tells the conversation that this step has results on screen, while the calling component is mounted and `shown`
- * is true: the conversation becomes a side chat and the results open in the panel beside it. */
-export function useWorkspaceResults(shown = true) {
+ * is true: the conversation becomes a side chat and the results open in the panel beside it. `null` says the step
+ * does not know yet (its saved results are still being read); the conversation then keeps the layout this browser
+ * remembers for the brand (docs/layout-stability.md). */
+export function useWorkspaceResults(shown: boolean | null = true) {
   const setResults = useContext(WorkspaceSlotContext)?.setResults;
   const [owner] = useState(() => Symbol("results"));
   useEffect(() => {
     setResults?.(owner, shown);
-    return () => setResults?.(owner, false);
+    return () => setResults?.(owner, null);
   }, [setResults, owner, shown]);
+}
+
+/** The same for a step that learns only later whether it has results (the names): render it once that is known.
+ * Until a step has said either way, the conversation keeps the layout this browser remembers for the brand. */
+export function WorkspaceResults({ shown }: { shown: boolean }) {
+  useWorkspaceResults(shown);
+  return null;
 }
 
 /** Publishes what the step's folded entry says once the step is finished. Null means nothing to say yet (the choice

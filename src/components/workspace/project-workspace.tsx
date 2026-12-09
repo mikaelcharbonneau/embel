@@ -27,7 +27,8 @@ import { ProjectAccountState, ProjectOpening, ProjectPageErrorContext } from "./
 import { Button } from "@/components/ui/button";
 import { InlineMessage } from "@/components/ui/message";
 import { reconcileAccountWorkspace } from "./account-draft-memory";
-import { useProjectNextStep } from "./use-project-next-step";
+import { useProjectNextStepRead } from "./use-project-next-step";
+import { journeyPanelUnavailable, rememberBrandEntry } from "./shell-signals";
 import { ProjectProgressContext, type ProjectProgress } from "./project-progress";
 import { ConversationStepContext, useProjectHeader, type ConversationSteps } from "@/components/journey/project-header";
 import { journeyProgress, projectJourney, type JourneyStepView } from "@/domain/journey";
@@ -163,7 +164,16 @@ function OwnedProjectShell({
       ? workspace
       : null;
   const project = current?.saved ?? null;
-  const evidence = useProjectNextStep(account, project);
+  const { evidence, pending: evidencePending } = useProjectNextStepRead(account, project);
+  // A brand that cannot be opened has no panel for the sidebar to wait for. And once the brand kit is on screen, this
+  // browser knows where the brand's own address leads (docs/layout-stability.md).
+  useEffect(() => {
+    if (pageError) journeyPanelUnavailable();
+  }, [pageError, pathname]);
+  const loadedId = project?.id;
+  useEffect(() => {
+    if (loadedId && /\/logo\/deliverables(?:\/|$)/u.test(pathname)) rememberBrandEntry(loadedId, pathname);
+  }, [loadedId, pathname]);
   // One answer for the tab title, the notices and the pages below (docs/state-machines.md, J2). The title follows the
   // conversation's answer the moment it is given, before its save is confirmed.
   const journey = project
@@ -189,7 +199,7 @@ function OwnedProjectShell({
   const { inspiration, brandBoard, stage } = projectRoute(projectId, pathname);
   const handoff = project && getProjectHandoff(project);
   const logoStatus = projectEvidenceStatus(logoEvidence, project?.current_revision);
-  const progress: ProjectProgress | null = project ? { projectId, nextHref } : null;
+  const progress: ProjectProgress | null = project ? { projectId, nextHref, pending: evidencePending } : null;
   const notices = (
     <>
       {error && !pageError && (

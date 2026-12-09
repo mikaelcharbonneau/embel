@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { z } from "zod";
 import { GuidedThinking } from "@/components/workspace/guided-thinking";
+import { WorkspaceResults } from "@/components/workspace/workspace-slots";
 import styles from "./naming-chat.module.css";
 import { AccountStatus, useAccountSession, type VerifiedAccount } from "@/components/workspace/account-session";
 import { namingStrategyKey, type ProjectNameEntry } from "@/domain/project-naming";
@@ -352,6 +353,10 @@ function AccountProjectNaming({
             </div>,
           )
         : null}
+      {/* Whether there are names to show is known once the saved names have been read. */}
+      {(namesShown || !overview.readiness.ready || blocked || Boolean(feed.state?.feed)) && (
+        <WorkspaceResults shown={namesShown} />
+      )}
       {overview.readiness.ready ? chat : inlineNamingMessage(inline, chat)}
       {namesShown &&
         inlineNamingMessage(

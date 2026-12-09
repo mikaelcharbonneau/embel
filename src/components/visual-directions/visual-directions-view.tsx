@@ -37,6 +37,10 @@ export type VisualDirectionGeneration = {
    * own (Try again for a Stop that couldn't be confirmed), or, when left out, Check availability. */
   errorAction?: { label: string; onClick(): void } | null;
   disabledReason?: string | null;
+  /** The saved logo and directions are still being read for the first time. The controls are off as for any
+   * `disabledReason`, but the reason and Check availability are not shown: they would appear above the boards for
+   * a moment and push them down, then go (docs/layout-stability.md). */
+  loading?: boolean;
   busy?: boolean;
   onGenerate?: () => void;
   onCheck?: () => void;
@@ -101,6 +105,7 @@ export function VisualDirectionsView({
   if (expandedId && !expanded) setExpandedId(null);
   const unresolved = ["queued", "running", "stopping", "uncertain"].includes(generation.status);
   const canGenerate = Boolean(generation.onGenerate && !generation.busy && !generation.disabledReason && !unresolved);
+  const shownReason = generation.loading ? null : generation.disabledReason;
   const completed = Math.max(0, Math.min(3, Math.floor(generation.completed)));
   const comparing = ready.length > 0;
   const finished = generation.status === "complete" && completed === 3;
@@ -174,23 +179,29 @@ export function VisualDirectionsView({
             {!(external && !comparing && generation.status === "failed") && (
               <Button
                 variant={comparing || finalAction || external ? "secondary" : "primary"}
+                // Until the first read says whether directions exist, the button holds its place unseen with the
+                // shorter of its two names: on a phone the longer one takes a row of its own, and showing it first
+                // moved the button and everything under it when the answer arrived.
+                className={generation.loading ? styles.unknown : undefined}
                 disabled={!canGenerate}
-                aria-describedby={generation.disabledReason ? reasonId : undefined}
+                aria-describedby={shownReason ? reasonId : undefined}
                 onClick={() => {
                   if (canGenerate) generation.onGenerate?.();
                 }}
               >
-                {unresolved && !external
-                  ? generation.status === "stopping"
-                    ? "Stopping…"
-                    : generation.status === "uncertain"
-                      ? "Checking request…"
-                      : "Creating directions…"
-                  : generation.busy
-                    ? "Please wait…"
-                    : generation.status === "idle"
-                      ? "Create three directions"
-                      : "More directions"}
+                {generation.loading
+                  ? "More directions"
+                  : unresolved && !external
+                    ? generation.status === "stopping"
+                      ? "Stopping…"
+                      : generation.status === "uncertain"
+                        ? "Checking request…"
+                        : "Creating directions…"
+                    : generation.busy
+                      ? "Please wait…"
+                      : generation.status === "idle"
+                        ? "Create three directions"
+                        : "More directions"}
               </Button>
             )}
           </div>
@@ -201,9 +212,9 @@ export function VisualDirectionsView({
             {progress && !finished && <span className="e-muted">{progress}</span>}
           </div>
         )}
-        {generation.disabledReason && (
+        {shownReason && (
           <p id={reasonId} className="e-muted">
-            {generation.disabledReason}
+            {shownReason}
           </p>
         )}
         {creditsNotice}
@@ -230,7 +241,7 @@ export function VisualDirectionsView({
             {generation.error}
           </InlineMessage>
         )}
-        {!generation.error && (!progress || finished) && generation.onCheck && generation.disabledReason && (
+        {!generation.error && (!progress || finished) && generation.onCheck && shownReason && (
           <Button variant="quiet" disabled={generation.busy} onClick={generation.onCheck}>
             Check availability
           </Button>
@@ -260,6 +271,7 @@ export function VisualDirectionsView({
                     card={card}
                     index={index}
                     brandName={brandName}
+                    loading={Boolean(generation.loading)}
                     onChoose={() => choose(card)}
                     onEnlarge={() => setExpandedId(card.id)}
                   />
@@ -349,12 +361,15 @@ function DirectionCard({
   card,
   index,
   brandName,
+  loading,
   onChoose,
   onEnlarge,
 }: {
   card: VisualDirectionCard;
   index: number;
   brandName: string;
+  /** The first read is still under way: Choose is off, and the reason is not said (see `generation.loading`). */
+  loading: boolean;
   onChoose: () => void;
   onEnlarge: () => void;
 }) {
@@ -396,7 +411,7 @@ function DirectionCard({
         )}
         {card.sampleStyle && <DirectionTypeSample style={card.sampleStyle} brandName={brandName} />}
         {card.stale && <p className="e-muted">Made for an earlier logo.</p>}
-        {card.disabledReason && !card.stale && <p className="e-muted">{card.disabledReason}</p>}
+        {card.disabledReason && !card.stale && !loading && <p className="e-muted">{card.disabledReason}</p>}
         <div className={styles.cardActions}>
           <Button
             size="sm"

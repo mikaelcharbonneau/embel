@@ -137,6 +137,15 @@
   justify-content: center;
   gap: var(--space-2);
 }
+/* On a phone the examples stack, one to a row. Wrapped, two of them shared a row in Geist but not in the fallback
+   font shown for the first moment, so the brands below jumped up 44 px when Geist arrived. */
+@media (max-width: 639px) {
+  .concept-home .home-example-pills {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+}
 .concept-home .home-intake .conversation-start-notice {
   margin-top: var(--space-4);
   text-align: center;

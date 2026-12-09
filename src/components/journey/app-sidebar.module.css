@@ -42,6 +42,19 @@
   text-decoration: none;
 }
 
+/* The workspace switcher's place under the brand. Empty for a signed-out visitor, where it takes no room. In a
+   browser that was signed in last time (html[data-account], set before first paint by shell-hints.tsx) the place
+   is kept while the account is checked, so New brand and the pages below do not move when the switcher arrives:
+   the switcher's 44 px row and the 8 px under it. */
+.switcherSlot:empty {
+  display: none;
+}
+:global(html[data-account]) .switcherSlot:empty {
+  display: block;
+  flex: none;
+  height: calc(44px + var(--space-2));
+}
+
 .newBrand {
   width: 100%;
   margin-bottom: var(--space-3);
@@ -120,6 +133,12 @@
   margin-top: auto;
   padding-top: var(--space-2);
   border-top: 1px solid var(--color-border);
+}
+/* For a signed-in person the foot is three rows (Settings, credits, account). Settings and credits arrive once the
+   account is verified: their room is kept from the first paint, with the account row already in its final place. */
+:global(html[data-account]) .foot {
+  align-content: end;
+  min-height: calc(3 * 40px + 2 * var(--space-0-5) + var(--space-2) + 1px);
 }
 /* Nothing to show (signed out, on the sign-in and account pages themselves): no divider left on its own. */
 .foot:empty {

@@ -120,7 +120,7 @@ logged as `billing_plan_lowered_mid_period`.
 | J1 | "Is Strategy done?" | Two ledgers that now stay in agreement | `intake.guidedInterview` (`src/domain/guided-interview.ts`) and the `…ReviewedAt` fields; `briefChangedSinceStrategy` |
 | J2 | Current step and done steps | **Declared** | `journeyProgress` in `src/domain/journey.ts`, read by the bar, the card, the handoff and the continuation |
 | J3 | Save status ("Saving…", "Saved", "Not saved") | **Declared** | `accountSaveStatus` in `src/components/workspace/account-save-status.ts`, read by the bar and the page |
-| J4 | Work-area view of the conversation (which step is on screen; question or panel layout) | **Declared** | `workAreaView` and `workAreaReducer` in `src/components/workspace/guided-work-view.ts`; the layout mode in `account-guided-interview.tsx` |
+| J4 | Work-area view of the conversation (which step is on screen; question or panel layout) | **Declared** | `workAreaView` and `workAreaReducer` in `src/components/workspace/guided-work-view.ts`; the layout mode in `account-guided-interview.tsx` (while the saved work is still being read, the `loading` view and the remembered layout: [layout-stability.md](layout-stability.md)) |
 | J5 | Guided turn coordinator | Decision **declared**; the effect still runs it | `guidedTurnAction` and `guidedActivity` in `src/components/workspace/guided-turn-coordinator.ts` |
 | J6 | Session | **Declared** | `sessionView` and `sessionModeReducer` in `src/components/workspace/session-view.ts` |
 | J7 | Home prompt start | **Declared** | `homeStartView` (`home-start-permissions.ts`: one rule each for the field, the controls and Send), `homeStartFormReducer`, `homeStartOpeningReducer` |

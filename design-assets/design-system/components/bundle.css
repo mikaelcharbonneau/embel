@@ -456,7 +456,7 @@ button.e-avatar[data-force~="hover"] { background: var(--color-border); }button.
 .e-empty__visual .e-icon { --icon-size: var(--icon-lg); }
 .e-empty__visual--danger { background: var(--color-bg-danger-soft); color: var(--color-text-danger); }
 .e-empty__title { font: var(--text-title-md); letter-spacing: var(--tracking-title-md); }
-.e-empty__text { max-width: 44ch; color: var(--color-text-muted); }
+.e-empty__text { max-width: 25.5em; color: var(--color-text-muted); }
 .e-empty__action { margin-top: var(--space-4); }
 .e-empty--section { display: block; padding: 0; text-align: left; color: var(--color-text-muted); }
 .e-empty--results { padding-block: var(--space-12); }

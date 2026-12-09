@@ -353,7 +353,9 @@ export function FoldedAnswer({
 }: {
   id?: string;
   label: string;
-  answers: readonly { text: string; icon?: IconName }[];
+  /** An entry with `pending` stands for answers that are still being read: a quiet bar holds their place, so the
+   * line never says "Skipped" about a step that was answered. */
+  answers: readonly { text: string; icon?: IconName; pending?: boolean }[];
   thumbnail?: ReactNode;
   editLabel?: string;
   /** The Edit button's accessible name when the visible label is not enough. */
@@ -376,12 +378,16 @@ export function FoldedAnswer({
         <span className="e-answer__question">{label}</span>
         {thumbnail}
         {answers.length ? (
-          answers.map((answer, index) => (
-            <span key={`${answer.text}-${index}`} className="e-badge">
-              <Icon name={answer.icon ?? "check"} size="sm" />
-              {answer.text}
-            </span>
-          ))
+          answers.map((answer, index) =>
+            answer.pending ? (
+              <span key={`pending-${index}`} className="e-badge conversation-folded__pending" aria-hidden="true" />
+            ) : (
+              <span key={`${answer.text}-${index}`} className="e-badge">
+                <Icon name={answer.icon ?? "check"} size="sm" />
+                {answer.text}
+              </span>
+            ),
+          )
         ) : (
           <span className="e-badge">Skipped</span>
         )}

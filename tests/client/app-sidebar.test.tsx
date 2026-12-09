@@ -41,6 +41,12 @@ async function settle() {
 }
 const shell = () => host.querySelector<HTMLElement>(".concept-shell")!;
 const sidebar = () => host.querySelector<HTMLElement>("header#app-sidebar")!;
+/** What the element shows: its text without the first-paint script the sidebar carries (shell-hints.tsx). */
+function shownText(element: HTMLElement) {
+  const copy = element.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll("script").forEach((script) => script.remove());
+  return copy.textContent ?? "";
+}
 const content = () => host.querySelector<HTMLElement>(".workspace-main")!;
 const toggle = () => sidebar().querySelector<HTMLButtonElement>("button[aria-controls='app-sidebar']")!;
 const menuButton = () => host.querySelector<HTMLButtonElement>("button[aria-label='Open the menu']")!;
@@ -139,7 +145,7 @@ describe("sidebar contents", () => {
     expect(start.querySelector('[data-icon="plus"]')).not.toBeNull();
     // The credits row: the balance and the plan, credits only.
     expect(credits().textContent).toBe("112112 credits leftPro");
-    expect(sidebar().textContent).not.toMatch(/\$|USD/);
+    expect(shownText(sidebar())).not.toMatch(/\$|USD/);
     expect(sidebar().querySelector('a[href="/settings"]')?.querySelector('[data-icon="settings"]')).not.toBeNull();
     // Expanded, nothing needs a tooltip: every label is on screen.
     expect(sidebar().querySelectorAll("a[title]")).toHaveLength(0);
@@ -243,7 +249,8 @@ describe("collapsing", () => {
     }
     const html = renderToString(<Shell />);
     expect(html).toContain('data-sidebar="expanded"');
-    expect(html).not.toContain("data-collapsed");
+    // The first-paint script names the attribute in its own text; the header itself does not carry it.
+    expect(html).not.toContain('data-collapsed="');
     const recoverable = vi.fn();
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const server = document.createElement("div");

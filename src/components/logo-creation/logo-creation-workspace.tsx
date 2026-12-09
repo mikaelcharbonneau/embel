@@ -1260,10 +1260,16 @@ function OwnedLogoCreation({
           ...view.reply.box,
           chips: view.reply.chips.map((chip) => ({
             ...chip,
+            // The remove button stays through a save or a background read, switched off: taking it away and
+            // putting it back resized the chips, and the whole reply box with them, several times while loading.
             onRemove:
-              typesEditable && draft
-                ? () => workspace.setBriefDraft({ ...draft.brief, logoTypes: toggleLogoType(logoTypes, chip.id) })
+              draft && autoSave && !activeBatch
+                ? () => {
+                    if (typesEditable)
+                      workspace.setBriefDraft({ ...draft.brief, logoTypes: toggleLogoType(logoTypes, chip.id) });
+                  }
                 : undefined,
+            removeHeld: !typesEditable,
           })),
           workingLabel: progressSentence ?? undefined,
           send: () => conceptEstimate.start(),
@@ -1340,53 +1346,57 @@ function OwnedLogoCreation({
   // In the conversation the question is attached to the reply box, and Send draws the concepts.
   const questionSlot = useWorkspaceQuestionSlot();
   const attached = inChat && Boolean(questionSlot);
-  const typesQuestion = !activeBatch ? (
-    <LogoTypesQuestion
-      attached={attached}
-      value={logoTypes}
-      disabled={!draft || !editing || !autoSave}
-      onChange={
-        draft && editing && autoSave
-          ? (types) => workspace.setBriefDraft({ ...draft.brief, logoTypes: types })
-          : undefined
-      }
-      note={noCredits && !inChat ? <NoCreditsNote periodEnd={credits.periodEnd} /> : undefined}
-      action={
-        external ? undefined : (
-          <LogoGenerationAction
-            estimate={conceptEstimate}
-            label="Explore six concepts"
-            unavailable={
-              savedInputsBusy
-                ? "Preparing saved inputs…"
-                : !canConcept
-                  ? drawingUnavailable
-                  : "Complete your saved logo inputs to continue."
-            }
-          />
-        )
-      }
-    />
-  ) : changingTypes ? (
-    <LogoTypesQuestion
-      attached={attached}
-      value={logoTypes}
-      disabled={!canChangeTypes}
-      onChange={
-        draft && canChangeTypes ? (types) => workspace.setBriefDraft({ ...draft.brief, logoTypes: types }) : undefined
-      }
-      action={
-        <Button disabled={!logoTypes.length} onClick={() => dispatch({ type: "types_change_done" })}>
-          Done
-        </Button>
-      }
-    />
-  ) : inChat ? null : (
-    <LogoTypesChange disabled={!canChangeTypes} onChange={() => dispatch({ type: "types_change_opened" })} />
-  );
+  // Asked only once the saved concepts and the saved logo types have been read: a brand that has concepts never
+  // shows the question first, and the question opens once, with its chosen types.
+  const typesQuestion =
+    initialConceptReadState || !draft ? null : !activeBatch ? (
+      <LogoTypesQuestion
+        attached={attached}
+        value={logoTypes}
+        disabled={!draft || !editing || !autoSave}
+        onChange={
+          draft && editing && autoSave
+            ? (types) => workspace.setBriefDraft({ ...draft.brief, logoTypes: types })
+            : undefined
+        }
+        note={noCredits && !inChat ? <NoCreditsNote periodEnd={credits.periodEnd} /> : undefined}
+        action={
+          external ? undefined : (
+            <LogoGenerationAction
+              estimate={conceptEstimate}
+              label="Explore six concepts"
+              unavailable={
+                savedInputsBusy
+                  ? "Preparing saved inputs…"
+                  : !canConcept
+                    ? drawingUnavailable
+                    : "Complete your saved logo inputs to continue."
+              }
+            />
+          )
+        }
+      />
+    ) : changingTypes ? (
+      <LogoTypesQuestion
+        attached={attached}
+        value={logoTypes}
+        disabled={!canChangeTypes}
+        onChange={
+          draft && canChangeTypes ? (types) => workspace.setBriefDraft({ ...draft.brief, logoTypes: types }) : undefined
+        }
+        action={
+          <Button disabled={!logoTypes.length} onClick={() => dispatch({ type: "types_change_done" })}>
+            Done
+          </Button>
+        }
+      />
+    ) : inChat ? null : (
+      <LogoTypesChange disabled={!canChangeTypes} onChange={() => dispatch({ type: "types_change_opened" })} />
+    );
   // The concepts are on screen (or on their way): the conversation opens its panel for them.
   const gridShown = Boolean(activeBatch || batchId || savedBatchLoading || savedBatchUnavailable || engineRun);
-  useWorkspaceResults(gridShown);
+  // While the saved concepts are first read, whether there are any is not known yet.
+  useWorkspaceResults(initialConceptReadState === "loading" && !activeBatch && !engineRun ? null : gridShown);
   // In the project conversation the brand's name is the page's heading and the step is a second-level heading.
   const StepHeading = onContinue ? "h2" : "h1";
   return (

@@ -252,7 +252,7 @@ export function AssetsJourney({
         {snapshot.name}
       </h1>
 
-      <div>
+      <div className={styles.bar}>
         <div className="e-section-bar">
           <div className="e-tabs" role="tablist" aria-label="Your brand kit" onKeyDown={onTabKey}>
             {TABS.map(([key, label]) => (
@@ -285,22 +285,19 @@ export function AssetsJourney({
             {preparing ? "Preparing brand kit" : "Download brand kit"}
           </button>
         </div>
+        {/* While the kit is prepared (on every visit, for a moment), progress shows as a line along the bar's lower
+            edge and in the button, never as a card above the results: nothing moves when it ends. */}
+        {preparing && (
+          <div className={`e-progress ${styles.barProgress}`} data-state="running" aria-hidden="true">
+            <div className="e-progress__track" />
+          </div>
+        )}
         <p className="e-sr" role="status">
           {status}
         </p>
       </div>
 
       {notice}
-      {preparing && (
-        <div className="e-card e-card--pad">
-          <div className="e-progress" data-state="running">
-            <div className="e-progress__row">
-              <p className="e-progress__status">Preparing your brand images and guidelines…</p>
-            </div>
-            <div className="e-progress__track" />
-          </div>
-        </div>
-      )}
       {failed.length > 0 && (
         <InlineMessage
           tone="danger"

@@ -39,9 +39,25 @@
   margin: 0;
   font: var(--text-small);
 }
+/* Loading: each bar stands in a box as tall as the line it replaces (32 px for a number, 20 px for the sentence),
+   so the card is the same height before and after. */
 .plans-summary__skeleton {
   width: var(--space-16);
   height: var(--space-6);
+  margin-block: var(--space-1);
+}
+.plans-summary__detail-skeleton {
+  width: min(100%, 224px);
+  margin-block: var(--space-1);
+}
+.plans-workspace__skeleton {
+  display: inline-block;
+  width: 160px;
+  vertical-align: middle;
+}
+/* Parts only a signed-in person gets, shown while the account is checked in a browser that was signed in before. */
+html:not([data-account]) .plans-account-only {
+  display: none;
 }
 .plans-summary__skeleton--short {
   width: var(--space-12);

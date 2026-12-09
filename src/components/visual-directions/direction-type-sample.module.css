@@ -7,6 +7,10 @@
 }
 
 .note {
+  display: flex;
+  align-items: center;
+  /* One line of `.sample` below (docs/layout-stability.md). */
+  min-height: calc(min(var(--font-size-6), 100cqi / (var(--sample-longest-word, 1) * 0.62)) * 1.35);
   color: var(--color-text-muted);
   font-size: var(--font-size-1);
   line-height: 1.5;

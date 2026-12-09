@@ -15,6 +15,7 @@ import { AccountProjectEditor } from "./account-project-editor";
 import { useAccountSession, type VerifiedAccount } from "./account-session";
 import { ProjectAccountState, ProjectOpening, ProjectUnavailable } from "./project-page-state";
 import { readProjectContinuation } from "./project-continuation";
+import { rememberBrandEntry } from "./shell-signals";
 
 const empty = () => null;
 
@@ -132,6 +133,7 @@ function OwnedProjectEntry({ account, projectId }: { account: VerifiedAccount; p
         if (drafts.get(projectId)?.saved.current_revision !== project.current_revision)
           throw new AccountRequestError(409);
         setDestination(action.href);
+        rememberBrandEntry(projectId, action.href);
         router.replace(action.href);
       } catch (error) {
         if (!current()) return;

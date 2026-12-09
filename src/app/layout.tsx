@@ -52,7 +52,8 @@ const instrumentSans = Instrument_Sans({
 
 export default function RootLayout({ children, auth }: { children: React.ReactNode; auth: React.ReactNode }) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${instrumentSans.variable}`}>
+    // The shell's first-paint script marks a returning account on this element (shell-hints.tsx).
+    <html lang="en" className={`${GeistSans.variable} ${instrumentSans.variable}`} suppressHydrationWarning>
       <body>
         <AppShell auth={auth}>{children}</AppShell>
       </body>
