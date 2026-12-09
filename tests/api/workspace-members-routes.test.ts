@@ -72,8 +72,12 @@ const invitedRow = (email: string) => ({
   inviter_name: "Ada Lovelace",
 });
 
+// The clock stands still on the day these invitations were made, so their seven days never run out under the tests.
+const NOW = new Date("2026-12-02T10:00:00Z");
+
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   vi.stubEnv("APP_ORIGIN", ORIGIN);
   rpc = vi.fn(async () => ({ data: null, error: null }));
   adminRpc = vi.fn(async () => ({ data: [], error: null }));
@@ -85,6 +89,7 @@ beforeEach(() => {
     vi.spyOn(console, level).mockImplementation((...args: unknown[]) => void logged.push(args.map(String).join(" ")));
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });

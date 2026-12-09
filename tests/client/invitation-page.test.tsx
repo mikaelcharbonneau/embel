@@ -62,7 +62,11 @@ async function render(openWorkspace?: () => void) {
   await act(async () => undefined);
 }
 
+// The clock stands still on the day this invitation was made, so its seven days never run out under the tests.
+const NOW = new Date("2026-12-02T10:00:00Z");
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   restoreDialogs = installDialogMethods();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   fixture.status = "ready";
@@ -99,6 +103,7 @@ afterEach(async () => {
   host.remove();
   restoreDialogs();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("/invite", () => {

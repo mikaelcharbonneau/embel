@@ -6,6 +6,8 @@ const person = "aaaaaaaa-5555-4555-8555-555555555555";
 const first = "bbbbbbbb-5555-4555-8555-555555555555";
 const joined = "cccccccc-5555-4555-8555-555555555555";
 const token = "E2e_invitation_token_synthetic".padEnd(43, "z");
+// A week from the run, not a fixed day: the browser keeps an open invitation only until it expires.
+const inAWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
 type Fixture = {
   signedIn: boolean;
@@ -26,7 +28,7 @@ async function open(page: Page, over: Partial<Fixture> = {}) {
       workspaceName: "Studio North",
       inviterName: "Ada Lovelace",
       sentTo: "g•••@e•••.test",
-      expiresAt: "2026-12-09T10:00:00Z",
+      expiresAt: inAWeek,
     },
     accept: { status: 200, body: { workspace: { id: joined, name: "Studio North" }, alreadyMember: false } },
     calls: [],
@@ -137,7 +139,7 @@ for (const [state, label, text] of [
         workspaceName: "Studio North",
         inviterName: "Ada Lovelace",
         sentTo: state === "used" ? "g•••@e•••.test" : null,
-        expiresAt: "2026-12-09T10:00:00Z",
+        expiresAt: inAWeek,
       },
     });
     await expect(page.getByText(text, { exact: false })).toBeVisible();
