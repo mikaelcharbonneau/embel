@@ -94,6 +94,11 @@
     background: var(--color-bg-hover);
   }
 }
+/* Pressed: phones have no hover, so this is the sign there that the row took the press. */
+.row:active {
+  background: var(--color-bg-pressed);
+  transition-duration: 0s;
+}
 .row[aria-current] {
   background: var(--color-bg-selected);
 }

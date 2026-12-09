@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { IconButton } from "@/components/ui/button";
 import { isDialogBackdropClick } from "@/components/ui/dialog-backdrop";
+import { dialogLeave, useLeave } from "@/components/ui/leave";
 import { AuthWall } from "./auth-wall";
 
 export function SignInDialog({
@@ -15,6 +16,7 @@ export function SignInDialog({
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
+  useLeave(dialog, () => dialogLeave({ sheet: true }));
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;

@@ -238,8 +238,10 @@
   text-align: left;
   cursor: pointer;
 }
-.guided-summary-pill:hover {
-  border-color: var(--color-text-muted);
+@media (hover: hover) and (pointer: fine) {
+  .guided-summary-pill:hover {
+    border-color: var(--color-text-muted);
+  }
 }
 .guided-summary-pill strong {
   font-weight: 500;

@@ -80,9 +80,11 @@
   line-height: 18px;
   white-space: nowrap;
 }
-.inspiration-categories button:hover:not([aria-pressed="true"]) {
-  color: var(--color-text);
-  background: var(--color-bg-sunken);
+@media (hover: hover) and (pointer: fine) {
+  .inspiration-categories button:hover:not([aria-pressed="true"]) {
+    color: var(--color-text);
+    background: var(--color-bg-sunken);
+  }
 }
 .inspiration-categories button[aria-pressed="true"] {
   background: var(--color-text);
@@ -156,8 +158,10 @@
 .inspiration-browse .inspiration-continue-bar .inspiration-continue {
   box-shadow: none;
 }
-.inspiration-continue:hover {
-  background: var(--color-accent-hover);
+@media (hover: hover) and (pointer: fine) {
+  .inspiration-continue:hover {
+    background: var(--color-accent-hover);
+  }
 }
 /* Pinterest-style masonry (placed by InspirationGrid with masonryColumns/masonryPlace): columns of at least 220px
    fill the width. Before the first measurement the cards sit in a plain grid of the same columns. */
@@ -286,8 +290,10 @@
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
   transition: fill 150ms;
 }
-.inspiration-heart:hover:not(:disabled) {
-  transform: scale(1.12);
+@media (hover: hover) and (pointer: fine) {
+  .inspiration-heart:hover:not(:disabled) {
+    transform: scale(1.12);
+  }
 }
 .inspiration-heart[aria-pressed="true"] {
   color: var(--color-text);
@@ -407,9 +413,11 @@
   color: var(--color-text);
   text-decoration: none;
 }
-.inspiration-footer-link:hover {
-  background: var(--color-bg-canvas);
-  border-color: var(--color-border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .inspiration-footer-link:hover {
+    background: var(--color-bg-canvas);
+    border-color: var(--color-border-strong);
+  }
 }
 .inspiration-icon-button {
   display: grid;
@@ -704,8 +712,10 @@ button.inspiration-continue {
   /* Hover changes the border only: an animated shadow repaints the whole card every frame (D-083). */
   transition: border-color var(--duration-fast) ease;
 }
-.inspiration-brand:hover {
-  border-color: var(--color-border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .inspiration-brand:hover {
+    border-color: var(--color-border-strong);
+  }
 }
 .inspiration-brand-header {
   box-sizing: border-box;
@@ -812,8 +822,10 @@ button.inspiration-continue {
   object-fit: cover;
   transition: transform 200ms;
 }
-.inspiration-brand-tile:hover .inspiration-brand-open img {
-  transform: scale(1.03);
+@media (hover: hover) and (pointer: fine) {
+  .inspiration-brand-tile:hover .inspiration-brand-open img {
+    transform: scale(1.03);
+  }
 }
 /* Reduced motion: hover keeps its color and opacity feedback without growing. */
 @media (prefers-reduced-motion: reduce) {
@@ -946,8 +958,10 @@ button.inspiration-continue {
   text-align: left;
   cursor: pointer;
 }
-.inspiration-overlay-part:hover {
-  background: var(--color-bg-canvas);
+@media (hover: hover) and (pointer: fine) {
+  .inspiration-overlay-part:hover {
+    background: var(--color-bg-canvas);
+  }
 }
 .inspiration-overlay-part[aria-current="true"] {
   border-color: var(--color-border-strong);
@@ -997,9 +1011,11 @@ button.inspiration-footer-link {
 .inspiration-brand.inspiration-yours {
   cursor: default;
 }
-.inspiration-brand.inspiration-yours:hover {
-  border-color: var(--color-border);
-  box-shadow: none;
+@media (hover: hover) and (pointer: fine) {
+  .inspiration-brand.inspiration-yours:hover {
+    border-color: var(--color-border);
+    box-shadow: none;
+  }
 }
 .inspiration-yours .inspiration-brand-header {
   min-height: 36px;

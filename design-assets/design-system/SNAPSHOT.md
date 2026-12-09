@@ -35,7 +35,13 @@ published version 1794614133-df61 differs from them in these ways:
 - `README.md`, `changelog.md` and the component pages describe the December 1 look. The Navigation
   and Workspace pages are the exception: they change with the sidebar and the conversation layout
   themselves.
-- `contrast.md`: no colour changed; the dot grid row is marked as no longer used.
+- `contrast.md`: the dot grid row is marked as no longer used; four pressed pairs added (December 9).
+- December 9 (`changelog.md`, "closing motion and pressed colours"): `tokens.css` gains the pressed
+  colours (`color-bg-pressed`, `color-accent-pressed`, `color-bg-danger-soft-pressed`,
+  `color-bg-danger-pressed`) and the primitives `neutral-700`, `red-100` and `red-900`; in
+  `components/bundle.css` menus and popovers are transitions that also close, backdrops fade in, the
+  classes `e-enter-dialog` and `e-enter-fade` exist, and a "Pressed" block gives controls their
+  pressed colour. The measure and the empty-state text are in `em` (same day, "widths in em").
 - The published live previews and validation screens still show the November look.
 
 Do not refresh this copy from the published system until the published system carries these changes:

@@ -52,6 +52,8 @@ the document.
 - [home-prompt-inputs.md](home-prompt-inputs.md): the Home prompt's attach, Library and dictate buttons, and how Embel reads and uses attached files.
 - [layout-stability.md](layout-stability.md): how pages are laid out once (no content jumping while it loads): what the
   browser remembers for the first paint, how the conversation waits for its panel, what is still open, how to measure.
+- [motion.md](motion.md): the motion spec shared by the web, iPhone, iPad and Android apps: what moves, how things
+  close, pressed colours, how to check that an animation can be interrupted.
 - [custom-styles.md](custom-styles.md): saving custom styles (tables, access, routes, saving as you go) and the Unsplash stock search.
 
 ## Accounts and data

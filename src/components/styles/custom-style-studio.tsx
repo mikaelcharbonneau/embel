@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { dialogLeave, useLeave } from "@/components/ui/leave";
 import { InlineMessage } from "@/components/ui/message";
 import { useToast } from "@/components/ui/toast";
 import { useAccountSession } from "@/components/workspace/account-session";
@@ -89,13 +90,14 @@ export function CustomStyleStudio({
 /** The overlay while a style loads, or when it can't be opened. */
 function StudioShell({ message, onClose }: { message: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  useLeave(dialog, dialogLeave());
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
   return (
     <dialog
       ref={dialog}
-      className={styles.studio}
+      className={`e-enter-dialog ${styles.studio}`}
       aria-label="Custom style"
       onCancel={(event) => {
         event.preventDefault();
@@ -165,6 +167,7 @@ function StudioEditor({
     onRejected: rejected,
   });
 
+  useLeave(dialog, dialogLeave());
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
@@ -295,7 +298,7 @@ function StudioEditor({
   return (
     <dialog
       ref={dialog}
-      className={styles.studio}
+      className={`e-enter-dialog ${styles.studio}`}
       aria-label={initial ? `Edit ${initial.style.name}` : "Create a custom style"}
       onCancel={(event) => {
         event.preventDefault();

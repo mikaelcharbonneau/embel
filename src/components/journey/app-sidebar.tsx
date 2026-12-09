@@ -13,6 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { EmbelMark, Icon, type IconName } from "@/components/ui/icon";
+import { useLeave } from "@/components/ui/leave";
 import { ShellHintScript } from "@/components/workspace/shell-hints";
 import { useJourneyPanelExpected, useJourneyPanelOpen } from "@/components/workspace/shell-signals";
 import styles from "./app-sidebar.module.css";
@@ -150,6 +151,15 @@ export function useSidebarIconOnly() {
   return useContext(SidebarContext).iconOnly;
 }
 
+/** The dimmed layer behind the drawer. It fades in with the drawer, and a copy fades out while the drawer leaves. */
+function DrawerScrim({ onClick }: { onClick: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLeave(ref, { to: "fade", slow: true, inPlace: true, keepLayer: true });
+  return (
+    <div ref={ref} className={`e-enter-fade e-enter-fade--slow ${styles.scrim}`} aria-hidden="true" onClick={onClick} />
+  );
+}
+
 /**
  * The app's full-height sidebar: the Embel mark, New brand, the main pages, and at the bottom the account area the
  * shell passes in. It is mounted once and stays the same element on every page. Below 1024 px it is a drawer.
@@ -179,7 +189,7 @@ export function AppSidebar({
   };
   return (
     <SidebarContext.Provider value={{ iconOnly }}>
-      {drawer && <div className={styles.scrim} aria-hidden="true" onClick={closeDrawer} />}
+      {drawer && <DrawerScrim onClick={closeDrawer} />}
       {/* shell-hints.tsx may set data-collapsed before the page runs; this render then agrees with it. */}
       <header
         id={SIDEBAR_ID}

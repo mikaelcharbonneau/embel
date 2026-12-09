@@ -64,8 +64,8 @@ Rules: a stylesheet contains no hex value, no pixel font size, no pixel radius a
 ## Motion
 
 - `duration-fast` 120 ms for hover and colour, `duration-press` 160 ms for press, `duration-base` 200 ms for dialogs and content entering, `duration-slow` 300 ms for sheets and finished results. Default easing `ease-out`.
-- Only opacity and transform move. Entrances animate, exits are instant, and nothing already on screen moves because something else loaded.
-- Pressed controls do not shrink: `press-scale` is 1 (December 1; the token stays so the rules that use it keep working). Every action shows a change within 100 ms on the control that was pressed.
+- Only opacity and transform move. Entrances animate; what closes leaves over `menu-duration` (150 ms) from wherever its entrance had got to, and the state has already changed when it starts (December 9). Nothing already on screen moves because something else loaded.
+- Pressed controls do not shrink: `press-scale` is 1 (December 1; the token stays so the rules that use it keep working). Every action shows a change within 100 ms on the control that was pressed: a pressed colour (`color-bg-pressed`, `color-accent-pressed`, `color-bg-danger-soft-pressed`, `color-bg-danger-pressed`) that arrives with no fade (December 9).
 - Reduced motion removes movement and keeps feedback: fades stay, the skeleton keeps its pulse, the spinner pulses, the progress bar is a static filled track.
 
 ## States and focus

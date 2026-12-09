@@ -140,3 +140,17 @@ Two widths were written in `ch`, which is the width of a zero in whichever font 
 | Reading measure | `measure` is `39.5em` (about 68 characters of Geist). | `68ch` |
 | Empty state text | `e-empty__text` is at most `25.5em` wide (about 44 characters of Geist). | `44ch` |
 
+## December 9, 2026: closing motion and pressed colours
+
+The app's motion pass (`docs/motion.md` in the app repository). Two rules of this system change with it: exits are no longer instant, and a pressed control now has a colour of its own. The owner's decision of December 1 stands: nothing shrinks when pressed.
+
+| Change | Now | Was |
+| --- | --- | --- |
+| Menus and popovers | `e-menu` and `e-popover` are transitions between two states (`@starting-style` for the entrance, `transition-behavior: allow-discrete` so `display` waits for the fade): 150 ms in, 120 ms out, and closing while opening continues from where it is. | The `e-enter` keyframe on entrance; closing was instant. |
+| Dialog and drawer backdrops | `e-dialog::backdrop` and `e-drawer::backdrop` fade in with their dialog. | Appeared at once. |
+| Entrance classes | `e-enter-dialog` gives a native dialog with its own layout the dialog entrance and backdrop fade; `e-enter-fade` and `e-enter-fade--slow` fade in a plain layer or picture. They exist because a CSS module cannot name this system's keyframes. | Four dialogs in the app had no entrance. |
+| Pressed colours | New tokens `color-bg-pressed` (`neutral-200`), `color-accent-pressed` (new primitive `neutral-700` `#52524e`), `color-bg-danger-soft-pressed` (new primitive `red-100` `#f2dada`) and `color-bg-danger-pressed` (new primitive `red-900` `#701c1c`). Buttons, icon buttons, chips, segmented items, avatar buttons and menu rows take them while pressed, with no fade on the way in. | No pressed look at all once `press-scale` became 1; menu rows used `color-border` as a fill. |
+
+Contrast of the new pairs: white on `color-accent-pressed` 7.9:1; white on `color-bg-danger-pressed` 11.2:1; `color-text-danger` on `color-bg-danger-soft-pressed` 5.4:1; `color-text` on `color-bg-pressed` 13.7:1 (all in `contrast.md`).
+
+Guidance brought up to date the same day: `README.md` ("Motion") and the Motion and Button pages.

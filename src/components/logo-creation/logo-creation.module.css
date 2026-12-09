@@ -55,12 +55,16 @@
   color: var(--color-text);
   background: var(--color-bg-paper);
 }
-.primaryButton:hover:not(:disabled) {
-  background: var(--color-accent-hover);
+@media (hover: hover) and (pointer: fine) {
+  .primaryButton:hover:not(:disabled) {
+    background: var(--color-accent-hover);
+  }
 }
-.secondaryButton:hover:not(:disabled) {
-  background: var(--color-bg-canvas);
-  border-color: var(--color-border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .secondaryButton:hover:not(:disabled) {
+    background: var(--color-bg-canvas);
+    border-color: var(--color-border-strong);
+  }
 }
 .primaryButton:disabled,
 .secondaryButton:disabled {
