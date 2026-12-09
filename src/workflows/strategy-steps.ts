@@ -7,7 +7,9 @@ import type {
   PollResult,
   PreparedStrategy,
   StrategyRunDeps,
+  WatchResult,
 } from "@/server/engine/strategy-run";
+import type { LiveThoughtText } from "@/domain/thoughts";
 
 // Step functions only. Server modules load inside each step body so nothing Node-specific
 // (pg, fs, crypto, the server-only guard) enters the workflow sandbox bundle.
@@ -63,6 +65,15 @@ async function deps(): Promise<StrategyRunDeps> {
         throw error;
       }
     },
+    async saveThoughts(runId, outputKey, thoughts) {
+      try {
+        return await engineCall<boolean>("engine_save_thoughts", [runId, outputKey, JSON.stringify(thoughts)]);
+      } catch (error) {
+        // A run that already ended keeps the thoughts it has.
+        if (error instanceof Error && error.message.includes("run_not_running")) return false;
+        throw error;
+      }
+    },
   };
 }
 
@@ -112,6 +123,24 @@ export async function pollStrategyResponse(runId: string, responseId: string): P
   }
 }
 pollStrategyResponse.maxRetries = 2;
+
+/** Reads the response's live events for up to `budgetMs`, saving Embel's thoughts as they stream in. */
+export async function watchStrategyResponse(
+  runId: string,
+  responseId: string,
+  attempt: number,
+  from: { cursor: number; texts: LiveThoughtText[] },
+  budgetMs: number,
+): Promise<WatchResult> {
+  "use step";
+  const { watchStrategyAttempt } = await import("@/server/engine/strategy-run");
+  try {
+    return await watchStrategyAttempt(await deps(), runId, responseId, attempt, from, budgetMs);
+  } catch (error) {
+    throw stepFailure(error);
+  }
+}
+watchStrategyResponse.maxRetries = 2;
 
 /** Validates the finished response, saves the result or the failed attempt with its cost. */
 export async function settleStrategyResponse(

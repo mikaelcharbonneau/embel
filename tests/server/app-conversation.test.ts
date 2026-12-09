@@ -1,19 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ getProject: vi.fn(), appendProjectRevision: vi.fn(), listGenerations: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  getProject: vi.fn(),
+  appendProjectRevision: vi.fn(),
+  listGenerations: vi.fn(),
+  replyFeedback: vi.fn(),
+}));
 vi.mock("../../src/server/data/projects", () => ({
   getProject: mocks.getProject,
   appendProjectRevision: mocks.appendProjectRevision,
 }));
 vi.mock("../../src/server/engine/runs", () => ({ listGenerations: mocks.listGenerations }));
 vi.mock("../../src/server/engine/start", () => ({ resumeUnstartedRuns: vi.fn() }));
+vi.mock("../../src/server/data/reply-feedback", () => ({ replyFeedback: mocks.replyFeedback }));
 
 import { guidedMessageContext, promptProjectInput } from "../../src/domain/guided-start";
 import {
   advanceBrandTurn,
   answerBrandTurn,
   brandConversation,
+  retryBrandTurn,
   sendBrandMessage,
 } from "../../src/server/app/conversation";
 
@@ -62,6 +69,7 @@ const project = { id: PROJECT, title: "Untitled brand", current_revision: 1, con
 describe("the iPhone app's brand conversation", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.replyFeedback.mockResolvedValue(new Map());
     mocks.getProject.mockResolvedValue(project);
     mocks.listGenerations.mockResolvedValue([]);
   });
@@ -70,7 +78,17 @@ describe("the iPhone app's brand conversation", () => {
     const view = await brandConversation(auth, PROJECT);
     expect(view.items).toEqual([
       expect.objectContaining({ kind: "user", text: "A skincare studio" }),
-      { kind: "turn", id: turn.id, stage: "competitors", status: "not_started", reply: null, chosenOptionIds: null },
+      {
+        kind: "turn",
+        id: turn.id,
+        stage: "competitors",
+        status: "not_started",
+        reply: null,
+        chosenOptionIds: null,
+        thoughts: null,
+        thoughtSeconds: null,
+        feedback: null,
+      },
     ]);
     expect(view.open).toEqual({
       turnId: turn.id,
@@ -102,6 +120,7 @@ describe("the iPhone app's brand conversation", () => {
 describe("answering from the iPhone app", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.replyFeedback.mockResolvedValue(new Map());
     mocks.getProject.mockResolvedValue(project);
     mocks.listGenerations.mockResolvedValue([run("succeeded", [{ key: "result", output: { guidance: reply } }])]);
     mocks.appendProjectRevision.mockResolvedValue({});
@@ -140,6 +159,7 @@ describe("typing a reply from the iPhone app", () => {
   const answered = run("succeeded", [{ key: "result", output: { guidance: reply } }]);
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.replyFeedback.mockResolvedValue(new Map());
     mocks.getProject.mockResolvedValue(project);
     mocks.listGenerations.mockResolvedValue([answered]);
     mocks.appendProjectRevision.mockResolvedValue({});
@@ -206,6 +226,56 @@ describe("typing a reply from the iPhone app", () => {
       stage: "competitors",
       purpose: "research",
       inputRevision: 3,
+    });
+  });
+});
+
+describe("Embel's thoughts, ratings and Try again in the app", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.replyFeedback.mockResolvedValue(new Map());
+    mocks.getProject.mockResolvedValue(project);
+    mocks.replyFeedback.mockResolvedValue(new Map([[turn.id, "up"]]));
+  });
+  const finished = (status: string) => ({
+    ...run(status, [
+      { key: "thoughts.1", output: { version: 1, parts: [{ title: "Looking", text: "At rivals." }] } },
+      ...(status === "succeeded" ? [{ key: "result", output: { guidance: reply } }] : []),
+    ]),
+    createdAt: "2026-12-07T00:00:00.000Z",
+    finishedAt: "2026-12-07T00:00:09.000Z",
+  });
+
+  it("shows how Embel thought and the person's own rating", async () => {
+    mocks.listGenerations.mockResolvedValue([finished("failed")]);
+    const [, item] = (await brandConversation(auth, PROJECT)).items;
+    expect(item).toMatchObject({
+      status: "failed",
+      thoughts: [{ title: "Looking", text: "At rivals." }],
+      thoughtSeconds: 9,
+      feedback: "up",
+    });
+  });
+  it("asks the open turn again as a new turn, but not while Embel works or before it started", async () => {
+    mocks.listGenerations.mockResolvedValue([finished("failed")]);
+    mocks.getProject.mockResolvedValueOnce(project).mockResolvedValue({ ...project, current_revision: 2 });
+    await retryBrandTurn(auth, PROJECT, { turnId: turn.id, expectedRevision: 1 });
+    const [, saved] = mocks.appendProjectRevision.mock.calls[0]!;
+    const turns = saved.context.intake.guidedInterview.turns;
+    expect(turns.at(-1)).toMatchObject({ stage: "competitors", inputRevision: 2 });
+    expect(turns.at(-1).id).not.toBe(turn.id);
+
+    mocks.getProject.mockResolvedValue(project);
+    mocks.listGenerations.mockResolvedValue([finished("running")]);
+    await expect(retryBrandTurn(auth, PROJECT, { turnId: turn.id, expectedRevision: 1 })).rejects.toMatchObject({
+      code: "conflict",
+    });
+    mocks.listGenerations.mockResolvedValue([]);
+    await expect(retryBrandTurn(auth, PROJECT, { turnId: turn.id, expectedRevision: 1 })).rejects.toMatchObject({
+      code: "conflict",
+    });
+    await expect(retryBrandTurn(auth, PROJECT, { turnId: turn.id, expectedRevision: 3 })).rejects.toMatchObject({
+      code: "conflict",
     });
   });
 });

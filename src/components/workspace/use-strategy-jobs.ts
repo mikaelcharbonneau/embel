@@ -13,6 +13,7 @@ import {
   type StrategyOperation,
   type StrategyOverview,
 } from "@/domain/strategy-jobs";
+import { latestRunThoughts, thoughtSeconds, type ThoughtPart } from "@/domain/thoughts";
 import { AccountRequestError } from "./account-api";
 import { boundedAccountRequest } from "./bounded-account-request";
 import { useAccountSession, type VerifiedAccount } from "./account-session";
@@ -35,7 +36,14 @@ import {
   type StrategyEnqueueRequest,
 } from "./strategy-jobs-view";
 
-type ReadState = { identity: string; overview: StrategyOverview | null; error: string | null };
+/** Embel's thoughts for one engine run (src/domain/thoughts.ts), and how long the run took once it finished. */
+export type RunThinking = { parts: ThoughtPart[] | null; seconds: number | null; startedAt: string };
+type ReadState = {
+  identity: string;
+  overview: StrategyOverview | null;
+  error: string | null;
+  thinking?: ReadonlyMap<string, RunThinking>;
+};
 type EnqueueRequest = StrategyEnqueueRequest;
 type ActionState = StrategyAction & { identity: string };
 /** Status checks: every 3 s while a request runs, otherwise every 15 s. */
@@ -138,6 +146,16 @@ export function useStrategyJobs({
         );
         if (controller.signal.aborted || !getWorkspace()) return;
         const jobs = runs.flatMap((run) => engineStrategyJob(run, account.workspaceId, projectId) ?? []);
+        const thinking = new Map(
+          runs.map((run) => [
+            run.id,
+            {
+              parts: latestRunThoughts(run.outputs)?.parts ?? null,
+              seconds: thoughtSeconds(run.createdAt, run.finishedAt),
+              startedAt: run.createdAt,
+            },
+          ]),
+        );
         engineRuns.current = new Set(jobs.map((job) => job.id));
         // A run admitted while its workflow failed to start stays queued. Sending the same
         // request again (same key) starts it once; it never creates a second run.
@@ -165,7 +183,7 @@ export function useStrategyJobs({
         soon = overview.jobs.some(strategyJobActive);
         working.current = { identity, active: soon };
         if (epoch === mutationEpoch.current) {
-          setRead({ identity, overview, error: null });
+          setRead({ identity, overview, error: null, thinking });
           const previous = latestAction.current;
           const request = previous?.unconfirmed;
           // Confirm the saved operation only from one matching owned run;
@@ -192,6 +210,7 @@ export function useStrategyJobs({
             identity,
             overview: previous?.identity === identity ? previous.overview : null,
             error: strategyErrorMessage(error),
+            thinking: previous?.identity === identity ? previous.thinking : undefined,
           }));
         }
       }
@@ -393,5 +412,6 @@ export function useStrategyJobs({
     [account, expire, getWorkspace, identity, projectId, refresh, setAction, settle],
   );
 
-  return { overview, readError, actionError, pending, pendingLabel, view, enqueue, cancel, refresh, report };
+  const thinking = read?.identity === identity ? read.thinking : undefined;
+  return { overview, readError, actionError, pending, pendingLabel, view, enqueue, cancel, refresh, report, thinking };
 }

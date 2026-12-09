@@ -2,6 +2,13 @@ import "server-only";
 import { briefFilesForPrompt, type BriefFileNotes } from "@/domain/brief-files";
 import type { ClaimedJob, StepOutcome } from "@/domain/jobs";
 import { strategyOperationSchema, type StrategyJobInput, type StrategyOperation } from "@/domain/strategy-jobs";
+import {
+  addThoughtEvent,
+  liveThoughts,
+  thoughtsFromResponse,
+  type LiveThoughtText,
+  type RunThoughts,
+} from "@/domain/thoughts";
 import type { OpenAIResponsesTransport, ResponsesRequest } from "../ai/openai-transport";
 import { calculateStrategyCost, evaluateStrategyResponse, prepareStrategyResponse } from "../ai/strategy-response";
 import { EngineProviderError, isTerminal, responseUsage, type EngineOpenAI } from "./openai";
@@ -25,6 +32,8 @@ export type StrategyRunDeps = {
     responseId: string | null,
     costMicrousd: number,
   ): Promise<boolean>;
+  /** Saves (or replaces) a run's thoughts at no cost: `engine_save_thoughts`. */
+  saveThoughts(runId: string, outputKey: string, thoughts: RunThoughts): Promise<boolean>;
 };
 
 /** A known, permanent reason the run can't continue. Its code becomes the run's error code. */
@@ -156,9 +165,12 @@ export async function createStrategyAttempt(
   attempt: number,
   correction: Correction | null,
 ) {
+  // Live: created streamable, so Embel's thoughts can be read while it works (docs/chat-feedback.md). The call
+  // still returns once the response has its id, and the result is still looked up by that id.
   const response = await openai.create(
     attemptRequest(prepared, correction),
     attempt === 1 ? prepared.requestKey : `${prepared.requestKey}:${attempt}`,
+    { live: true },
   );
   return { responseId: response.id };
 }
@@ -192,6 +204,10 @@ export async function settleStrategyAttempt(
   const { operation, input, job } = readStrategyRun(run);
   const response = await deps.openai.retrieve(responseId);
   if (!isTerminal(response.status)) throw new EngineProviderError("retry", null);
+  // Embel's thoughts for this attempt, shown in the conversation's thinking panel. Their tokens are
+  // part of the reply's usage, recorded with the result or attempt below, so they are saved at no cost.
+  const thoughts = thoughtsFromResponse(response.body);
+  if (thoughts) await deps.saveThoughts(run.id, `thoughts.${attempt}`, thoughts);
   const outcome: StepOutcome = evaluateStrategyResponse({
     job,
     operation,
@@ -238,4 +254,82 @@ export async function stopStrategyAttempt(
   return code === "provider_timeout"
     ? { state: "failed", code, correctable: false, previousText: null }
     : { state: "stopped", code };
+}
+
+/** What a watch over a response's live events found. `cursor` and `texts` carry over to the next watch. */
+export type WatchResult =
+  | { state: "terminal" }
+  | { state: "stop"; code: string }
+  | { state: "pending"; cursor: number; texts: LiveThoughtText[] }
+  /** The events could not be read (an older response, or OpenAI refused): follow the response by polling. */
+  | { state: "unavailable" };
+
+const TERMINAL_EVENTS = new Set(["response.completed", "response.failed", "response.incomplete", "response.cancelled"]);
+/** How often thoughts are saved while they stream in, and how often a watch checks for Stop. */
+const SAVE_EVERY_MS = 1_000;
+const CHECK_EVERY_MS = 4_000;
+
+/**
+ * Reads the response's events for at most `budgetMs`, saving Embel's thoughts as they come (about once a second)
+ * and checking for Stop as often as polling does. Reading changes nothing at OpenAI; the result is still read by
+ * id once the response ends.
+ */
+export async function watchStrategyAttempt(
+  deps: StrategyRunDeps,
+  runId: string,
+  responseId: string,
+  attempt: number,
+  from: { cursor: number; texts: LiveThoughtText[] },
+  budgetMs: number,
+): Promise<WatchResult> {
+  const stopNow = stopCode(runStopDecision(await deps.check(runId)));
+  if (stopNow) return { state: "stop", code: stopNow };
+  if (!deps.openai.events) return { state: "unavailable" };
+  const texts = from.texts.map((text) => ({ ...text }));
+  let cursor = from.cursor;
+  let changed = false;
+  let savedAt = Date.now();
+  let checkedAt = Date.now();
+  const ended: { outcome: WatchResult | null } = { outcome: null };
+  const save = async () => {
+    const thoughts = liveThoughts(texts);
+    if (changed && thoughts) await deps.saveThoughts(runId, `thoughts.${attempt}`, thoughts);
+    changed = false;
+    savedAt = Date.now();
+  };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), budgetMs);
+  try {
+    await deps.openai.events(
+      responseId,
+      cursor,
+      async (event) => {
+        if (event.sequenceNumber > cursor) cursor = event.sequenceNumber;
+        if (addThoughtEvent(texts, event)) changed = true;
+        if (TERMINAL_EVENTS.has(event.type)) {
+          ended.outcome = { state: "terminal" };
+          return false;
+        }
+        const now = Date.now();
+        if (changed && now - savedAt >= SAVE_EVERY_MS) await save();
+        if (now - checkedAt >= CHECK_EVERY_MS) {
+          checkedAt = now;
+          const code = stopCode(runStopDecision(await deps.check(runId)));
+          if (code) {
+            ended.outcome = { state: "stop", code };
+            return false;
+          }
+        }
+      },
+      controller.signal,
+    );
+  } catch {
+    // Nothing new read: this response can't be watched (now). Otherwise the next watch resumes after `cursor`.
+    if (!controller.signal.aborted && cursor === from.cursor) return { state: "unavailable" };
+  } finally {
+    clearTimeout(timer);
+  }
+  await save();
+  // The stream ended without a final event (OpenAI closed it): the next watch, or a lookup, settles it.
+  return ended.outcome ?? { state: "pending", cursor, texts };
 }

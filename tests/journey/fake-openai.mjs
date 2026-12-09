@@ -3,8 +3,11 @@
 // browser journey test (tests/journey). It answers every engine kind with valid,
 // schema-correct output so each step of the journey completes, for free:
 // - POST /v1/responses/input_tokens            token count
-// - POST /v1/responses                         background create (queued)
+// - POST /v1/responses                         background create (queued); with stream:true, its
+//                                              first event (response.created) as server-sent events
 // - GET  /v1/responses/:id                     in_progress, then completed
+// - GET  /v1/responses/:id?stream=true         a Strategy response's events after starting_after:
+//                                              two thought summaries, then its final event
 // - POST /v1/responses/:id/cancel              cancelled
 // - POST /v1/images/generations | /edits       one 1024 x 1024 PNG
 // - GET  /__health, GET /__stats               readiness and what was served
@@ -292,6 +295,7 @@ function completedBody(entry) {
       },
     });
   }
+  if (kind.startsWith("strategy.")) output.unshift(...THOUGHTS.map((text, index) => reasoningItem(entry, index, text)));
   output.push({
     type: "message",
     id: `msg_${entry.id}`,
@@ -311,6 +315,36 @@ function completedBody(entry) {
     },
   };
 }
+/** Embel's thoughts on a Strategy reply: reasoning summaries, as OpenAI writes them with `reasoning.summary`. */
+const THOUGHTS = [
+  "**Reading the brief**\n\nFake provider thought one.",
+  "**Comparing options**\n\nFake provider thought two.",
+];
+const reasoningItem = (entry, index, text) => ({
+  type: "reasoning",
+  id: `rs_${entry.id}_${index}`,
+  summary: [{ type: "summary_text", text }],
+});
+/** A response's events as OpenAI streams them: created, the thoughts (one delta each), then the end. */
+function streamEvents(entry) {
+  const events = [{ type: "response.created", response: envelope(entry, "queued") }];
+  if (entry.kind.startsWith("strategy."))
+    THOUGHTS.forEach((text, index) =>
+      events.push({
+        type: "response.reasoning_summary_text.delta",
+        item_id: `rs_${entry.id}_${index}`,
+        output_index: index,
+        summary_index: 0,
+        delta: text,
+      }),
+    );
+  return events.map((event, index) => ({ ...event, sequence_number: index }));
+}
+function sse(res, events) {
+  res.writeHead(200, { "content-type": "text/event-stream", "x-request-id": `req_fake_${++sequence}` });
+  for (const event of events) res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+}
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function envelope(entry, status) {
   return {
     id: entry.id,
@@ -421,6 +455,10 @@ const server = createServer(async (req, res) => {
       responses.set(entry.id, entry);
       count(entry.kind);
       if (entry.kind !== "brief.files" && sawAttachedFiles(request)) count(`${entry.kind}+attachedFiles`);
+      if (request.stream === true) {
+        sse(res, streamEvents(entry).slice(0, 1));
+        return res.end();
+      }
       return json(res, 200, envelope(entry, "queued"));
     }
     const match = /^\/v1\/responses\/(resp_[A-Za-z0-9_-]+)(\/cancel)?$/u.exec(path);
@@ -433,6 +471,30 @@ const server = createServer(async (req, res) => {
           stats.cancelled++;
         }
         return json(res, 200, entry.final);
+      }
+      if (req.method === "GET" && url.searchParams.get("stream") === "true") {
+        if (entry.request.stream !== true)
+          return json(res, 400, { error: { message: "Response was not created with stream=true" } });
+        const after = Number(url.searchParams.get("starting_after") ?? "-1");
+        const events = streamEvents(entry);
+        sse(
+          res,
+          events.filter((event) => event.sequence_number > after),
+        );
+        // Stays open while the response works, as OpenAI's stream does, then ends with it.
+        while (current(entry).status === "in_progress" && !res.destroyed) await pause(100);
+        const final = current(entry);
+        const type =
+          final.status === "completed"
+            ? "response.completed"
+            : final.status === "cancelled"
+              ? "response.cancelled"
+              : "response.failed";
+        if (!res.destroyed)
+          res.write(
+            `event: ${type}\ndata: ${JSON.stringify({ type, sequence_number: events.length, response: final })}\n\n`,
+          );
+        return res.end();
       }
       if (req.method === "GET") return json(res, 200, current(entry));
     }

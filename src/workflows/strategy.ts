@@ -1,6 +1,7 @@
 import { getWorkflowMetadata, sleep } from "workflow";
 import { runStopDecision } from "../server/engine/stop-check";
 import type { BriefFileNotes } from "../domain/brief-files";
+import type { LiveThoughtText } from "../domain/thoughts";
 import { pollFileReading, settleFileReading, startFileReading, stopFileReading } from "./brief-files-steps";
 import { checkRun, claimRun, finishRun, type ClaimedRun } from "./engine-steps";
 import {
@@ -9,6 +10,7 @@ import {
   prepareStrategy,
   settleStrategyResponse,
   stopStrategyResponse,
+  watchStrategyResponse,
 } from "./strategy-steps";
 
 /** One paid attempt, plus one corrective re-prompt when the reply was unusable. */
@@ -48,9 +50,29 @@ export async function strategyGeneration(runId: string) {
   }
 }
 
-/** Sleeps and polls until the response finishes, the run is stopped, or time runs out. */
+/** Each watch over the live events lasts at most 50 s; together at most 10 minutes, as polling. */
+const WATCH_BUDGET_MS = 50_000;
+const MAX_WATCHES = 12;
+
+/** Follows the response through its live events, saving Embel's thoughts as they come; falls back to polling when
+ * the events can't be read. Either way the result is read by id once the response ends. */
 async function followResponse(run: ClaimedRun, responseId: string, attempt: number) {
-  for (const seconds of POLL_DELAYS) {
+  let from: { cursor: number; texts: LiveThoughtText[] } = { cursor: -1, texts: [] };
+  for (let watch = 0; watch < MAX_WATCHES; watch++) {
+    const watched = await watchStrategyResponse(run.id, responseId, attempt, from, WATCH_BUDGET_MS);
+    if (watched.state === "terminal") return settleStrategyResponse(run, responseId, attempt);
+    if (watched.state === "stop") return stopStrategyResponse(run, responseId, attempt, watched.code);
+    // Events that can't be read, or a stream that ends with nothing new: follow by polling for the time left.
+    if (watched.state === "unavailable" || watched.cursor === from.cursor)
+      return pollResponse(run, responseId, attempt, POLL_DELAYS.length - watch * 10);
+    from = { cursor: watched.cursor, texts: watched.texts };
+  }
+  return stopStrategyResponse(run, responseId, attempt, "provider_timeout");
+}
+
+/** Sleeps and polls until the response finishes, the run is stopped, or time runs out. */
+async function pollResponse(run: ClaimedRun, responseId: string, attempt: number, polls = POLL_DELAYS.length) {
+  for (const seconds of POLL_DELAYS.slice(0, Math.max(1, polls))) {
     await sleep(`${seconds}s`);
     const polled = await pollStrategyResponse(run.id, responseId);
     if (polled.state === "terminal") return settleStrategyResponse(run, responseId, attempt);

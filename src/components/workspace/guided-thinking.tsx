@@ -2,16 +2,15 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Spinner } from "@/components/ui/button";
+import { ShimmerText } from "./chat-motion";
 import { Workspace } from "./workspace-layout";
 import { WorkspaceReplyBox } from "./workspace-reply";
 
-/** Embel is composing a reply: a spinner beside one plain sentence. Stopping is in the reply box. */
+/** Embel is composing a reply: one plain sentence that shimmers while it works. Stopping is in the reply box. */
 export function GuidedThinking({ label = "Thinking…", action }: { label?: string; action?: ReactNode }) {
   return (
     <div className="e-thinking" role="status" aria-label={label === "Thinking…" ? "Embel is thinking" : label}>
-      <Spinner />
-      <span>{label}</span>
+      <ShimmerText>{label}</ShimmerText>
       {action}
     </div>
   );

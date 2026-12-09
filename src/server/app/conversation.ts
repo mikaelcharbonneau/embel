@@ -5,13 +5,16 @@ import {
   guidedReplySchema,
   guidedTurnOperation,
   parseGuidedInterview,
+  retryGuidedTurn,
   type GuidedReply,
   type GuidedTurn,
 } from "@/domain/guided-interview";
+import { latestRunThoughts, thoughtSeconds, type ThoughtPart } from "@/domain/thoughts";
 import { advanceAfterReply, chooseGuidedOptions, guidedMessageContext } from "@/domain/guided-start";
 import type { AuthenticatedContext } from "@/server/auth/context";
 import { appendProjectRevision, getProject } from "@/server/data/projects";
 import { listGenerations } from "@/server/engine/runs";
+import { replyFeedback } from "@/server/data/reply-feedback";
 import { resumeUnstartedRuns } from "@/server/engine/start";
 import { ApiError } from "@/server/http/errors";
 
@@ -45,6 +48,12 @@ type Item =
       reply: GuidedReply | null;
       /** The options the person chose under this turn, once they answered it. */
       chosenOptionIds: string[] | null;
+      /** Embel's thoughts for this turn (summaries of its reasoning, plain text), once its run saved them. */
+      thoughts: ThoughtPart[] | null;
+      /** How long Embel worked on this turn, in whole seconds, once its run finished. */
+      thoughtSeconds: number | null;
+      /** This person's rating of the reply: "up", "down" or null. */
+      feedback: "up" | "down" | null;
     };
 
 export async function brandConversation(auth: AuthenticatedContext, projectId: string) {
@@ -52,6 +61,7 @@ export async function brandConversation(auth: AuthenticatedContext, projectId: s
   // As the website's status route does, reading also starts a run that was admitted but never started.
   const runs = await listGenerations(auth, project.id, { step: "strategy" }, (rows) => resumeUnstartedRuns(auth, rows));
   const state = parseGuidedInterview(project.context);
+  const ratings = await replyFeedback(auth, project.id);
   const messages = (project.context.intake.conversation ?? []).filter((event) => event.kind === "user_message");
   const items: Item[] = [];
   let cursor = -1;
@@ -77,6 +87,9 @@ export async function brandConversation(auth: AuthenticatedContext, projectId: s
             : "failed",
       reply,
       chosenOptionIds: state?.answers.find((answer) => answer.turnId === turn.id)?.optionIds ?? null,
+      thoughts: run ? (latestRunThoughts(run.outputs)?.parts ?? null) : null,
+      thoughtSeconds: run ? thoughtSeconds(run.createdAt, run.finishedAt) : null,
+      feedback: ratings.get(turn.id) ?? null,
     });
   }
   user(messages.length);
@@ -208,5 +221,32 @@ export async function advanceBrandTurn(
   }
   if (context)
     await appendProjectRevision(auth, { projectId: project.id, expectedRevision: project.current_revision, context });
+  return brandConversation(auth, project.id);
+}
+
+export const retrySchema = z.strictObject({ turnId: z.uuid(), expectedRevision: z.number().int().positive() });
+
+/** "Try again": asks Embel again for the open turn, after its reply or after its run failed, as the website's Try
+ * again does. Saves the new turn only; the app then asks Embel for it (one credit, like any reply). */
+export async function retryBrandTurn(
+  auth: AuthenticatedContext,
+  projectId: string,
+  input: z.infer<typeof retrySchema>,
+) {
+  const project = await getProject(auth, projectId);
+  if (project.current_revision !== input.expectedRevision) throw new ApiError("conflict");
+  const turn = guidedOpenTurn(parseGuidedInterview(project.context));
+  if (turn?.id !== input.turnId) throw new ApiError("conflict");
+  const runs = await listGenerations(auth, project.id, { kind: guidedTurnOperation(turn) });
+  const run = turnRun(runs, turn);
+  // A run still working is not asked again; neither is one Embel never started.
+  if (!run || run.status === "queued" || run.status === "running") throw new ApiError("conflict");
+  let context;
+  try {
+    context = retryGuidedTurn(project.context, turn, project.current_revision + 1);
+  } catch {
+    throw new ApiError("invalid_input");
+  }
+  await appendProjectRevision(auth, { projectId: project.id, expectedRevision: project.current_revision, context });
   return brandConversation(auth, project.id);
 }

@@ -68,6 +68,8 @@ the document.
 
 ## iPhone app
 
+- [chat-feedback.md](chat-feedback.md): the brand conversation's AI-chat behaviour (thinking panel with
+  Embel's thoughts, shimmer, motion and scrolling, word reveal, copy, Try again, reply feedback).
 - [iphone-app-access.md](iphone-app-access.md): how the native iPhone app (repository `embel-ios`) signs in to
   this app's API with a Bearer token, and the bot-check decision for its AI requests.
 

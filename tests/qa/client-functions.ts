@@ -261,4 +261,7 @@ export const userFunctions = new Set([
   "public.create_style(uuid, uuid)",
   "public.save_style_changes(uuid, bigint, jsonb)",
   "public.delete_style(uuid)",
+  // 20261209120000_chat_feedback_and_thoughts: a member rates a reply of one of the workspace's
+  // brands (fluid_private.is_member; anyone else gets not_found). Only the caller's own rating.
+  "public.set_reply_feedback(uuid, uuid, text)",
 ]);

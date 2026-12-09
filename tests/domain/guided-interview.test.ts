@@ -9,6 +9,7 @@ import {
   guidedTurnOperation,
   initializeGuidedInterview,
   parseGuidedInterview,
+  retryGuidedTurn,
   revisitGuidedStage,
   skipGuidedSlogan,
   type GuidedReply,
@@ -61,6 +62,18 @@ function choices(): Extract<GuidedReply, { kind: "choices" }> {
 }
 
 describe("pure guided interview decisions", () => {
+  it("asks the open turn again as a new turn, and only the open turn", () => {
+    const retried = retryGuidedTurn(initial(), turn, 2);
+    const open = guidedOpenTurn(parseGuidedInterview(retried))!;
+    expect(open).toMatchObject({
+      stage: "competitors",
+      purpose: "research",
+      inputRevision: 2,
+      userMessageId: "prompt",
+    });
+    expect(open.id).not.toBe(turn.id);
+    expect(() => retryGuidedTurn(retried, turn, 3)).toThrow("Only the open turn can be asked again");
+  });
   it("keeps older contexts readable and does not invent conversation or approvals when initializing", () => {
     expect(parseGuidedInterview(context)).toBeNull();
     const before = structuredClone(context);

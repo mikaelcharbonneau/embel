@@ -198,6 +198,14 @@ export function appendGuidedTurn(context: ContextSnapshot, turn: GuidedTurn): Co
   });
 }
 
+/** Asks Embel again for the open turn ("Try again" under its reply, or after a failed reply): the same turn under a
+ * new id at the next revision, so a new run answers it. The earlier reply stays in the conversation. */
+export function retryGuidedTurn(context: ContextSnapshot, turn: GuidedTurn, inputRevision: number): ContextSnapshot {
+  if (guidedOpenTurn(parseGuidedInterview(contextSnapshotSchema.parse(context)))?.id !== turn.id)
+    throw new Error("Only the open turn can be asked again");
+  return appendGuidedTurn(context, { ...turn, id: crypto.randomUUID(), inputRevision });
+}
+
 export function guidedTurnOperation(turn: GuidedTurn): "strategy.reformulate" | `strategy.${GuidedStage}` {
   return turn.purpose === "message" ? "strategy.reformulate" : `strategy.${turn.stage}`;
 }

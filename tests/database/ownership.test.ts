@@ -76,6 +76,8 @@ const reviewedEngineTables = [
   ["credit_entries", true],
   ["generation_runs", true],
   ["generation_outputs", true],
+  // 20261209120000: each person reads their own reply ratings; set_reply_feedback writes them.
+  ["reply_feedback", true],
 ] as const;
 // 20261208150000_custom_styles: members read their workspace's styles and boards; every write
 // goes through the style functions.

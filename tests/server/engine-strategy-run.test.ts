@@ -20,6 +20,7 @@ import {
   settleStrategyAttempt,
   stopStrategyAttempt,
   StrategyRunError,
+  watchStrategyAttempt,
   type ClaimedStrategyRun,
   type StrategyRunDeps,
 } from "../../src/server/engine/strategy-run";
@@ -153,7 +154,8 @@ function deps(
   },
 ) {
   const save = vi.fn<StrategyRunDeps["save"]>(async () => true);
-  return { openai: provider, check: vi.fn(async () => check), save } satisfies StrategyRunDeps;
+  const saveThoughts = vi.fn<StrategyRunDeps["saveThoughts"]>(async () => true);
+  return { openai: provider, check: vi.fn(async () => check), save, saveThoughts } satisfies StrategyRunDeps;
 }
 
 describe("reading a Strategy run's frozen input", () => {
@@ -215,7 +217,7 @@ describe("preparing and creating a background response", () => {
     const prepared = await prepareStrategyAttempt(claimed(), provider);
     await createStrategyAttempt(provider, prepared, 1, null);
     await createStrategyAttempt(provider, prepared, 2, { code: "provider_invalid_output", previousText: "{not json" });
-    expect(provider.create.mock.calls[0]).toEqual([prepared.request, prepared.requestKey]);
+    expect(provider.create.mock.calls[0]).toEqual([prepared.request, prepared.requestKey, { live: true }]);
     const [second, key] = provider.create.mock.calls[1]!;
     expect(key).toBe(`${prepared.requestKey}:2`);
     expect(second.input).toEqual([
@@ -334,6 +336,76 @@ describe("polling, settling and stopping", () => {
   });
 });
 
+describe("watching Embel think", () => {
+  const event = (sequenceNumber: number, type: string, data: Record<string, unknown> = {}) => ({
+    type,
+    sequenceNumber,
+    data: { type, sequence_number: sequenceNumber, ...data },
+  });
+  const delta = (n: number, text: string) =>
+    event(n, "response.reasoning_summary_text.delta", { item_id: "rs_1", summary_index: 0, delta: text });
+  const streaming = (events: ReturnType<typeof event>[], fail?: Error) =>
+    vi.fn<NonNullable<EngineOpenAI["events"]>>(async (_id, after, onEvent) => {
+      for (const item of events) if (item.sequenceNumber > after && (await onEvent(item)) === false) return;
+      if (fail) throw fail;
+    });
+
+  it("saves the thoughts it reads and ends with the response", async () => {
+    const events = streaming([delta(3, "**Plan**\nCompare"), delta(4, " rivals."), event(5, "response.completed")]);
+    const run = deps(openai({ events }));
+    expect(await watchStrategyAttempt(run, runId, "resp_synthetic_engine", 2, { cursor: 2, texts: [] }, 5_000)).toEqual(
+      { state: "terminal" },
+    );
+    expect(events.mock.calls[0]!.slice(0, 2)).toEqual(["resp_synthetic_engine", 2]);
+    expect(run.saveThoughts).toHaveBeenLastCalledWith(runId, "thoughts.2", {
+      version: 1,
+      parts: [{ title: "Plan", text: "Compare rivals." }],
+    });
+  });
+  it("hands its place to the next watch when the stream closes early", async () => {
+    const run = deps(openai({ events: streaming([delta(1, "Thinking")]) }));
+    expect(await watchStrategyAttempt(run, runId, "resp_synthetic_engine", 1, { cursor: 0, texts: [] }, 5_000)).toEqual(
+      { state: "pending", cursor: 1, texts: [{ key: "rs_1:0", text: "Thinking" }] },
+    );
+    // A failure after reading something is a dropped stream, not an unreadable response.
+    const dropped = deps(openai({ events: streaming([delta(2, " more")], new Error("reset")) }));
+    expect(
+      await watchStrategyAttempt(
+        dropped,
+        runId,
+        "resp_synthetic_engine",
+        1,
+        { cursor: 1, texts: [{ key: "rs_1:0", text: "Thinking" }] },
+        5_000,
+      ),
+    ).toEqual({ state: "pending", cursor: 2, texts: [{ key: "rs_1:0", text: "Thinking more" }] });
+  });
+  it("falls back to polling when the events can't be read", async () => {
+    const refused = deps(openai({ events: streaming([], new EngineProviderError("rejected", 400)) }));
+    expect(
+      await watchStrategyAttempt(refused, runId, "resp_synthetic_engine", 1, { cursor: 0, texts: [] }, 5_000),
+    ).toEqual({ state: "unavailable" });
+    expect(refused.saveThoughts).not.toHaveBeenCalled();
+    expect(
+      await watchStrategyAttempt(deps(openai()), runId, "resp_synthetic_engine", 1, { cursor: 0, texts: [] }, 5_000),
+    ).toEqual({ state: "unavailable" });
+  });
+  it("stops before reading when the run was cancelled", async () => {
+    const events = streaming([]);
+    expect(
+      await watchStrategyAttempt(
+        deps(openai({ events }), { status: "running", cancelRequested: true, paused: false }),
+        runId,
+        "resp_synthetic_engine",
+        1,
+        { cursor: 0, texts: [] },
+        5_000,
+      ),
+    ).toEqual({ state: "stop", code: "cancelled" });
+    expect(events).not.toHaveBeenCalled();
+  });
+});
+
 describe("OpenAI background helper", () => {
   const reply = (status: number, body: unknown = {}, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
@@ -362,6 +434,63 @@ describe("OpenAI background helper", () => {
       stream: false,
     });
     expect(init.redirect).toBe("error");
+  });
+  it("creates a live response, reads only until it has its id, and resumes its events by sequence", async () => {
+    const stream = (...events: unknown[]) =>
+      new Response(events.map((item) => `event: x\ndata: ${JSON.stringify(item)}\n\n`).join(""), {
+        status: 200,
+        headers: { "content-type": "text/event-stream", "x-request-id": "req_live" },
+      });
+    const created = vi.fn(async () =>
+      stream(
+        { type: "response.created", sequence_number: 0, response: { id: "resp_live", status: "queued" } },
+        { type: "response.in_progress", sequence_number: 1 },
+      ),
+    );
+    expect(await client(created as never).create({ model: "gpt-6.1-sol" }, "key-2", { live: true })).toMatchObject({
+      id: "resp_live",
+      status: "queued",
+      requestId: "req_live",
+    });
+    const [, init] = created.mock.calls[0]! as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ background: true, store: false, stream: true });
+    expect(new Headers(init.headers).get("x-client-request-id")).toBe("key-2");
+    // Accepted, but no id: the one outcome that must never be re-sent.
+    expect(
+      await failure(() =>
+        client(vi.fn(async () => stream({ type: "error" })) as never).create({}, "k", { live: true }),
+      ),
+    ).toMatchObject({ disposition: "uncertain" });
+    expect(
+      await failure(() => client(vi.fn(async () => reply(429)) as never).create({}, "k", { live: true })),
+    ).toMatchObject({ disposition: "retry" });
+
+    const read = vi.fn(async () =>
+      stream(
+        { type: "response.reasoning_summary_text.delta", sequence_number: 8, delta: "Hi" },
+        { type: "response.completed", sequence_number: 9 },
+        { type: "never.read", sequence_number: 10 },
+      ),
+    );
+    const seen: number[] = [];
+    await client(read as never).events!(
+      "resp_live",
+      7,
+      (item) => {
+        seen.push(item.sequenceNumber);
+        return item.type !== "response.completed";
+      },
+      new AbortController().signal,
+    );
+    expect(seen).toEqual([8, 9]);
+    expect((read.mock.calls[0]! as unknown as [string])[0]).toBe(
+      "https://api.openai.com/v1/responses/resp_live?stream=true&starting_after=7",
+    );
+    expect(
+      await failure(() =>
+        client(vi.fn(async () => reply(400)) as never).events!("resp_live", 0, () => {}, new AbortController().signal),
+      ),
+    ).toMatchObject({ disposition: "rejected" });
   });
   it("retries 429 and 5xx, never re-sends an uncertain create, and refuses other 4xx", async () => {
     expect(
