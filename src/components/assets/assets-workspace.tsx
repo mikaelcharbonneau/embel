@@ -16,6 +16,7 @@ import { assetTitle, groupLibrary, type LibraryEntry } from "./asset-labels";
 import { AssetDetailDialog } from "./asset-detail";
 import { AssetPreview } from "./asset-preview";
 import { useAssetLibrary } from "./use-asset-library";
+import { counted } from "@/components/ui/text";
 
 type Tab = AssetLibraryQuery["tab"];
 const tabs: { id: Tab; label: string }[] = [
@@ -305,7 +306,11 @@ function OwnedAssetLibrary({ account }: { account: VerifiedAccount }) {
                   aria-labelledby={`library-brand-${brand.project.id}`}
                 >
                   <div className="library-brand__head">
-                    <h2 className="library-brand__title" id={`library-brand-${brand.project.id}`}>
+                    <h2
+                      className="library-brand__title"
+                      id={`library-brand-${brand.project.id}`}
+                      title={brand.project.title}
+                    >
                       {brand.project.title}
                     </h2>
                     <Link className="e-link e-link--standalone" href={`/brands/account/${brand.project.id}`}>
@@ -387,8 +392,8 @@ function OwnedAssetLibrary({ account }: { account: VerifiedAccount }) {
             <span className="e-sr">
               {library.page
                 ? needle
-                  ? `${visibleCount} matches in ${items.length} loaded assets`
-                  : `${items.length} assets loaded`
+                  ? `${counted(visibleCount, "match", "matches")} in ${counted(items.length, "loaded asset", "loaded assets")}`
+                  : `${counted(items.length, "asset", "assets")} loaded`
                 : library.status === "loading"
                   ? "Matching asset count pending."
                   : "Matching asset count unavailable."}

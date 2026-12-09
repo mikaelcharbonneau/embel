@@ -6,9 +6,10 @@ import { NoCreditsNote } from "@/components/logo-creation/credits-in-place";
 import type { ProjectNameEntry } from "@/domain/project-naming";
 import { NAMING_RUN_TARGET } from "@/domain/naming-generation";
 import type { NamingFeed } from "./use-naming-feed";
-import { nameStyle, nameStylesById, nameStyleVars, useNameFontClasses } from "./name-style";
+import { nameIsLong, nameStyle, nameStylesById, nameStyleVars, useNameFontClasses } from "./name-style";
 import styles from "./naming-chat.module.css";
 import tiles from "./name-style.module.css";
+import { counted } from "@/components/ui/text";
 
 /** Names shown at once; "Show 40 more names" reveals the next ones. The engine writes 100 names a run. */
 export const NAMES_PAGE = 40;
@@ -94,7 +95,7 @@ export function NamingFeedResults({
           <p>No saved names yet.</p>
           <div>
             <Button size="sm" onClick={() => setOnlySaved(false)}>
-              Show all {entries.length} names
+              Show {entries.length === 1 ? "the 1 name" : `all ${entries.length} names`}
             </Button>
           </div>
         </div>
@@ -155,7 +156,7 @@ export function NamingFeedResults({
         )}
         {hidden > 0 && (
           <Button icon="chevron-down" onClick={() => setLimit((value) => value + NAMES_PAGE)}>
-            Show {Math.min(NAMES_PAGE, hidden)} more names
+            Show {counted(Math.min(NAMES_PAGE, hidden), "more name", "more names")}
           </Button>
         )}
       </div>
@@ -189,16 +190,19 @@ function NameCard({
 }) {
   const { candidate, retention } = entry;
   const style = nameStyle(styleKey, candidate.value);
+  // A name too long for its tile shows its first lines; the whole name is in the tooltip and in its details.
+  const long = nameIsLong(style, candidate.value);
   return (
     <div
       id={`project-name-${candidate.id}`}
       className={`${tiles.surface} ${tiles.tile}`}
       style={nameStyleVars(style, candidate.value, "tile")}
       data-name-style={style.key}
+      data-name-long={long || undefined}
       data-selected={selected || undefined}
       data-favorite={retention.favorite || undefined}
     >
-      <label className={tiles.hit}>
+      <label className={tiles.hit} title={long ? candidate.value : undefined}>
         <input
           type="radio"
           className={tiles.radio}

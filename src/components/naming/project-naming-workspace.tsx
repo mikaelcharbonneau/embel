@@ -162,9 +162,14 @@ function AccountProjectNaming({
     });
   custom.items.forEach(keep);
   feed.entries.forEach((row) => keep(row.entry));
-  const names = [...lookup.values()].sort(createdOrder);
-  // One style per name for the tiles, the details and the chosen-name report.
-  const styleKeys = nameStylesById(names);
+  const created = [...lookup.values()].sort(createdOrder);
+  // One style per name for the tiles, the details and the chosen-name report, dealt in the order the names were
+  // made, so a name keeps its style when another is added.
+  const styleKeys = nameStylesById(created);
+  // Your own names are shown first: added after a hundred written ones, one used to land at the very end, behind
+  // "Show more names", so adding a name looked like nothing had happened.
+  const own = (entry: ProjectNameEntry) => !["brainstorm", "generated"].includes(entry.candidate.origin.kind);
+  const names = [...created.filter(own), ...created.filter((entry) => !own(entry))];
   const strategyKey = namingStrategyKey(project.context);
   const run = feed.state?.feed?.run ?? null;
   // Generation has started once; your own names alone do not count, so the last answer still starts it.

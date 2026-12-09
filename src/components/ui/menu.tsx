@@ -201,7 +201,7 @@ export function Menu({
                   }}
                 >
                   {item.icon ? <Icon name={item.icon} size="sm" /> : null}
-                  {item.label}
+                  <span className="e-menu__text">{item.label}</span>
                 </Link>
               );
             if (item.kind === "choice")
@@ -213,9 +213,11 @@ export function Menu({
                   aria-checked={item.checked}
                   tabIndex={-1}
                   className="e-menu__item"
+                  // A choice is somebody's own text (a workspace name): when the row cuts it, the tooltip has it all.
+                  title={item.label}
                   onClick={() => choose(item.onSelect)}
                 >
-                  {item.label}
+                  <span className="e-menu__text">{item.label}</span>
                   <Icon name="check" size="sm" className="e-menu__check" />
                 </button>
               );
@@ -232,7 +234,7 @@ export function Menu({
                 }}
               >
                 {item.icon ? <Icon name={item.icon} size="sm" /> : null}
-                {item.label}
+                <span className="e-menu__text">{item.label}</span>
               </button>
             );
           })}

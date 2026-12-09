@@ -42,6 +42,9 @@ published version 1794614133-df61 differs from them in these ways:
   `components/bundle.css` menus and popovers are transitions that also close, backdrops fade in, the
   classes `e-enter-dialog` and `e-enter-fade` exist, and a "Pressed" block gives controls their
   pressed colour. The measure and the empty-state text are in `em` (same day, "widths in em").
+- December 9 (`changelog.md`, "long text"): in `components/bundle.css`, `body` breaks a word longer than
+  its line, `e-stack` and `e-menu` are one column that may be narrower than its widest child, and menu
+  rows end in an ellipsis (`e-menu__text`).
 - The published live previews and validation screens still show the November look.
 
 Do not refresh this copy from the published system until the published system carries these changes:

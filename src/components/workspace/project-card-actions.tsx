@@ -10,6 +10,7 @@ import { useAccountSession, type VerifiedAccount } from "./account-session";
 import { useProjectDeletion, type LifecycleProject, type ProjectDeletionAction } from "./project-deletion-client";
 import { ProjectRenameDialog } from "./project-rename-dialog";
 import "@/styles/project-card-actions.css";
+import { shortened } from "@/components/ui/text";
 
 /** The card's options menu (Rename, Delete) for an active project, or its Restore button once deleted. Each opens a
  * small dialog that stays open while the change runs and shows any failure with its recovery inside it. */
@@ -175,7 +176,7 @@ export function ProjectCardActions({
           size="sm"
           title={
             <>
-              {action === "delete" ? "Delete" : "Restore"} “{name}”{action === "delete" ? "?" : ""}
+              {action === "delete" ? "Delete" : "Restore"} “{shortened(name)}”{action === "delete" ? "?" : ""}
             </>
           }
           description={

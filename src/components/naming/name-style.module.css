@@ -29,6 +29,17 @@
   word-break: normal;
   hyphens: manual;
 }
+/* A name too long to fit at a readable size (nameIsLong): its type stops shrinking, so a word longer than the line
+   breaks, and a tile shows the first three lines. The tooltip and the name's details hold all of it. */
+[data-name-long] .word {
+  overflow-wrap: anywhere;
+}
+.tile[data-name-long] .word {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
 
 /* The chosen name as a chip in the conversation. */
 .chip {

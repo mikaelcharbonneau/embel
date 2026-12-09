@@ -17,6 +17,7 @@ import { ProjectCard, ProjectCardSkeletons } from "./project-card";
 import { readViewFromAddress, writeViewToAddress } from "./address-view";
 import { SignedOutEmptyState } from "./signed-out-empty-state";
 import "@/styles/projects.css";
+import { shortened } from "@/components/ui/text";
 
 type Sort = "created" | "alphabetical";
 const sorts: { value: Sort; label: string }[] = [
@@ -166,7 +167,7 @@ function ProjectsLibrary({ account, state }: { account: VerifiedAccount; state: 
             </>
           }
         >
-          “{notice.project.title}” {notice.action === "delete" ? "moved to Deleted projects." : "restored."}
+          “{shortened(notice.project.title)}” {notice.action === "delete" ? "moved to Deleted projects." : "restored."}
           {notice.action === "restore" && " Cancelled AI work won’t restart."}
         </InlineMessage>
       )}

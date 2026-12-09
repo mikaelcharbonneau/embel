@@ -44,6 +44,7 @@ import { OutOfCreditsPrompt } from "@/components/billing/out-of-credits-prompt";
 import { SiteFooter } from "./site-footer";
 import { WorkspaceSwitcher } from "@/components/workspaces/workspace-switcher";
 import { useAccountHint } from "./shell-hints";
+import { counted, initials } from "@/components/ui/text";
 
 const ACCOUNT_PAGES = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
 
@@ -186,11 +187,6 @@ function useBrandDocumentTitle(title: string | null) {
   }, [title]);
 }
 
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return parts.length ? (parts[0]![0]! + (parts.length > 1 ? parts.at(-1)![0]! : "")).toUpperCase() : null;
-}
-
 /** The bottom of the sidebar. Signed out, the two ways in (except on the account pages, whose card already does).
  * Otherwise Settings and the credits once the account is verified, then the account menu, which also covers checking,
  * signing in and sign-out recovery. The plan and balance are read once here for both the row and the menu. */
@@ -268,7 +264,7 @@ function WorkspaceAccountMenu({ pathname, billing }: { pathname: string; billing
         <>
           <span className="e-menu__summary-title">{planName(billing.summary)}</span>
           <span className="e-tabular">
-            {creditsLeft(billing.summary).toLocaleString("en-US")} credits left this month
+            {counted(creditsLeft(billing.summary), "credit", "credits")} left this month
           </span>
           {outOfCredits && nextCreditsDate(billing.summary) && (
             <span>New credits arrive on {nextCreditsDate(billing.summary)}</span>

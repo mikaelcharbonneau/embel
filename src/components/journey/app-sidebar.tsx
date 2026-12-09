@@ -17,6 +17,7 @@ import { useLeave } from "@/components/ui/leave";
 import { ShellHintScript } from "@/components/workspace/shell-hints";
 import { useJourneyPanelExpected, useJourneyPanelOpen } from "@/components/workspace/shell-signals";
 import styles from "./app-sidebar.module.css";
+import { counted } from "@/components/ui/text";
 
 export type NavItem = { href: string; label: string; icon: IconName };
 
@@ -304,7 +305,8 @@ export function SidebarCredits({
 }) {
   const { iconOnly } = useContext(SidebarContext);
   const credits = balance?.credits.toLocaleString("en-US");
-  const name = balance ? `${credits} credits left, ${balance.plan} plan` : "Plans and credits";
+  const left = balance ? `${counted(balance.credits, "credit", "credits")} left` : "Credits";
+  const name = balance ? `${left}, ${balance.plan} plan` : "Plans and credits";
   return (
     <Link
       href="/plans"
@@ -320,7 +322,7 @@ export function SidebarCredits({
           {credits}
         </span>
       )}
-      <span className={`e-tabular ${styles.label}`}>{balance ? `${credits} credits left` : "Credits"}</span>
+      <span className={`e-tabular ${styles.label}`}>{left}</span>
       {balance && <span className={styles.plan}>{balance.plan}</span>}
     </Link>
   );

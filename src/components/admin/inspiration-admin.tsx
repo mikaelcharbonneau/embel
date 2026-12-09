@@ -27,6 +27,7 @@ import {
   updateAdminInspirations,
   uploadAdminInspirationImage,
 } from "./admin-client";
+import { counted } from "@/components/ui/text";
 
 const sections: { id: InspirationSection; label: string; one: string }[] = [
   { id: "brands", label: "Brands", one: "brand" },
@@ -1088,7 +1089,8 @@ function AddEntry({
               />
             ) : logos.length > 1 ? (
               <p className="e-muted admin-note">
-                {logos.length} images chosen. Each logo is named from its file name; you can rename them afterwards.
+                {counted(logos.length, "image", "images")} chosen. Each logo is named from its file name; you can rename
+                them afterwards.
               </p>
             ) : null}
             <TextField

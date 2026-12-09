@@ -40,7 +40,8 @@
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--color-bg-canvas); color: var(--color-text); font: var(--text-body); -webkit-font-smoothing: antialiased; }
+/* A word longer than its line (a pasted address, a 50-letter compound name) breaks instead of running out of its box. */
+body { margin: 0; background: var(--color-bg-canvas); color: var(--color-text); font: var(--text-body); -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
 ::selection { background: var(--color-selection); }
 h1, h2, h3, h4, p, figure, ul, ol, dl, dd { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
@@ -68,7 +69,8 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .e-page--composer { padding-bottom: var(--space-24); }
 /* not used by the app since December 1 (plain canvas everywhere) */
 .e-canvas--dots { background-image: var(--pattern-dot-grid); background-size: var(--pattern-dot-size) var(--pattern-dot-size); }
-.e-stack { display: grid; gap: var(--space-4); min-width: 0; align-content: start; }
+/* One column that may be narrower than its widest child: an auto column grows to a long word and pushes the stack out of its parent. */
+.e-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; align-content: start; }
 .e-stack--xs { gap: var(--space-1); }
 .e-stack--sm { gap: var(--space-2); }
 .e-stack--md { gap: var(--space-3); }
@@ -326,13 +328,15 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 }
 
 /* ---------- Menu, popover ---------- */
-.e-menu { display: grid; gap: var(--space-0-5); min-width: var(--menu-min-width); padding: var(--space-1-5); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-bg-paper); box-shadow: var(--shadow-overlay); z-index: var(--z-popover); transform-origin: top right; transition: opacity var(--menu-duration) var(--ease-out), transform var(--menu-duration) var(--ease-out), display var(--menu-duration); transition-behavior: allow-discrete; }
+.e-menu { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-0-5); min-width: var(--menu-min-width); padding: var(--space-1-5); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-bg-paper); box-shadow: var(--shadow-overlay); z-index: var(--z-popover); transform-origin: top right; transition: opacity var(--menu-duration) var(--ease-out), transform var(--menu-duration) var(--ease-out), display var(--menu-duration); transition-behavior: allow-discrete; }
 /* Opening and closing are one transition between two states, so a menu closed while it is still opening turns
    round from where it is. A closing menu takes no presses: the press goes to what is under it. */
 @starting-style { .e-menu, .e-popover { opacity: 0; transform: scale(var(--enter-scale)); } }
 .e-menu[hidden] { display: none; opacity: 0; transform: scale(var(--enter-scale)); pointer-events: none; transition-duration: var(--duration-fast); }
 .e-menu__item { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--menu-row-height); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-small); background: transparent; color: var(--color-text); font: var(--text-label); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--duration-fast) ease; }
-.e-menu__item .e-icon { --icon-size: var(--icon-sm); }
+.e-menu__item .e-icon { --icon-size: var(--icon-sm); flex: none; }
+/* A row keeps to the menu's width: its text ends in an ellipsis and the icon and check mark stay in view. */
+.e-menu__text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .e-menu__item .e-menu__check { margin-left: auto; visibility: hidden; }@media (hover: hover) and (pointer: fine) { .e-menu__item:hover { background: var(--color-bg-hover); } }
 .e-menu__item[data-force~="hover"] { background: var(--color-bg-hover); }
 .e-menu__item[aria-checked="true"], .e-menu__item[aria-current="true"] { background: var(--color-bg-selected); }

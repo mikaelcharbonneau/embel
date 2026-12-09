@@ -15,6 +15,7 @@ import { STYLE_NAME_MAX_LENGTH, type CustomStyleSummary } from "@/domain/custom-
 import { CustomStyleStudio } from "./custom-style-studio";
 import { deleteStyle, duplicateStyle, listStyles, saveStyleChanges } from "./style-api";
 import styles from "./styles-gallery.module.css";
+import { shortened } from "@/components/ui/text";
 
 /** null while loading. */
 type Listing = { styles: CustomStyleSummary[] } | "failed" | null;
@@ -323,7 +324,7 @@ function DeleteStyleDialog({
   return (
     <Dialog
       size="sm"
-      title={<>Delete “{style.name}”?</>}
+      title={<>Delete “{shortened(style.name)}”?</>}
       description="Its moodboard, notes and rules are deleted for everyone in this workspace. This can’t be undone."
       busy={deleting}
       onClose={() => {

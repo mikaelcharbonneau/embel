@@ -154,3 +154,15 @@ The app's motion pass (`docs/motion.md` in the app repository). Two rules of thi
 Contrast of the new pairs: white on `color-accent-pressed` 7.9:1; white on `color-bg-danger-pressed` 11.2:1; `color-text-danger` on `color-bg-danger-soft-pressed` 5.4:1; `color-text` on `color-bg-pressed` 13.7:1 (all in `contrast.md`).
 
 Guidance brought up to date the same day: `README.md` ("Motion") and the Motion and Button pages.
+
+## December 9, 2026: long text
+
+The app's worst-case text pass (`docs/worst-case-text.md` in the app repository). Nothing looks different with ordinary text.
+
+| Change | Now | Was |
+| --- | --- | --- |
+| Long words | `body` has `overflow-wrap: break-word`: a word longer than its line (a pasted address, a 50-letter compound name) breaks instead of running out of its box. | No rule; each component chose. |
+| Stack | `e-stack` is one column that may be narrower than its widest child (`grid-template-columns: minmax(0, 1fr)`). | One `auto` column, which grew to the longest word and pushed the stack out of its parent. |
+| Menu | `e-menu` has the same column. A row's text is wrapped in `e-menu__text` and ends in an ellipsis; the icon and the tick never shrink or leave the row. | A long row was cut with no ellipsis and its tick was pushed out of view. |
+
+Guidance brought up to date the same day: `README.md` ("Layout") and the Menu page.
