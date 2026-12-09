@@ -14,6 +14,7 @@ import { ProjectCardActions } from "./project-card-actions";
 import type { LifecycleProject } from "./project-deletion-client";
 import { ProjectDeletionStatus } from "./project-deletion-status";
 import { ProjectCard, ProjectCardSkeletons } from "./project-card";
+import { shortened } from "@/components/ui/text";
 
 /** Below the prompt. Signed out: the way to Plans and three brands Embel made. Signed in: recent projects, or for an
  * account with none yet, its credits and the same brands. While the account is checked, a neutral frame. */
@@ -112,7 +113,7 @@ function HomeAccountRecentBrands({ account }: { account: VerifiedAccount }) {
             </>
           }
         >
-          “{removed.title}” moved to Deleted projects.
+          “{shortened(removed.title)}” moved to Deleted projects.
         </InlineMessage>
       )}
       {loading ? (

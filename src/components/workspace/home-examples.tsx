@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
+import { counted } from "@/components/ui/text";
 
 /** Three brands Embel really made (the showcase brands, owner-approved November 11 and 14). The pictures are the
  * top-left 720 × 540 of each chosen direction board (design-assets/manifest.md, IMG-007). */
@@ -73,7 +74,7 @@ export function HomeCreditsLine({ credits }: { credits: number | "signed_out" })
           <Icon name="arrow-right" size="sm" />
         </Link>
       ) : (
-        <span>You have {credits.toLocaleString("en-US")} credits to start.</span>
+        <span>You have {counted(credits, "credit", "credits")} to start.</span>
       )}
     </p>
   );

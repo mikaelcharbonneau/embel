@@ -12,6 +12,7 @@ import {
   type BrandMove,
 } from "@/domain/brand-move";
 import { workspaceAction, WorkspaceActionError } from "./workspace-transfer-requests";
+import { shortened } from "@/components/ui/text";
 
 /** A workspace the person belongs to, as the session lists it (part 3's `WorkspaceSummary`). */
 export type MoveWorkspace = { id: string; name: string; role: "owner" | "member"; memberCount: number };
@@ -110,7 +111,7 @@ export function BrandMoveDialog({
     }
   }
 
-  const title = `Move “${project.name}”`;
+  const title = `Move “${shortened(project.name)}”`;
 
   if (phase.status === "moved") {
     const targetName = phase.move.targetWorkspaceName ?? target?.name ?? "the other workspace";
@@ -133,7 +134,7 @@ export function BrandMoveDialog({
         }
       >
         <InlineMessage tone="positive">
-          “{project.name}” is now in {targetName}, with its steps, results and files.
+          “{shortened(project.name)}” is now in {targetName}, with its steps, results and files.
         </InlineMessage>
       </Dialog>
     );
@@ -180,7 +181,7 @@ export function BrandMoveDialog({
       ) : moving ? (
         <div className="e-stack e-stack--md" role="status">
           <p>
-            <Spinner /> Moving “{project.name}” to {phase.targetName}…
+            <Spinner /> Moving “{shortened(project.name)}” to {phase.targetName}…
           </p>
           <p className="e-muted">Copying its files and records. This can take a minute.</p>
         </div>
@@ -203,7 +204,8 @@ export function BrandMoveDialog({
           </ChoiceGroup>
           <div className="e-stack e-stack--sm">
             <p>
-              Everything in “{project.name}” moves with it: its steps and results, names, logos, directions and files.
+              Everything in “{shortened(project.name)}” moves with it: its steps and results, names, logos, directions
+              and files.
             </p>
             <p>
               Credits already spent on it stay in {source.name}’s history: moving it uses no credits and refunds none.

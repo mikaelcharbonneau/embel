@@ -35,6 +35,11 @@
 .recorded-usage-table thead th:first-child {
   width: 44%;
 }
+/* On a 320 px phone the last column is narrower than "Tokens used": the heading takes two lines instead of running
+   out of the card. */
+.recorded-usage-table thead th {
+  white-space: normal;
+}
 .recorded-usage-entry > *,
 .recorded-usage-table .recorded-usage-entry > * {
   /* The second selector outranks the Table's header-cell rule for the row headers in the body. */

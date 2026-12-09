@@ -9,6 +9,7 @@ import {
   NAME_STYLES,
   NameStyleBanner,
   NameStyleChip,
+  nameIsLong,
   nameStyle,
   nameStyleKey,
   nameStylesById,
@@ -157,6 +158,26 @@ it("falls back to the name's own style for an unknown key, and sizes the type so
   const banner = nameStyleVars(archivo, "Axle and Ember", "banner") as Record<string, string>;
   expect(banner["--name-size"]).toMatch(/^min\(22px, calc\(\(100cqw - 48px\)/u);
   expect((nameStyleVars(archivo, "Axle and Ember", "chip") as Record<string, string>)["--name-size"]).toBe("11px");
+});
+
+it("stops shrinking a name that cannot fit at a readable size, and marks it so a word may break", () => {
+  const archivo = nameStyle("archivo", "Axle and Ember");
+  const compound = "Donaudampfschifffahrtsgesellschaftskapitänsbäckerei";
+  const sentence = "The Great Northern and Southern Counties Artisan Sourdough Company";
+  // Ordinary names are not long, whatever their style.
+  for (const name of ["Jo", "Axle and Ember", "Northloaf Bakery", "Kowalczyk & Sons"])
+    for (const style of NAME_STYLES) expect(nameIsLong(style, name), `${name} in ${style.key}`).toBe(false);
+  // One very long word, or a sentence of a name, is: shrunk to fit, its type reached 3 px on a phone.
+  for (const name of [compound, sentence])
+    for (const style of NAME_STYLES) expect(nameIsLong(style, name), `${name} in ${style.key}`).toBe(true);
+  const tile = (nameStyleVars(archivo, compound, "tile") as Record<string, string>)["--name-size"]!;
+  expect(tile).toMatch(/^max\(11px, 4\.5cqw, min\(/u);
+  const banner = (nameStyleVars(archivo, compound, "banner") as Record<string, string>)["--name-size"]!;
+  expect(banner).toMatch(/^max\(14px, 4\.5cqw, min\(/u);
+  // The styles follow the mark: a word may break only on a long name, and a tile shows its first three lines.
+  const css = readFileSync(join(process.cwd(), "src/components/naming/name-style.module.css"), "utf8");
+  expect(css).toMatch(/\[data-name-long\] \.word \{\s*overflow-wrap: anywhere;/u);
+  expect(css).toMatch(/\.tile\[data-name-long\] \.word \{[^}]*-webkit-line-clamp: 3;/u);
 });
 
 it("draws a chip and a banner in the name's style and loads the typefaces only once a name is shown", async () => {

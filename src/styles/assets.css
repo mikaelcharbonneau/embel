@@ -38,19 +38,31 @@
 /* A brand: its name, Open project at the end, then its files. */
 .library-brand {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   min-width: 0;
 }
 .library-brand__head {
   display: flex;
-  align-items: center;
+  align-items: first baseline;
   justify-content: space-between;
   gap: var(--space-4);
 }
+/* Two lines at most: a 160-character project name used to fill the screen on a phone and squeeze Open project
+   onto two lines. The tooltip has the whole name. */
 .library-brand__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   font: var(--text-title-md);
   letter-spacing: var(--tracking-title-md);
+}
+.library-brand__head > .e-link {
+  flex: none;
+  white-space: nowrap;
 }
 .library-section {
   display: grid;

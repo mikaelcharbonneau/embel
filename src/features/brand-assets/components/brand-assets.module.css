@@ -2,6 +2,8 @@
    system's e- classes; this file holds only what is specific to the kit. */
 .page {
   display: grid;
+  /* Never wider than the screen: an auto column grew to the tab bar's width on a 320 px phone. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
   min-width: 0;
   color: var(--color-text);

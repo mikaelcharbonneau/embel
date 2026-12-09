@@ -54,6 +54,8 @@ the document.
   browser remembers for the first paint, how the conversation waits for its panel, what is still open, how to measure.
 - [motion.md](motion.md): the motion spec shared by the web, iPhone, iPad and Android apps: what moves, how things
   close, pressed colours, how to check that an animation can be interrupted.
+- [worst-case-text.md](worst-case-text.md): what the app does with the longest and oddest text it accepts (160-character
+  names, one 50-letter word, counts of one): the limits, the seven rules, what broke and was fixed, how to check again.
 - [custom-styles.md](custom-styles.md): saving custom styles (tables, access, routes, saving as you go) and the Unsplash stock search.
 
 ## Accounts and data

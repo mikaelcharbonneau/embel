@@ -276,22 +276,47 @@ function tileSize(name: string, longest: number) {
   return length <= 45 ? 17 : 13;
 }
 
+/** The widest word, in ems, that still fits the narrowest tile (two columns on a 320 px phone) at 11 px. */
+const LONGEST_FITTING_WORD = 9.6;
+/** The most letters a name can have and still fit a tile's few lines at a readable size. */
+const LONGEST_FITTING_NAME = 45;
+const widestWord = (name: string, style: NameStyle) =>
+  Math.max(
+    0.5,
+    ...name
+      .trim()
+      .split(/\s+/u)
+      .map((word) => wordWidth(word, style)),
+  );
+
+/**
+ * Whether `name` cannot be shown whole at a readable size: a 50-letter compound word, or a sentence of a name.
+ * Such a name is no longer shrunk to fit (it reached 3 px on a phone): its type stops at a floor, a word may break,
+ * and a tile shows its first lines. Surfaces mark themselves with `data-name-long` so the styles can follow.
+ */
+export function nameIsLong(style: NameStyle, name: string) {
+  return widestWord(name, style) > LONGEST_FITTING_WORD || letters(name.trim()) > LONGEST_FITTING_NAME;
+}
+
 /**
  * The custom properties that draw `name` in `style` on a tile, on the banner of its details, or on a chip. Tiles and
  * banners are size containers: the type shrinks with them, and to whatever keeps the longest word on one line, so a
- * name wraps only between words and never overflows.
+ * name wraps only between words and never overflows. A long name (`nameIsLong`) stops shrinking at a readable floor.
  */
 export function nameStyleVars(style: NameStyle, name: string, surface: "tile" | "banner" | "chip"): CSSProperties {
   const words = name.trim().split(/\s+/u);
   const longest = Math.max(1, ...words.map(letters));
-  const widest = Math.max(0.5, ...words.map((word) => wordWidth(word, style)));
+  const widest = widestWord(name, style);
+  const long = nameIsLong(style, name);
   const fit = (padding: number) => `calc((100cqw - ${padding}px) / ${widest.toFixed(2)})`;
+  // The floor grows a little with a roomy tile or banner, so a long name is not set at phone size on a wide one.
+  const floor = (px: number, value: string) => (long ? `max(${px}px, 4.5cqw, ${value})` : value);
   const tile = Math.round(tileSize(name, longest) * style.scale);
   const size =
     surface === "tile"
-      ? `min(${tile}px, ${(tile / 2.2).toFixed(1)}cqw, ${fit(32)})`
+      ? floor(11, `min(${tile}px, ${(tile / 2.2).toFixed(1)}cqw, ${fit(32)})`)
       : surface === "banner"
-        ? `min(${Math.round(32 * style.scale)}px, ${fit(48)})`
+        ? floor(14, `min(${Math.round(32 * style.scale)}px, ${fit(48)})`)
         : `${Math.round(15 * style.scale)}px`;
   return {
     "--name-bg": style.background,
@@ -373,6 +398,7 @@ export function NameStyleChip({
       className={classes(styles.surface, styles.chip, fonts, className)}
       style={nameStyleVars(style, name, "chip")}
       data-name-style={style.key}
+      title={name}
       translate="no"
     >
       {name}
@@ -389,6 +415,7 @@ export function NameStyleBanner({ name, styleKey }: { name: string; styleKey?: s
       className={classes(styles.surface, styles.banner, fonts)}
       style={nameStyleVars(style, name, "banner")}
       data-name-style={style.key}
+      data-name-long={nameIsLong(style, name) || undefined}
       aria-hidden="true"
     >
       <span className={styles.word} translate="no">

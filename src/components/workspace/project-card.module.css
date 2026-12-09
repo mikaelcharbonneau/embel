@@ -64,10 +64,13 @@
   min-width: 0;
 }
 
+/* On a narrow card (three across on a tablet, or zoomed in) the sentence drops under the four steps instead of
+   being cut after a few letters. */
 .progress {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
 }
 .sentence {

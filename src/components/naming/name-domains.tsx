@@ -46,6 +46,7 @@ import {
 import { checkedTime, providerLabels, rememberedDomainChecks } from "./use-live-checks";
 import { WorkAreaLayer } from "@/components/workspace/work-area-layer";
 import styles from "./name-details.module.css";
+import { counted } from "@/components/ui/text";
 
 const PAGE = 12;
 type Panel = "extensions" | "tweaks" | "filters" | null;
@@ -254,7 +255,7 @@ export function DomainsPanel({ search, adapter }: { search: DomainSearch; adapte
         </div>
         <div className="e-cluster">
           <span className="e-muted" role="status">
-            {search.shown.length} of {search.filtered.length} results
+            {search.shown.length} of {counted(search.filtered.length, "result", "results")}
           </span>
           <Menu
             trigger={(props) => (

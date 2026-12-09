@@ -225,7 +225,7 @@ it("keeps local search immediate and client-only, then captures only its visible
   await render();
   await search("Old logo 12");
   expect(host.querySelectorAll("article")).toHaveLength(1);
-  expect(host.textContent).toContain("1 matches in 13 loaded assets");
+  expect(host.textContent).toContain("1 match in 13 loaded assets");
   expect(fixture.library.changeQuery).not.toHaveBeenCalled();
   expect(fixture.library.refresh).not.toHaveBeenCalled();
   expect(host.querySelector(".assets-query-placeholder")).toBeNull();

@@ -60,6 +60,7 @@ Rules: a stylesheet contains no hex value, no pixel font size, no pixel radius a
 - Card grids run 1, 2 and 3 across. Forms put the label above the field; buttons go full width at compact.
 - In the project conversation the reply box is the one way forward: a question with a single choice continues as soon as an option is chosen; where several may be chosen they sit in the reply box as chips and Send continues; Send also starts the work, and Stop takes its place while Embel works, at every width. There are no separate Continue or Explore buttons.
 - No page scrolls sideways at 320 px or at 200% zoom.
+- Text people write themselves can be long (a project or brand name is up to 160 characters, and may be one word). A column may be narrower than its widest child: a grid needs `grid-template-columns: minmax(0, 1fr)` (`e-stack` and `e-menu` have it) and a flex child holding text needs `min-width: 0`. A long word breaks (`overflow-wrap: break-word` on `body`). A name shown alone wraps; in a card or beside a button it is clamped to two or three lines; inside a sentence it is cut to 60 characters. Whatever is cut keeps the whole text in `title`. Type is never shrunk below 11 px to make something fit. Numbers and dates are never cut (December 9).
 
 ## Motion
 

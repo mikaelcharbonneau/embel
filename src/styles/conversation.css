@@ -873,8 +873,12 @@
   flex-wrap: wrap;
   row-gap: var(--space-1);
 }
+/* An answer may be one long word (a 50-letter name): the badge keeps to its line and the word breaks inside it. */
 .conversation-folded .e-badge {
+  min-width: 0;
+  max-width: 100%;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 .conversation-folded .e-badge .e-icon {
   --icon-size: var(--space-3);
@@ -1172,6 +1176,9 @@
 }
 .conversation-layout__thread {
   display: grid;
+  /* The column never grows past the conversation: one long line (a folded summary, a pasted address) used to
+     widen it and push every message under the results panel. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-6);
   min-width: 0;

@@ -5,7 +5,6 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/icon";
 import { Menu, type MenuItem } from "@/components/ui/menu";
-import { useSidebarIconOnly } from "@/components/journey/app-sidebar";
 import { currentWorkspace, useAccountSession } from "@/components/workspace/account-session";
 import { workspaceInitial } from "@/domain/workspaces";
 import { CreateWorkspaceDialog } from "./create-workspace-dialog";
@@ -21,7 +20,6 @@ import styles from "./workspace-switcher.module.css";
  */
 export function WorkspaceSwitcher() {
   const { session, workspaces, switchWorkspace } = useAccountSession();
-  const iconOnly = useSidebarIconOnly();
   const pathname = usePathname();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
@@ -66,7 +64,7 @@ export function WorkspaceSwitcher() {
             type="button"
             className={`e-focus-inset ${styles.row}`}
             aria-label={name}
-            title={iconOnly ? current.name : undefined}
+            title={current.name}
             data-workspace-switcher=""
           >
             <span className={styles.initial} aria-hidden="true" translate="no">
