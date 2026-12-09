@@ -86,8 +86,13 @@ export const billingSummarySchema = z.strictObject({
       /** The plan this subscription changes to at its next renewal (a scheduled switch to a
        * smaller plan). Left out when nothing is scheduled. */
       pendingPlanId: z.string().min(1).max(40).optional(),
+      /** An Apple subscription's original transaction id and product (docs/apple-billing.md). */
+      appleOriginalTransactionId: z.string().min(1).max(40).optional(),
+      appleProductId: z.string().min(1).max(200).optional(),
     })
     .nullable(),
+  /** Which store pays for the plan: Stripe (the website), Apple (the iPhone and iPad app), or null on Free. */
+  store: z.enum(["stripe", "apple"]).nullable().optional(),
   plans: z
     .array(
       z.strictObject({

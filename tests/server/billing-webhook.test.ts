@@ -69,6 +69,10 @@ function fakeStore(): { [K in keyof BillingStore]: ReturnType<typeof vi.fn> } {
     claimCheckout: vi.fn(),
     releaseCheckout: vi.fn(),
     liveSubscriptionCount: vi.fn(async () => 1),
+    applyAppleTransaction: vi.fn(async () => undefined),
+    appleOwner: vi.fn(async () => null),
+    appleNotificationSeen: vi.fn(async () => false),
+    recordAppleNotification: vi.fn(async () => undefined),
   };
 }
 

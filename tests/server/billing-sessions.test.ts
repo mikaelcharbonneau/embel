@@ -152,6 +152,15 @@ describe("billing per workspace", () => {
     expect((sessions.create.mock.calls[0]![0] as { customer: string }).customer).toBe("cus_Second");
   });
 
+  it("refuses Checkout and the portal for a workspace that pays through Apple", async () => {
+    const { deps, sessions } = fakes({
+      [first]: { customerId: null, subscription: null, appleLive: true },
+    });
+    expect(await refusal(startCheckout(deps, { id: first, email: null }, "pro"))).toBe("billing_active_apple");
+    expect(await refusal(startPortal(deps, first))).toBe("billing_active_apple");
+    expect(sessions.create).not.toHaveBeenCalled();
+  });
+
   it("opens the portal on the workspace's own customer, and refuses a workspace that never paid", async () => {
     const { deps, portal } = fakes({ [second]: { customerId: "cus_Second", subscription: null } });
     expect(await refusal(startPortal(deps, first))).toBe("not_found");
