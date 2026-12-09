@@ -10,6 +10,7 @@ import { nameIsLong, nameStyle, nameStylesById, nameStyleVars, useNameFontClasse
 import styles from "./naming-chat.module.css";
 import tiles from "./name-style.module.css";
 import { counted } from "@/components/ui/text";
+import { arrivalProps, useArrivals } from "@/components/ui/arrivals";
 
 /** Names shown at once; "Show 40 more names" reveals the next ones. The engine writes 100 names a run. */
 export const NAMES_PAGE = 40;
@@ -61,6 +62,12 @@ export function NamingFeedResults({
   const coming = writing ? Math.max(0, run ? run.target - run.savedCount : NAMING_RUN_TARGET) : 0;
   const skeletons = onlySaved ? 0 : Math.max(0, Math.min(limit, entries.length + coming) - shown.length);
   const hidden = list.length - shown.length;
+  // Names that replace their placeholders while the person watches fade in as one short wave. Names that were
+  // already saved, and those Show more or the Saved filter bring into view, are simply there.
+  const arrivals = useArrivals(
+    entries.map((entry) => entry.candidate.id),
+    writing,
+  );
   // Styles follow the whole list, so a name keeps its style while Saved is on.
   const keys = styleKeys ?? nameStylesById(entries);
   return (
@@ -113,6 +120,7 @@ export function NamingFeedResults({
                 group={group}
                 entry={entry}
                 styleKey={keys.get(entry.candidate.id)}
+                arrival={arrivals.get(entry.candidate.id)}
                 selected={selectedId === entry.candidate.id}
                 earlierContext={entry.candidate.strategyKey !== strategyKey}
                 pending={pending}
@@ -169,6 +177,7 @@ function NameCard({
   group,
   entry,
   styleKey,
+  arrival,
   selected,
   earlierContext,
   pending,
@@ -180,6 +189,8 @@ function NameCard({
   group: string;
   entry: ProjectNameEntry;
   styleKey?: string;
+  /** Its place in the batch it arrived with, when it arrived while the person waited (`useArrivals`). */
+  arrival?: number;
   selected: boolean;
   earlierContext: boolean;
   pending: boolean;
@@ -192,11 +203,12 @@ function NameCard({
   const style = nameStyle(styleKey, candidate.value);
   // A name too long for its tile shows its first lines; the whole name is in the tooltip and in its details.
   const long = nameIsLong(style, candidate.value);
+  const arriving = arrivalProps(arrival);
   return (
     <div
       id={`project-name-${candidate.id}`}
-      className={`${tiles.surface} ${tiles.tile}`}
-      style={nameStyleVars(style, candidate.value, "tile")}
+      className={`${tiles.surface} ${tiles.tile}${arriving ? ` ${arriving.className}` : ""}`}
+      style={{ ...nameStyleVars(style, candidate.value, "tile"), ...arriving?.style }}
       data-name-style={style.key}
       data-name-long={long || undefined}
       data-selected={selected || undefined}

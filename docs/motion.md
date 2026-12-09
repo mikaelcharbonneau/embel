@@ -53,10 +53,75 @@ settles with the platform's own spring; those are described in the apps and are 
 | Menu, popover                         | Fades in and grows from its corner, 150 ms    | Fades out and shrinks to its corner, 120 ms     |
 | Toast                                 | Rises 4 px and fades in, 200 ms               | Sinks 4 px and fades out, 150 ms                |
 | Sidebar drawer (under 1024 px)        | Slides in, 300 ms; its dimmed layer fades in  | Slides out, 300 ms; its dimmed layer fades out  |
-| Chat turn, result tile                | Rises or fades in, staggered by 40 ms         | Does not animate (it is replaced by new content) |
+| Chat turn, folded answer              | Rises 8 px and fades in, 300 ms               | Does not animate (it is replaced by new content) |
+| A question's options                  | Rise 8 px and fade in, 300 ms, 80 ms behind Embel's reply | Do not animate                      |
+| Names, creative directions            | Fade in over 300 ms, in a wave of at most 180 ms | Do not animate                               |
+| The results panel's content           | Rises 8 px and fades in, 300 ms               | Does not animate                                |
 
-Not animated on purpose: page changes, tabs, the conversation's side panel and the collapsing sidebar on a
-desktop (both change the layout, rule 3), and the thinking panel.
+Not animated on purpose: page changes, tabs, the width the conversation gives up to the side panel and the
+collapsing sidebar on a desktop (both change the layout, rule 3), and the thinking panel.
+
+## Results arriving
+
+December 9. The moments the journey is for: Embel answers, names appear, directions are drawn. Every arrival
+in a whole journey was recorded (which elements were added, and whether anything was animating them). Turns of
+the conversation already rose in; the options, the answers, the panel and the results appeared with no motion.
+
+**The rule: what arrives while the person waits animates. What was already saved when the brand was opened is
+simply there, and so is anything a press asks for directly** (Show more names, the Saved filter, reopening a
+panel). The test is whether a waiting state was on screen before the thing appeared: Embel thinking, placeholder
+tiles, "Drawing". `src/components/ui/arrivals.ts` holds it: `useArrivals(keys, waiting)` for a list,
+`useArrived(present, waiting)` for one thing, `playArrival(element)` for an element that stays while its
+content changes.
+
+When Embel's next question arrives:
+
+| Element | Role | Starts | Duration | Motion | Relationship |
+| --- | --- | --- | --- | --- | --- |
+| Embel's reply | Lead | 0 ms | 300 ms | Fade and 8 px rise; its words then fade in one by one | |
+| The question's options, on the reply box | Support | 80 ms | 300 ms | Fade and 8 px rise, as one block | Overlaps the reply |
+| The option cards inside | Static | | | | The block carries them: one entrance per container |
+| The reply box and its frame | Static | | | | It is where the person types; it never moves |
+
+When the person answers: the options go at once (the state changes on the press), and the folded answer rises
+into the conversation like any other turn.
+
+When a step's results open beside the conversation, or the next step's replace them: the conversation takes
+its narrower width at once, and the panel fades and rises 8 px over 300 ms. Its content is already in it
+(the Inspiration gallery does not stagger: it is browsed, not awaited).
+
+When results replace their placeholders:
+
+| Element | Role | Starts | Duration | Motion | Relationship |
+| --- | --- | --- | --- | --- | --- |
+| Name tiles, first to eighth | Lead | 0, 42, 79, 110, 135, 155, 169, 177 ms | 300 ms | Fade | A wave: the gaps shrink |
+| Every later name of the batch | Support | 180 ms | 300 ms | Fade | Together with the eighth |
+| A direction's title, palette and type (three cards) | Support | 0, 42, 79 ms | 300 ms | Fade | A wave |
+| A direction's board | Lead | When its picture has loaded | 600 ms | The blur reveal it already had | Its own moment |
+| A logo concept | Lead | When it is drawn | | The drawing frame and reveal it already had | Unchanged |
+
+`arrivalStep(order)` gives the delays, in steps of the `stagger` token (40 ms): eased, and capped at the eighth
+result, so a batch of a hundred takes no longer than a batch of eight and the group never moves like a
+metronome. A second after a batch has arrived it is ordinary content again, so Show more never replays it.
+
+Nothing waits for any of this: options take clicks from their first frame, and a tile can be chosen while it
+fades. Under reduced motion the delays and the rise are gone and everything fades in together over 120 ms.
+
+Considered and left without motion:
+
+- **The Inspiration gallery.** It is browsed and scrolled, and new rows load as the person scrolls: motion there
+  would be in the way of reading.
+- **Chips in the reply box** ("Competitors: Northloaf Bakery"). They answer a press, many times a minute.
+- **The naming questions** (approaches, directness, length). Each follows a press at once; they are steps of one
+  form, not arrivals.
+- **The brand board on Assets.** The page is opened again and again to download files; its pictures keep their
+  plain fade as they load.
+- **Home turning into the conversation.** A page change (rule 8).
+- **The thinking panel folding** to "Thought for 12 seconds", as before.
+
+Reopening a brand at the competitors question shows Embel checking the research first, so the options follow
+that in; at every other step a reopened brand shows its question and results with no entrance. Turns of the
+conversation still rise in once when a brand is reopened, as they did before this change.
 
 ## Pressed
 
@@ -144,3 +209,5 @@ longer sticks after a tap on iOS Safari and Android Chrome.
   screens, the download options) have a hover colour and no pressed colour yet.
 - The reveal-on-hover rules in Inspiration and on name tiles are not gated (see "Hover").
 - iPhone, iPad and Android: closing motion and pressed colours follow this document in their own pull requests.
+- Results arriving: seen in Chromium at full speed and ten times slower, on a desktop width. Not seen on a phone
+  width, in Safari or Firefox, or with real generation times (the stand-in provider answers in a few seconds).

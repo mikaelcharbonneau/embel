@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/feedback";
 import { Icon } from "@/components/ui/icon";
 import { InlineMessage } from "@/components/ui/message";
 import { MediaFrame } from "@/components/ui/media-frame";
+import { arrivalProps, useArrivals } from "@/components/ui/arrivals";
 import styles from "./visual-directions-view.module.css";
 
 export type VisualDirectionCard = {
@@ -108,6 +109,12 @@ export function VisualDirectionsView({
   const shownReason = generation.loading ? null : generation.disabledReason;
   const completed = Math.max(0, Math.min(3, Math.floor(generation.completed)));
   const comparing = ready.length > 0;
+  // Directions that replace their placeholders while the person watches: their words fade in one after the other,
+  // and each board keeps its own reveal as its picture loads. Saved directions are simply there.
+  const arrivals = useArrivals(
+    ready.map((card) => card.id),
+    unresolved,
+  );
   const finished = generation.status === "complete" && completed === 3;
   const progress = progressMessages[generation.status];
   const chosen = ready.find((card) => card.selected && !card.stale);
@@ -270,6 +277,7 @@ export function VisualDirectionsView({
                     key={card.id}
                     card={card}
                     index={index}
+                    arrival={arrivals.get(card.id)}
                     brandName={brandName}
                     loading={Boolean(generation.loading)}
                     onChoose={() => choose(card)}
@@ -360,6 +368,7 @@ export function VisualDirectionsView({
 function DirectionCard({
   card,
   index,
+  arrival,
   brandName,
   loading,
   onChoose,
@@ -367,6 +376,8 @@ function DirectionCard({
 }: {
   card: VisualDirectionCard;
   index: number;
+  /** Its place among the directions it arrived with, when it arrived while the person waited (`useArrivals`). */
+  arrival?: number;
   brandName: string;
   /** The first read is still under way: Choose is off, and the reason is not said (see `generation.loading`). */
   loading: boolean;
@@ -376,6 +387,7 @@ function DirectionCard({
   const titleId = useId();
   const selected = Boolean(card.selected && !card.stale);
   const blocked = !card.onChoose || card.stale || card.pending || Boolean(card.disabledReason);
+  const arriving = arrivalProps(arrival);
   return (
     <article
       className="e-choice e-choice--image"
@@ -394,7 +406,7 @@ function DirectionCard({
           onClick={onEnlarge}
         />
       </span>
-      <div className={styles.cardBody}>
+      <div className={`${styles.cardBody}${arriving ? ` ${arriving.className}` : ""}`} style={arriving?.style}>
         <h3 className={styles.cardTitle} id={titleId}>
           {card.title}
         </h3>
