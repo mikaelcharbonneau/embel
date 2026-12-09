@@ -284,7 +284,8 @@ describe("the Logo screen on the generation engine", () => {
     ]);
     expect(host.textContent).not.toContain("Which logo types should I explore?");
     await act(async () => root.unmount());
-    expect(setResults).toHaveBeenLastCalledWith(expect.any(Symbol), false);
+    // Leaving says the step is gone (null), which is not the same as "no results" (false).
+    expect(setResults).toHaveBeenLastCalledWith(expect.any(Symbol), null);
     root = createRoot(host);
     chat.remove();
     question.remove();

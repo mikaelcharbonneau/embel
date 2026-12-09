@@ -925,6 +925,10 @@
     border-right: 0;
     border-bottom: 1px solid var(--color-border);
   }
+  /* Open, the sources take their full share at once: the board below does not move when the images arrive. */
+  .sources:not([data-collapsed]) {
+    height: 42%;
+  }
   .strip {
     flex-direction: row;
     padding: var(--space-2) var(--space-3);

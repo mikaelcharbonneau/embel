@@ -13,6 +13,18 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+/* The tab bar, with the kit's progress line laid over its lower edge. */
+.bar {
+  position: relative;
+}
+.barProgress {
+  position: absolute;
+  inset: auto 1px 1px;
+  pointer-events: none;
+}
+.barProgress :global(.e-progress__track) {
+  background: transparent;
+}
 .panel {
   display: grid;
   gap: var(--space-section);

@@ -15,6 +15,9 @@ export type StepReplyChip = {
   label: string;
   /** Removable chips (logo types) take the choice back; static chips (a chosen result) have none. */
   onRemove?: () => void;
+  /** The choice can't be taken back for a moment (a save or a read is under way): the remove button stays where it
+   * is, switched off, so the chips do not change size each time (docs/layout-stability.md). */
+  removeHeld?: boolean;
 };
 
 export type StepReply = {

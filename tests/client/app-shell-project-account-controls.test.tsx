@@ -288,7 +288,10 @@ describe("project account and activity controls", () => {
     // Credits only: no money anywhere in the menu or the sidebar.
     expect(menu().textContent).not.toMatch(/\$|USD/);
     expect(credits()?.textContent).toBe("00 credits leftPro");
-    expect(host.querySelector("header#app-sidebar")?.textContent).not.toMatch(/\$|USD/);
+    // Without the first-paint script the sidebar carries (shell-hints.tsx), whose own text is not shown.
+    const shown = host.querySelector("header#app-sidebar")!.cloneNode(true) as HTMLElement;
+    shown.querySelectorAll("script").forEach((script) => script.remove());
+    expect(shown.textContent).not.toMatch(/\$|USD/);
   });
 
   it("says the plan can't be shown when the balance can't be read, without inventing one", async () => {

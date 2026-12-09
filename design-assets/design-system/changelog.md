@@ -130,3 +130,13 @@ The owner approved an interactive prototype of a new shell and conversation layo
 | Touch targets | The invisible 44 px hit area of the small button, small icon button and chip now reaches the full 44 px. It is measured inside the control's 1 px border, so it was 42 px; `inset` now subtracts the border. | Nothing: a fix to DS-023 ("36 with a 44 px hit area"). |
 
 Guidance brought up to date the same day: `README.md` ("Token architecture", "Colour", "Space, shape and depth", "Layout" and "Motion") and `SNAPSHOT.md`; the pages for Avatar, Badge and chip, Button, Card, Checkbox radio switch, Conversation, Dialog, Drawer, Empty state, Grid, Icon button, Inline message, Journey mark, Menu, Motion, Name list, Progress, Range slider, Section bar, Skeleton, Tabs, Textarea and composer, and Toast. The Navigation and Workspace pages change with the sidebar and the conversation layout themselves. The Grid and Name list pages still give the Workspace's result rows and name counts, marked as such, to be revisited with the panel beside the conversation.
+
+## December 9, 2026: widths in em, not ch
+
+Two widths were written in `ch`, which is the width of a zero in whichever font is showing. While Geist was still loading the fallback font's zero set the width, so the column changed width (529 to 631 px for the reading measure) and the text re-wrapped when Geist arrived. Both are now the same width written in `em`, which does not depend on the font. Nothing looks different once the page has loaded. The app carries the same change (`docs/layout-stability.md`).
+
+| Change | Now | Was |
+| --- | --- | --- |
+| Reading measure | `measure` is `39.5em` (about 68 characters of Geist). | `68ch` |
+| Empty state text | `e-empty__text` is at most `25.5em` wide (about 44 characters of Geist). | `44ch` |
+

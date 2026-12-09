@@ -43,6 +43,7 @@ import { keepPromptForSignIn } from "@/components/auth/signed-out-actions";
 import { OutOfCreditsPrompt } from "@/components/billing/out-of-credits-prompt";
 import { SiteFooter } from "./site-footer";
 import { WorkspaceSwitcher } from "@/components/workspaces/workspace-switcher";
+import { useAccountHint } from "./shell-hints";
 
 const ACCOUNT_PAGES = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
 
@@ -100,6 +101,7 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const documentTitle = header ? projectDocumentTitle(header) : null;
   useBrandDocumentTitle(documentTitle);
   const sidebar = useAppSidebar(currentPathname);
+  useAccountHint(session.status);
   // Page classes scope each route's existing layout rules.
   const pageClass = projectWorkspace
     ? "concept-project-workspace"
@@ -133,6 +135,7 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
   return (
     <div
       className={`app-shell concept-shell ${pageClass}`}
+      suppressHydrationWarning
       data-sidebar={sidebar.collapsed ? "collapsed" : "expanded"}
       data-drawer={sidebar.drawer ? "open" : undefined}
     >

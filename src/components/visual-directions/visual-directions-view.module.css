@@ -252,3 +252,8 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
+
+/* The header's button while the first read has not said which of its two names applies (docs/layout-stability.md). */
+.unknown {
+  visibility: hidden;
+}

@@ -22,7 +22,8 @@ right and this page says why.
 - **Collapsing.** The sidebar collapses to a 64 px strip of icons (from 264 px); labels stay as the
   accessible names. The choice is remembered on the device. While the conversation's side panel is
   open, the sidebar narrows by itself, unless the person widened it by hand; that hand choice lasts
-  until the panel next opens or closes.
+  until the panel next opens or closes. A brand whose panel was open last time starts with the narrow
+  sidebar and its panel, before it has loaded ([layout-stability.md](layout-stability.md), December 9).
 - **Small screens (below 1024 px).** The sidebar is hidden; an "Open the menu" button at the top left
   opens it as a drawer over the page. Escape, the close button, the scrim or following a link closes it.
 - **Workspace switcher** (workspaces, part 3, December 2): a row under the brand with the workspace's

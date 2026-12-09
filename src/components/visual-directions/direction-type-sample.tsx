@@ -50,7 +50,10 @@ function LoadedSample({ font, weight, brandName }: { font: BrandBoardFont; weigh
 
   if (state !== "loaded")
     return (
-      <span className={styles.note}>{state === "loading" ? "Loading type sample…" : "Type sample unavailable"}</span>
+      // The note takes one line of the sample it stands for, so the card does not grow when the typeface arrives.
+      <span className={styles.note} style={{ "--sample-longest-word": longestWordLength(brandName) } as CSSProperties}>
+        {state === "loading" ? "Loading type sample…" : "Type sample unavailable"}
+      </span>
     );
   return (
     <bdi

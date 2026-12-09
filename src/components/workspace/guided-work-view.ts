@@ -2,7 +2,7 @@ import type { GuidedStage } from "@/domain/guided-interview";
 import type { JourneyStepId } from "@/domain/journey";
 
 /** The one step the work area of the project conversation shows (docs/state-machines.md, J4). */
-export type WorkView = "choices" | "naming" | "slogan" | "inspiration" | "logo" | "directions";
+export type WorkView = "choices" | "naming" | "slogan" | "inspiration" | "logo" | "directions" | "loading";
 
 /** How far the saved project has come, read from the address of its next step. Each value includes the
  * ones before it: a project whose next step is Assets has also reached Creative direction and Logo. */
@@ -129,6 +129,8 @@ export type WorkViewSituation = WorkAreaState & {
   voiceTurnInChat: boolean;
   /** How far the saved project has come. */
   projectReach: ProjectReach;
+  /** `projectReach` has been read (or reading it failed). Until then it is `null` for every project. */
+  progressChecked: boolean;
   /** The address's hash, `""` when there is none. */
   hash: string;
 };
@@ -192,14 +194,20 @@ export function workAreaView(situation: WorkViewSituation): WorkAreaView {
   const directionsShown = logoShown && (situation.directionsOpened || directionsLinked || directionsReached);
 
   // The work area shows one step: the latest one, or a finished one reopened from its folded entry in the chat.
+  // Which Identity step a returning brand is on is known only once its saved requests and its logo and direction
+  // work have been read. Until then the work area waits ("loading") instead of showing Inspiration, the earliest
+  // of them, and then jumping to the real one (docs/layout-stability.md).
+  const identityKnown = historyChecked && situation.progressChecked;
   const latestView: WorkView = namingOpen
     ? "naming"
     : identityShown
-      ? directionsShown
-        ? "directions"
-        : logoShown
-          ? "logo"
-          : "inspiration"
+      ? !identityKnown
+        ? "loading"
+        : directionsShown
+          ? "directions"
+          : logoShown
+            ? "logo"
+            : "inspiration"
       : stage === "slogan" || (stage === "complete" && completeBrand)
         ? "slogan"
         : "choices";

@@ -27,7 +27,7 @@ import {
   useReplyPreferences,
   type ReplyFloatBounds,
 } from "./floating-reply";
-import { setJourneyPanelOpen } from "./shell-signals";
+import { leaveJourneyPanel, setJourneyPanelOpen } from "./shell-signals";
 import { useKeyboardScrollableQuestions } from "./scroll-region-access";
 import { useConversationFollow } from "./conversation-scroll";
 import { ShimmerText } from "./chat-motion";
@@ -84,6 +84,7 @@ export function Workspace({
   mode = "question",
   inlineWork = true,
   panelKey,
+  pending = false,
   status,
   label = "Brand conversation",
 }: {
@@ -110,6 +111,9 @@ export function Workspace({
   inlineWork?: boolean;
   /** Names the step whose results the panel shows. A panel the person closed stays closed until this changes. */
   panelKey?: string;
+  /** The conversation does not know yet what it will show (its saved work is still being read): `mode` is what
+   * this browser remembers of the brand, and the sidebar is told nothing until it is known. */
+  pending?: boolean;
   /** What Embel is working on, shown in the floating reply box while the conversation is hidden. */
   status?: string | null;
   label?: string;
@@ -144,10 +148,11 @@ export function Workspace({
   const workHidden = hasWork && ((panelMode && closed) || (mode === "question" && !inlineWork));
 
   // The sidebar narrows while the panel is open beside the conversation.
+  // While the step has not said what it shows, the layout only follows what was remembered and reports nothing.
   useEffect(() => {
-    setJourneyPanelOpen(panelShown);
-  }, [panelShown]);
-  useEffect(() => () => setJourneyPanelOpen(false), []);
+    if (!pending) setJourneyPanelOpen(panelShown);
+  }, [panelShown, pending]);
+  useEffect(() => leaveJourneyPanel, []);
   useEffect(() => {
     hostNotices?.(true);
     return () => hostNotices?.(false);

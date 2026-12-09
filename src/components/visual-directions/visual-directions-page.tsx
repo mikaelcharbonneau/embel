@@ -206,6 +206,14 @@ function OwnedVisualDirections({
   const blockedReason =
     availabilityReason(availability) ??
     (logoPending ? "Wait for your logo changes to save before continuing." : identity.generationBlockedReason);
+  // The first read of the saved logo, choice and directions: nothing is blocked yet, it is only not here yet.
+  const firstRead =
+    !identity.error && !logo.error && (!generation.overview || !identity.checked || !ownedLogo || !logo.client);
+  // A read that is under way is not a reason to show: "Check the latest saved inputs" and Check saved choice would
+  // appear above the boards while the page refreshes and go again a moment later (docs/layout-stability.md).
+  const reading = firstRead || identity.loading || identity.detailLoading || Boolean(logo.pending);
+  const reasonSettled = useSettled(Boolean(blockedReason), reading);
+  const checkSettled = useSettled(identity.selectionCheckAvailable, reading);
   const unresolved = Boolean(
     generation.retained ||
     identityBatchUnresolved(generation.batch) ||
@@ -609,13 +617,14 @@ function OwnedVisualDirections({
           errorAction: generationError ? generationErrorAction : undefined,
           busy: Boolean(generation.busy || shownHistory?.busy),
           disabledReason: blockedReason,
+          loading: firstRead || (Boolean(blockedReason) && !reasonSettled),
           // At 0 credits More directions is unavailable before the click; the no-credits note says why (D-015).
           onGenerate: noCredits ? undefined : start,
           onCheck: () => void refresh(),
           onStop: stopRound,
         }}
         selectionCheck={
-          identity.selectionCheckAvailable
+          identity.selectionCheckAvailable && checkSettled
             ? { busy: identity.loading || identity.detailLoading, onCheck: () => void identity.refresh() }
             : undefined
         }
@@ -688,4 +697,13 @@ function OwnedVisualDirections({
       />
     </>
   );
+}
+
+/** True once `wanted` holds while nothing is being read, and from then until `wanted` ends. Something that is only
+ * true during a read never becomes true here; something the person is shown stays while they have it checked. */
+function useSettled(wanted: boolean, reading: boolean) {
+  const [settled, setSettled] = useState(false);
+  const next = wanted && (settled || !reading);
+  if (next !== settled) setSettled(next);
+  return next;
 }

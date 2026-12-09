@@ -22,6 +22,7 @@ const start: WorkViewSituation = {
   personalityAnswered: false,
   voiceTurnInChat: false,
   projectReach: null,
+  progressChecked: true,
   hash: "",
 };
 const naming: WorkViewSituation = { ...start, stage: "slogan", namingReady: true, personalityAnswered: true };
@@ -108,7 +109,14 @@ describe("what the work area shows", () => {
       view: "inspiration",
       directionsShown: false,
     });
-    expect(workAreaView({ ...identity, projectReach: "directions", historyChecked: false }).view).toBe("inspiration");
+    // A returning brand waits for its saved requests and its logo and direction work instead of showing
+    // Inspiration and then jumping to its real step.
+    expect(workAreaView({ ...identity, projectReach: "directions", historyChecked: false }).view).toBe("loading");
+    expect(workAreaView({ ...identity, progressChecked: false })).toMatchObject({
+      view: "loading",
+      viewStep: "identity",
+    });
+    expect(workAreaView({ ...slogan, progressChecked: false }).view).toBe("slogan");
     // The links do nothing before Identity.
     expect(workAreaView({ ...slogan, hash: "#journey-logo", linkedLogo: true }).view).toBe("slogan");
   });

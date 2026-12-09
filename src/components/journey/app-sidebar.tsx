@@ -13,7 +13,8 @@ import {
   type RefObject,
 } from "react";
 import { EmbelMark, Icon, type IconName } from "@/components/ui/icon";
-import { useJourneyPanelOpen } from "@/components/workspace/shell-signals";
+import { ShellHintScript } from "@/components/workspace/shell-hints";
+import { useJourneyPanelExpected, useJourneyPanelOpen } from "@/components/workspace/shell-signals";
 import styles from "./app-sidebar.module.css";
 
 export type NavItem = { href: string; label: string; icon: IconName };
@@ -73,14 +74,17 @@ const readDesktop = () => (typeof window.matchMedia === "function" ? window.matc
 export type AppSidebarState = ReturnType<typeof useAppSidebar>;
 
 /**
- * The sidebar's width and, below 1024 px, its drawer. The server renders it expanded; the stored choice applies once
- * the page is running. While the conversation's side panel is open the sidebar narrows by itself, unless the person
+ * The sidebar's width and, below 1024 px, its drawer. The server renders it expanded; the stored choice applies
+ * before the first paint (shell-hints.tsx) and again here once the page is running. While the conversation's side panel is open the sidebar narrows by itself, unless the person
  * widened it by hand since the panel opened; that hand-made choice ends when the panel opens or closes again.
  */
 export function useAppSidebar(pathname: string) {
   const storedCollapsed = useSyncExternalStore(subscribePreference, readCollapsed, () => false);
   const desktop = useSyncExternalStore(subscribeDesktop, readDesktop, () => true);
-  const panelOpen = useJourneyPanelOpen();
+  // A brand whose panel was open when it was last seen starts narrow, before its conversation has loaded.
+  const panelReported = useJourneyPanelOpen();
+  const panelExpected = useJourneyPanelExpected(pathname);
+  const panelOpen = panelReported || panelExpected;
   const [panelChoice, setPanelChoice] = useState<boolean | null>(null);
   const [choiceFor, setChoiceFor] = useState(panelOpen);
   if (choiceFor !== panelOpen) {
@@ -176,13 +180,16 @@ export function AppSidebar({
   return (
     <SidebarContext.Provider value={{ iconOnly }}>
       {drawer && <div className={styles.scrim} aria-hidden="true" onClick={closeDrawer} />}
+      {/* shell-hints.tsx may set data-collapsed before the page runs; this render then agrees with it. */}
       <header
         id={SIDEBAR_ID}
         className={styles.sidebar}
+        suppressHydrationWarning
         data-collapsed={collapsed || undefined}
         data-drawer={drawer || undefined}
         onClick={onClick}
       >
+        <ShellHintScript />
         <div className={styles.top}>
           <Link href="/" className={styles.brand} aria-label="Embel home" title={iconOnly ? "Embel home" : undefined}>
             <EmbelMark />
@@ -203,7 +210,8 @@ export function AppSidebar({
             <Icon name={drawer || !collapsed ? "panel-left-close" : "panel-left-open"} />
           </button>
         </div>
-        {switcher}
+        {/* The switcher's place is kept while a signed-in person's workspaces load (app-sidebar.module.css). */}
+        <div className={styles.switcherSlot}>{switcher}</div>
         <Link
           href="/"
           className={`e-button e-button--secondary e-button--sm ${styles.newBrand}`}

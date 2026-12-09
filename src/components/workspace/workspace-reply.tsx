@@ -25,10 +25,11 @@ import type { StepReply } from "@/features/logo-creation/model/step-reply";
  * chosen options or results in the reply box as chips; Send with nothing typed then starts its work or moves to the
  * next step. While Embel works, Stop takes Send's place.
  */
-export type WorkspaceReplyChip = string | { label: string; onRemove?: () => void };
+export type WorkspaceReplyChip = string | { label: string; onRemove?: () => void; removeHeld?: boolean };
 export type WorkspaceReplyAction = {
   /** Chosen options or results, shown as chips in the reply box, in the order shown ("Logo: Concept 1"). A chip
-   * with `onRemove` carries a remove button (a logo type taken back before the concepts are drawn). */
+   * with `onRemove` carries a remove button (a logo type taken back before the concepts are drawn); `removeHeld`
+   * keeps that button in place but switched off while the choice can't be changed for a moment. */
   chips?: readonly WorkspaceReplyChip[];
   /** The text area's placeholder for this step. */
   placeholder?: string;
@@ -65,7 +66,7 @@ export function stepReplyAction(reply: StepReply): WorkspaceReplyAction {
   // A typed change goes to the step whenever the step can take it, whether or not Send could also continue now.
   const textNow = reply.acceptsText && !reply.outOfCredits && !reply.working;
   return {
-    chips: reply.chips.map((chip) => ({ label: chip.label, onRemove: chip.onRemove })),
+    chips: reply.chips.map((chip) => ({ label: chip.label, onRemove: chip.onRemove, removeHeld: chip.removeHeld })),
     placeholder: reply.placeholder,
     label: reply.sendLabel,
     onSend: usable ? () => reply.send("") : undefined,
@@ -99,7 +100,9 @@ const ReplyRegistryContext = createContext<((registration: Registration | Unregi
 function actionKey(action: WorkspaceReplyAction | null) {
   if (!action) return "null";
   return JSON.stringify([
-    (action.chips ?? []).map((chip) => (typeof chip === "string" ? chip : [chip.label, Boolean(chip.onRemove)])),
+    (action.chips ?? []).map((chip) =>
+      typeof chip === "string" ? chip : [chip.label, Boolean(chip.onRemove), Boolean(chip.removeHeld)],
+    ),
     action.placeholder ?? null,
     action.label ?? null,
     Boolean(action.onSend),
@@ -144,7 +147,11 @@ export function useWorkspaceReply(action: WorkspaceReplyAction | null, options: 
       chips: shape.chips?.map((chip, index) =>
         typeof chip === "string" || !chip.onRemove
           ? chip
-          : { label: chip.label, onRemove: () => chipAt(latest.current, index)?.onRemove?.() },
+          : {
+              label: chip.label,
+              removeHeld: chip.removeHeld,
+              onRemove: () => chipAt(latest.current, index)?.onRemove?.(),
+            },
       ),
       placeholder: shape.placeholder,
       label: shape.label,
@@ -283,6 +290,7 @@ export function WorkspaceReplyBox({
                     size="sm"
                     tooltip={false}
                     className="workspace-reply__remove"
+                    disabled={chip.removeHeld}
                     onClick={chip.onRemove}
                   />
                 )}
