@@ -220,6 +220,37 @@ describe("Workspace", () => {
     expect(dock().style.width).toBe(`${REPLY_FLOAT.minWidth}px`);
   });
 
+  it("carries the floating reply box with the pointer as an offset, and saves its place once, where the drag ends", async () => {
+    measure();
+    await render();
+    await act(async () => button("Hide the conversation")!.click());
+    const grip = button("Move the reply box. Drag it, or use the arrow keys.")!;
+    const pointer = (type: string, clientX: number, clientY: number) =>
+      new MouseEvent(type, { clientX, clientY, button: 0, bubbles: true });
+    const stored = () => window.localStorage.getItem("embel.workspace.reply");
+    await act(async () => grip.dispatchEvent(pointer("pointerdown", 500, 700)));
+    expect(dock().dataset.state).toBe("move");
+    const before = stored();
+    // On the way nothing is rendered again: the box keeps its place and carries the pointer's offset.
+    grip.dispatchEvent(pointer("pointermove", 540, 640));
+    expect(dock().style.left).toBe("240px");
+    expect(dock().style.top).toBe("664px");
+    expect(dock().style.transform).toContain("40px, -60px");
+    // Past the conversation's edge it stops at the margin (1000 - 520 - 8 = 472, so 232 from where it was).
+    grip.dispatchEvent(pointer("pointermove", 2000, 640));
+    expect(dock().style.transform).toContain("232px, -60px");
+    expect(stored()).toBe(before);
+    await act(async () => grip.dispatchEvent(pointer("pointerup", 2000, 640)));
+    expect(dock().style.transform).toBe("");
+    expect(dock().style.left).toBe("472px");
+    expect(dock().style.top).toBe("604px");
+    expect(dock().dataset.state).toBeUndefined();
+    expect(JSON.parse(stored()!)).toMatchObject({ x: 472, y: 604 });
+    // Moves made after the drag ended do nothing.
+    grip.dispatchEvent(pointer("pointermove", 100, 100));
+    expect(dock().style.transform).toBe("");
+  });
+
   it("keeps working when the browser refuses storage", async () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("blocked");
