@@ -112,6 +112,8 @@ export function HandlesPanel({
           maxLength={64}
           spellCheck={false}
           autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
           onChange={(event) => edit(() => setHandle(event.target.value))}
         />
         <TextField
@@ -120,6 +122,9 @@ export function HandlesPanel({
           placeholder="get"
           value={prefixes}
           maxLength={120}
+          spellCheck={false}
+          autoCapitalize="none"
+          autoCorrect="off"
           onChange={(event) => edit(() => setPrefixes(event.target.value))}
         />
         <TextField
@@ -128,6 +133,9 @@ export function HandlesPanel({
           placeholder="hq"
           value={suffixes}
           maxLength={120}
+          spellCheck={false}
+          autoCapitalize="none"
+          autoCorrect="off"
           onChange={(event) => edit(() => setSuffixes(event.target.value))}
         />
       </div>

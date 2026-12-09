@@ -46,6 +46,8 @@ the document.
 ## Screens
 
 - [focus-rings.md](focus-rings.md): one focus ring per focused control, and where it is drawn.
+- [phone-browsers.md](phone-browsers.md): what makes the app feel native in a phone browser (viewport, safe areas,
+  touch, keyboards) and what needs a real phone to confirm.
 - [accessibility.md](accessibility.md): the December 8 accessibility audit, what was fixed and what was accepted.
 - [home-prompt-inputs.md](home-prompt-inputs.md): the Home prompt's attach, Library and dictate buttons, and how Embel reads and uses attached files.
 - [custom-styles.md](custom-styles.md): saving custom styles (tables, access, routes, saving as you go) and the Unsplash stock search.

@@ -2,7 +2,6 @@
 html { color-scheme: light; }
 body { margin: 0; background: var(--color-bg-canvas); color: var(--color-text); font-family: var(--font-geist-sans), Arial, sans-serif; font-size: var(--font-size-3); line-height: 1.5; -webkit-font-smoothing: antialiased; }
 button, input, textarea, select { font: inherit; }
-button, a, input, textarea, summary { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .48; }
 a { color: inherit; text-decoration: none; }

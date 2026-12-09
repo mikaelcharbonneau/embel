@@ -3,9 +3,99 @@
   --embel-mark: url("/embel-mark.svg");
 }
 
+/* ---------- Phone browsers ----------
+   The platform layer that makes the app feel installed instead of embedded. Each rule says why it is there; the
+   viewport half (edge-to-edge painting, the Android keyboard) is the `viewport` export in src/app/layout.tsx.
+   Hover is not here: a :hover rule belongs in a (hover: hover) and (pointer: fine) query, beside what it styles. */
+
 /* Taps on controls act at once: no double-tap zoom delay. */
 :where(a[href], button, summary, label, input, select, textarea, [role="button"], [role="tab"], [role="menuitem"]) {
   touch-action: manipulation;
+}
+
+/* No grey or blue flash over a tapped control: each has its own pressed state. The property is inherited, so once. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The app is a shell with its own scroll areas (the page area, the chat, panels, sheets), not a scrolling document:
+   dragging past the top must not pull-to-refresh on Android or rubber-band the whole window on iOS. The scroll
+   areas themselves keep their own bounce. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+/* A control is not text: a long press neither selects its label nor opens the copy and share callout. Everything
+   that is content (messages, names, links in text, pictures) stays selectable and keeps its callout. */
+:where(button, summary, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], .e-button, .e-chip, .e-tab) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* A choice list opens from anywhere in its field, not only from the line of text in the middle. */
+.e-select > select {
+  align-self: stretch;
+  min-height: calc(var(--button-height) - 2px);
+}
+
+/* Safe areas (the notch, the Dynamic Island, the home indicator, a rotated phone's rounded sides). The page paints
+   under them; what floats above the page pads itself back. The shell does the same for the page and the sidebar
+   (src/styles/concept-shell.css, src/components/journey/app-sidebar.module.css). All of these are 0 on a desktop. */
+.e-dialog {
+  width: min(
+    100% - var(--space-gutter) * 2 - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px),
+    var(--dialog-width)
+  );
+}
+.e-drawer {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0;
+}
+.e-workspace__overlay {
+  padding: max(var(--space-gutter), env(safe-area-inset-top, 0px))
+    max(var(--space-gutter), env(safe-area-inset-right, 0px)) max(var(--space-gutter), env(safe-area-inset-bottom, 0px))
+    max(var(--space-gutter), env(safe-area-inset-left, 0px));
+}
+.e-toast-region {
+  bottom: calc(var(--space-24) + env(safe-area-inset-bottom, 0px));
+  padding-inline: max(var(--space-gutter), env(safe-area-inset-left, 0px))
+    max(var(--space-gutter), env(safe-area-inset-right, 0px));
+}
+@media (max-width: 639px) {
+  /* Bottom sheets: the sheet's paper runs to the screen's edge, its last row stops above the home indicator. A sheet
+     is as tall as its content (up to the 90dvh the design system allows), not always nine tenths of the screen:
+     `height: auto` on a dialog stretches it between its top and bottom offsets. */
+  .e-dialog,
+  .e-drawer {
+    width: 100%;
+    height: fit-content;
+    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+}
+
+/* Fingers (pointer: coarse), on a phone, a tablet or a touch laptop: tap targets of 44 px. Rows that sit in a list
+   simply get taller. A small control keeps its drawn size and gets the missing room as an invisible margin around
+   it: the insets are zero for a side that is already 44 px. (The design system does the same for its small buttons
+   and chips; these are the controls it leaves out.) */
+@media (pointer: coarse) {
+  :root {
+    --menu-row-height: var(--target-min);
+  }
+  :where(.e-link--standalone, .e-segmented__item, .conversation-jump, .composer-send-icon, .e-thinking-panel__summary) {
+    position: relative;
+  }
+  :where(
+    .e-link--standalone,
+    .e-segmented__item,
+    .conversation-jump,
+    .composer-send-icon,
+    .e-thinking-panel__summary
+  )::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--target-min)) / 2));
+  }
 }
 
 /* Search fields bring their own clear button; hide the browser's so there is only one. */
