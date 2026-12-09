@@ -29,13 +29,20 @@ type Rpc = ReturnType<typeof vi.fn<(name: string, args: Record<string, unknown>)
 const clientWith = (rpc: Rpc) => ({ rpc }) as unknown as SupabaseClient;
 const answer = (data: unknown, error: unknown = null) => vi.fn(async () => ({ data, error })) as unknown as Rpc;
 
+// The clock stands still on the day these invitations were made, so their seven days never run out under the tests.
+const NOW = new Date("2026-12-02T10:00:00Z");
+
 let logged: string[];
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   logged = [];
   for (const level of ["log", "info", "warn", "error", "debug"] as const)
     vi.spyOn(console, level).mockImplementation((...args: unknown[]) => void logged.push(args.map(String).join(" ")));
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("invitation tokens", () => {
   it("are 32 random bytes in base64url, and only their SHA-256 is kept", () => {
