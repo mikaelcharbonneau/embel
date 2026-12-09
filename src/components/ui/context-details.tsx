@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { isDialogBackdropClick } from "./dialog-backdrop";
+import { dialogLeave, leave } from "./leave";
 import styles from "./context-details.module.css";
 /** Context lives in a readable sheet, not a tiny inline disclosure triangle.
  * Content stays mounted so draft state, pending saves and selections survive. */
@@ -19,7 +20,10 @@ export function ContextDetails({
     if (inline) return;
     if (open && !dialog.current?.open) dialog.current?.showModal();
     if (!open && dialog.current?.open) {
-      dialog.current.close();
+      const sheet = dialog.current;
+      // The copy stays beside the sheet: its contents are styled by the page they sit in.
+      leave(sheet, dialogLeave({ inPlace: true }), () => !sheet.open);
+      sheet.close();
       trigger.current?.focus();
     }
   }, [open, inline]);
@@ -46,7 +50,7 @@ export function ContextDetails({
       </button>
       <dialog
         ref={dialog}
-        className={styles.sheet}
+        className={`e-enter-dialog ${styles.sheet}`}
         aria-labelledby={heading}
         onCancel={() => setOpen(false)}
         onClose={(event) => {

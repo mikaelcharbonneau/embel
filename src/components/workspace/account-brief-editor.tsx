@@ -13,6 +13,7 @@ import {
 } from "./project-draft-adapter";
 import { IconButton } from "@/components/ui/button";
 import { isDialogBackdropClick } from "@/components/ui/dialog-backdrop";
+import { dialogLeave, leave } from "@/components/ui/leave";
 import styles from "@/components/ui/context-details.module.css";
 
 /** Edits the current brief, never the immutable text of earlier messages. */
@@ -41,7 +42,10 @@ export function AccountBriefEditor({
   useEffect(() => {
     if (open && !dialog.current?.open) dialog.current?.showModal();
     if (!open && dialog.current?.open) {
-      dialog.current.close();
+      const sheet = dialog.current;
+      // The copy stays beside the sheet: its contents are styled by the page they sit in.
+      leave(sheet, dialogLeave({ inPlace: true }), () => !sheet.open);
+      sheet.close();
       trigger.current?.focus();
     }
   }, [open]);
@@ -96,7 +100,7 @@ export function AccountBriefEditor({
       />
       <dialog
         ref={dialog}
-        className={styles.sheet}
+        className={`e-enter-dialog ${styles.sheet}`}
         aria-labelledby={heading}
         onCancel={onClose}
         onClose={(event) => {

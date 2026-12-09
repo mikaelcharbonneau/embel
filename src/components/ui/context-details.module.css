@@ -18,9 +18,11 @@
   text-align: left;
   cursor: pointer;
 }
-.trigger:hover {
-  color: var(--color-text);
-  border-color: var(--color-text-muted);
+@media (hover: hover) and (pointer: fine) {
+  .trigger:hover {
+    color: var(--color-text);
+    border-color: var(--color-text-muted);
+  }
 }
 .trigger:focus-visible {
   outline: 2px solid var(--color-text);

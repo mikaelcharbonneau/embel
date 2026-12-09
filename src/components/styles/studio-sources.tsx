@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { useLeave } from "@/components/ui/leave";
 import { InlineMessage } from "@/components/ui/message";
 import { canPreviewAsset } from "@/components/assets/account-assets-client";
 import { groupLibrary } from "@/components/assets/asset-labels";
@@ -347,6 +348,7 @@ function FilterPopover({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  useLeave(ref, { to: "scale", inPlace: true });
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>("button")?.focus();
     const away = (event: PointerEvent) => {

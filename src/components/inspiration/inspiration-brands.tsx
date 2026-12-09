@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { isDialogBackdropClick } from "@/components/ui/dialog-backdrop";
+import { dialogLeave, useLeave } from "@/components/ui/leave";
 import type { BentoBox } from "@/domain/inspiration-layout";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -281,6 +282,7 @@ export function BrandOverlay({
   const dialog = useRef<HTMLDialogElement>(null),
     titleId = useId();
   const [part, setPart] = useState<InspirationPart>(initialPart ?? brand.parts[0]!.part);
+  useLeave(dialog, dialogLeave());
   useEffect(() => {
     const element = dialog.current,
       previous = document.activeElement;
@@ -302,7 +304,7 @@ export function BrandOverlay({
   return (
     <dialog
       ref={dialog}
-      className="inspiration-detail inspiration-brand-overlay"
+      className="e-enter-dialog inspiration-detail inspiration-brand-overlay"
       aria-labelledby={titleId}
       onCancel={onClose}
       onClick={(event) => {

@@ -3,16 +3,16 @@
 @font-face { font-family: "Instrument Sans"; src: url("fonts/InstrumentSans-Variable.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
 :root {
   /* color: primitives */
-  --neutral-0: #ffffff; --neutral-50: #f7f7f5; --neutral-100: #f1f0ee; --neutral-200: #e4e3df; --neutral-300: #c9c8c2; --neutral-400: #8a8985; --neutral-500: #85847f; --neutral-600: #696965; --neutral-800: #3a3a37; --neutral-900: #191919;
+  --neutral-0: #ffffff; --neutral-50: #f7f7f5; --neutral-100: #f1f0ee; --neutral-200: #e4e3df; --neutral-300: #c9c8c2; --neutral-400: #8a8985; --neutral-500: #85847f; --neutral-600: #696965; --neutral-700: #52524e; --neutral-800: #3a3a37; --neutral-900: #191919;
   --green-50: #eef3ef; --green-200: #c8d8cc; --green-700: #3d6448;
-  --red-50: #faeeee; --red-200: #e5c4c4; --red-500: #b54b4b; --red-700: #a42a2a; --red-800: #8a2222;
+  --red-50: #faeeee; --red-100: #f2dada; --red-200: #e5c4c4; --red-500: #b54b4b; --red-700: #a42a2a; --red-800: #8a2222; --red-900: #701c1c;
   --amber-50: #fff8e9; --amber-200: #e3ce9c; --amber-800: #6b4617;
   /* color: semantic */
-  --color-bg-canvas: var(--neutral-50); --color-bg-paper: var(--neutral-0); --color-bg-sunken: var(--neutral-100); --color-bg-hover: var(--neutral-100); --color-bg-selected: var(--neutral-100); --color-bg-disabled: var(--neutral-100); --color-bg-inverse: var(--neutral-900); --color-bg-scrim: rgb(25 25 25 / 0.4);
-  --color-bg-positive-soft: var(--green-50); --color-bg-danger-soft: var(--red-50); --color-bg-warning-soft: var(--amber-50); --color-bg-danger: var(--red-700); --color-bg-danger-hover: var(--red-800); --color-bg-skeleton: var(--neutral-200);
+  --color-bg-canvas: var(--neutral-50); --color-bg-paper: var(--neutral-0); --color-bg-sunken: var(--neutral-100); --color-bg-hover: var(--neutral-100); --color-bg-pressed: var(--neutral-200); --color-bg-selected: var(--neutral-100); --color-bg-disabled: var(--neutral-100); --color-bg-inverse: var(--neutral-900); --color-bg-scrim: rgb(25 25 25 / 0.4);
+  --color-bg-positive-soft: var(--green-50); --color-bg-danger-soft: var(--red-50); --color-bg-warning-soft: var(--amber-50); --color-bg-danger: var(--red-700); --color-bg-danger-hover: var(--red-800); --color-bg-danger-pressed: var(--red-900); --color-bg-danger-soft-pressed: var(--red-100); --color-bg-skeleton: var(--neutral-200);
   --color-text: var(--neutral-900); --color-text-muted: var(--neutral-600); --color-text-placeholder: var(--neutral-600); --color-text-disabled: var(--neutral-500); --color-text-inverse: var(--neutral-0); --color-text-positive: var(--green-700); --color-text-danger: var(--red-700); --color-text-warning: var(--amber-800);
   --color-border: var(--neutral-200); --color-border-strong: var(--neutral-300); --color-border-control: var(--neutral-400); --color-border-selected: var(--neutral-900); --color-border-danger: var(--red-500); --color-border-danger-soft: var(--red-200); --color-border-warning-soft: var(--amber-200); --color-border-positive-soft: var(--green-200);
-  --color-accent: var(--neutral-900); --color-accent-hover: var(--neutral-800); --color-on-accent: var(--neutral-0); --color-icon: var(--neutral-900); --color-icon-muted: var(--neutral-600);
+  --color-accent: var(--neutral-900); --color-accent-hover: var(--neutral-800); --color-accent-pressed: var(--neutral-700); --color-on-accent: var(--neutral-0); --color-icon: var(--neutral-900); --color-icon-muted: var(--neutral-600);
   --focus-ring-color: var(--neutral-900); --focus-ring-halo: var(--neutral-0); --color-selection: var(--neutral-200); --pattern-dot-color: var(--neutral-300); --chip-on-artwork-bg: rgb(255 255 255 / 0.92);
   /* spacing */
   --space-0-5: 2px; --space-1: 4px; --space-1-5: 6px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px; --space-16: 64px; --space-24: 96px;

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { IconButton } from "./button";
 import { isDialogBackdropClick } from "./dialog-backdrop";
+import { dialogLeave, useLeave } from "./leave";
 import styles from "./dialog.module.css";
 
 export type DialogSize = "sm" | "md" | "lg" | "xl";
@@ -10,7 +11,8 @@ export type DialogSize = "sm" | "md" | "lg" | "xl";
 /**
  * A native dialog for one decision or one focused view. Render it only while it is open: it opens with showModal()
  * on mount (focus moves in and is trapped; mark one control with `data-dialog-focus` to start there), closes on Escape, the close button or a backdrop press, and returns
- * focus to whatever had it before. While `busy`, it cannot be dismissed so a running action finishes in view.
+ * focus to whatever had it before. Closing is immediate; a copy of the dialog fades out where it was (leave.ts).
+ * While `busy`, it cannot be dismissed so a running action finishes in view.
  * `modal={false}` is for dialogs about the work in the Workspace: they open in the work-area overlay and leave the
  * chat usable.
  */
@@ -74,6 +76,9 @@ export function Dialog({
       if (opener?.isConnected) opener.focus();
     };
   }, [modal]);
+
+  // The leaving motion: below 640 px a dialog is a bottom sheet and sinks, above it shrinks slightly.
+  useLeave(ref, (dialog) => (dialog.open ? dialogLeave({ sheet: true, scrim: modal }) : null));
 
   const dismiss = () => {
     if (!blocked.current) close.current();

@@ -291,10 +291,15 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 @keyframes e-fade { from { opacity: 0; } }
 @keyframes e-slide-up { from { opacity: 0; transform: translateY(calc(var(--enter-shift) * 12)); } }
 @keyframes e-slide-in { from { opacity: 0; transform: translateX(calc(var(--enter-shift) * 12)); } }
+/* The same entrances as classes, for a native dialog with its own layout and for a plain dimmed layer or picture: a CSS module cannot name the keyframes above. */
+.e-enter-dialog[open] { animation: e-enter var(--duration-base) var(--ease-out); }
+.e-enter-dialog::backdrop { animation: e-fade var(--duration-base) ease; }
+.e-enter-fade { animation: e-fade var(--duration-base) ease both; }
+.e-enter-fade--slow { animation-duration: var(--duration-slow); }
 .e-dialog { --dialog-width: var(--dialog-width-md); flex-direction: column; width: min(100% - var(--space-gutter) * 2, var(--dialog-width)); max-height: min(90dvh, 100% - var(--space-gutter) * 2); padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-panel); background: var(--color-bg-paper); color: var(--color-text); box-shadow: var(--shadow-modal); overflow: hidden; }
 .e-dialog[open], .e-dialog[data-static] { display: flex; }
 .e-dialog[open] { animation: e-enter var(--duration-base) var(--ease-out); }
-.e-dialog::backdrop { background: var(--color-bg-scrim); }
+.e-dialog::backdrop { background: var(--color-bg-scrim); animation: e-fade var(--duration-base) ease; }
 .e-dialog--sm { --dialog-width: var(--dialog-width-sm); }
 .e-dialog--lg { --dialog-width: var(--dialog-width-lg); }
 .e-dialog--xl { --dialog-width: var(--dialog-width-xl); }
@@ -307,7 +312,7 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .e-drawer { --dialog-width: var(--drawer-width-md); flex-direction: column; width: min(100%, var(--dialog-width)); height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; border-radius: var(--radius-panel) 0 0 var(--radius-panel); background: var(--color-bg-paper); color: var(--color-text); box-shadow: var(--shadow-modal); overflow: hidden; }
 .e-drawer[open], .e-drawer[data-static] { display: flex; }
 .e-drawer[open] { animation: e-slide-in var(--duration-slow) var(--ease-drawer); }
-.e-drawer::backdrop { background: var(--color-bg-scrim); }
+.e-drawer::backdrop { background: var(--color-bg-scrim); animation: e-fade var(--duration-slow) ease; }
 .e-drawer--lg { --dialog-width: var(--drawer-width-lg); }
 @media (max-width: 639px) {
   /* every dialog and drawer becomes a bottom sheet */
@@ -321,12 +326,15 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 }
 
 /* ---------- Menu, popover ---------- */
-.e-menu { display: grid; gap: var(--space-0-5); min-width: var(--menu-min-width); padding: var(--space-1-5); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-bg-paper); box-shadow: var(--shadow-overlay); z-index: var(--z-popover); transform-origin: top right; animation: e-enter var(--menu-duration) var(--ease-out); }
-.e-menu[hidden] { display: none; }
+.e-menu { display: grid; gap: var(--space-0-5); min-width: var(--menu-min-width); padding: var(--space-1-5); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-bg-paper); box-shadow: var(--shadow-overlay); z-index: var(--z-popover); transform-origin: top right; transition: opacity var(--menu-duration) var(--ease-out), transform var(--menu-duration) var(--ease-out), display var(--menu-duration); transition-behavior: allow-discrete; }
+/* Opening and closing are one transition between two states, so a menu closed while it is still opening turns
+   round from where it is. A closing menu takes no presses: the press goes to what is under it. */
+@starting-style { .e-menu, .e-popover { opacity: 0; transform: scale(var(--enter-scale)); } }
+.e-menu[hidden] { display: none; opacity: 0; transform: scale(var(--enter-scale)); pointer-events: none; transition-duration: var(--duration-fast); }
 .e-menu__item { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--menu-row-height); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-small); background: transparent; color: var(--color-text); font: var(--text-label); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--duration-fast) ease; }
 .e-menu__item .e-icon { --icon-size: var(--icon-sm); }
 .e-menu__item .e-menu__check { margin-left: auto; visibility: hidden; }@media (hover: hover) and (pointer: fine) { .e-menu__item:hover { background: var(--color-bg-hover); } }
-.e-menu__item[data-force~="hover"] { background: var(--color-bg-hover); }.e-menu__item:active, .e-menu__item[data-force~="active"] { background: var(--color-border); }
+.e-menu__item[data-force~="hover"] { background: var(--color-bg-hover); }
 .e-menu__item[aria-checked="true"], .e-menu__item[aria-current="true"] { background: var(--color-bg-selected); }
 .e-menu__item[aria-checked="true"] .e-menu__check, .e-menu__item[aria-current="true"] .e-menu__check { visibility: visible; }
 .e-menu__item--danger { color: var(--color-text-danger); }@media (hover: hover) and (pointer: fine) { .e-menu__item--danger:hover { background: var(--color-bg-danger-soft); } }
@@ -334,8 +342,8 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .e-menu__item:disabled, .e-menu__item[aria-disabled="true"] { background: transparent; color: var(--color-text-disabled); cursor: not-allowed; }
 .e-menu__label { padding: var(--space-2) var(--space-3) var(--space-1); font: var(--text-caption); letter-spacing: var(--tracking-caption); color: var(--color-text-muted); }
 .e-menu__separator { height: 1px; margin: var(--space-1) 0; background: var(--color-border); }
-.e-popover { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-bg-paper); box-shadow: var(--shadow-overlay); z-index: var(--z-popover); animation: e-enter var(--menu-duration) var(--ease-out); }
-.e-popover[hidden] { display: none; }
+.e-popover { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-bg-paper); box-shadow: var(--shadow-overlay); z-index: var(--z-popover); transition: opacity var(--menu-duration) var(--ease-out), transform var(--menu-duration) var(--ease-out), display var(--menu-duration); transition-behavior: allow-discrete; }
+.e-popover[hidden] { display: none; opacity: 0; transform: scale(var(--enter-scale)); pointer-events: none; transition-duration: var(--duration-fast); }
 .e-anchor { position: relative; display: inline-flex; }
 .e-anchor > .e-menu, .e-anchor > .e-popover { position: absolute; top: calc(100% + var(--space-2)); right: 0; }
 .e-anchor--start > .e-menu, .e-anchor--start > .e-popover { right: auto; left: 0; transform-origin: top left; }
@@ -389,6 +397,18 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
   .e-table--stack td, .e-table--stack td:first-child, .e-table--stack td:last-child { display: flex; justify-content: space-between; gap: var(--space-4); height: auto; padding: var(--space-1) 0; border: 0; text-align: right; }
   .e-table--stack td::before { content: attr(data-label); font: var(--text-label); color: var(--color-text-muted); text-align: left; }
 }
+
+/* ---------- Pressed ---------- */
+/* A pressed control changes colour and does not shrink (press-scale is 1). The colour arrives at once, with no fade, so a quick tap shows it too; it leaves with the control's own fade. Phones have no hover and no tap highlight, so this is the only sign there that a press was taken. Disabled and busy controls do not respond. */
+:is(.e-button, .e-icon-button, .e-chip, .e-segmented__item, .e-menu__item, button.e-avatar):active { transition-duration: 0s; }
+:is(.e-button--secondary, .e-button--quiet, .e-icon-button--outlined, .e-icon-button--quiet, .e-chip, button.e-avatar):is(:active, [data-force~="active"]):not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background: var(--color-bg-pressed); }
+.e-icon-button--on-artwork:is(:active, [data-force~="active"]):not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background: var(--color-bg-pressed); }
+:is(.e-button--primary, .e-icon-button--primary, .e-icon-button[aria-pressed="true"]):is(:active, [data-force~="active"]):not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background: var(--color-accent-pressed); }
+.e-button--danger:is(:active, [data-force~="active"]):not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background: var(--color-bg-danger-soft-pressed); }
+.e-button--danger-filled:is(:active, [data-force~="active"]):not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background: var(--color-bg-danger-pressed); }
+.e-segmented__item:is(:active, [data-force~="active"]):not([aria-selected="true"], [aria-pressed="true"], :disabled) { background: var(--color-bg-pressed); color: var(--color-text); }
+.e-menu__item:is(:active, [data-force~="active"]):not(:disabled, [aria-disabled="true"]) { background: var(--color-bg-pressed); }
+.e-menu__item--danger:is(:active, [data-force~="active"]):not(:disabled, [aria-disabled="true"]) { background: var(--color-bg-danger-soft-pressed); }
 
 /* ---------- Card ---------- */
 .e-card { position: relative; min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-bg-paper); }

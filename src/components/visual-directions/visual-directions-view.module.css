@@ -205,7 +205,6 @@
   max-height: none;
   object-fit: contain;
   border-radius: var(--radius-small);
-  animation: e-fade var(--duration-base) ease both;
 }
 .enlarged figcaption {
   padding-top: var(--space-2);

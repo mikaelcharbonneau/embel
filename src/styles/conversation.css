@@ -1334,8 +1334,10 @@
   cursor: pointer;
   transition: border-color var(--duration-fast) ease;
 }
-.conversation-panel-card:hover {
-  border-color: var(--color-border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .conversation-panel-card:hover {
+    border-color: var(--color-border-strong);
+  }
 }
 .conversation-panel-card:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
@@ -1628,8 +1630,10 @@
   cursor: pointer;
   animation: e-fade var(--duration-base) var(--ease-out);
 }
-.conversation-jump:hover {
-  background: var(--color-bg-sunken);
+@media (hover: hover) and (pointer: fine) {
+  .conversation-jump:hover {
+    background: var(--color-bg-sunken);
+  }
 }
 /* Embel's thinking: live (shimmering label and timer), then folded "Thought for 12 seconds". */
 .e-thinking-panel {
@@ -1650,8 +1654,10 @@ details.e-thinking-panel > summary {
 details.e-thinking-panel > summary::-webkit-details-marker {
   display: none;
 }
-details.e-thinking-panel > summary:hover {
-  color: var(--color-text);
+@media (hover: hover) and (pointer: fine) {
+  details.e-thinking-panel > summary:hover {
+    color: var(--color-text);
+  }
 }
 .e-thinking-panel__chevron {
   transition: transform var(--duration-fast) var(--ease-out);

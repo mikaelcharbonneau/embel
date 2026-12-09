@@ -1,7 +1,18 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { Icon } from "./icon";
+import { useLeave } from "./leave";
 
 type Toast = { id: number; message: string; action?: { label: string; onSelect: () => void } };
 type Show = (message: string, action?: Toast["action"]) => void;
@@ -32,9 +43,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="e-toast-region e-on-inverse" role="status" aria-live="polite">
         {toast ? (
-          <div
+          <ToastBox
             key={toast.id}
-            className="e-toast"
             onPointerEnter={() => setPaused(true)}
             onPointerLeave={() => setPaused(false)}
             onFocus={() => setPaused(true)}
@@ -56,11 +66,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <button type="button" className="e-toast__close" aria-label="Dismiss" onClick={() => setToast(null)}>
               <Icon name="x" size="sm" />
             </button>
-          </div>
+          </ToastBox>
         ) : null}
       </div>
     </ToastContext.Provider>
   );
+}
+
+/** The toast itself. When it is dismissed, times out or is replaced, a copy sinks and fades where it was. */
+function ToastBox(props: ComponentProps<"div">) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLeave(ref, { to: "sink", inPlace: true });
+  return <div ref={ref} className="e-toast" {...props} />;
 }
 
 /** Shows a toast: `toast("Brand kit downloaded")`, or with an action: `toast("Moved to Deleted", { label: "Undo", onSelect })`. */

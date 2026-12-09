@@ -37,6 +37,8 @@ Every text/background and icon/background pair the system paints, with the outli
 | Danger badge, field message, danger button hover | `color-text-danger` #a42a2a | `color-bg-danger-soft` #faeeee | 6.29:1 | 4.5:1 | pass |
 | Warning badge and field message | `color-text-warning` #6b4617 | `color-bg-warning-soft` #fff8e9 | 7.89:1 | 4.5:1 | pass |
 | Label on a hovered or selected row, chip or button | `color-text` #191919 | `color-bg-hover` #f1f0ee | 15.43:1 | 4.5:1 | pass |
+| Label on a pressed row, chip or button | `color-text` #191919 | `color-bg-pressed` #e4e3df | 13.69:1 | 4.5:1 | pass |
+| Label on a pressed danger button or danger row | `color-text-danger` #a42a2a | `color-bg-danger-soft-pressed` #f2dada | 5.37:1 | 4.5:1 | pass |
 | Label on a hovered or selected row, chip or button | `color-text` #191919 | `color-bg-selected` #f1f0ee | 15.43:1 | 4.5:1 | pass |
 | Unselected segment label | `color-text-muted` #696965 | `color-bg-sunken` #f1f0ee | 4.84:1 | 4.5:1 | pass |
 | Menu row while pressed; avatar button on hover (pressed fill is neutral-200) | `color-text` #191919 | `color-border` #e4e3df | 13.69:1 | 4.5:1 | pass |
@@ -50,6 +52,8 @@ Every text/background and icon/background pair the system paints, with the outli
 | --- | --- | --- | --- | --- | --- |
 | Primary button, current nav item, selected segment, send button | `color-on-accent` #ffffff | `color-accent` #191919 | 17.58:1 | 4.5:1 | pass |
 | The same on hover; toast action on hover | `color-on-accent` #ffffff | `color-accent-hover` #3a3a37 | 11.41:1 | 4.5:1 | pass |
+| The same while pressed | `color-on-accent` #ffffff | `color-accent-pressed` #52524e | 7.85:1 | 4.5:1 | pass |
+| Label on a pressed filled danger button | `color-on-accent` #ffffff | `color-bg-danger-pressed` #701c1c | 11.22:1 | 4.5:1 | pass |
 | Danger-filled button | `color-on-accent` #ffffff | `color-bg-danger` #a42a2a | 7.13:1 | 4.5:1 | pass |
 | Danger-filled button on hover | `color-on-accent` #ffffff | `color-bg-danger-hover` #8a2222 | 9.00:1 | 4.5:1 | pass |
 | Toast and tooltip text | `color-text-inverse` #ffffff | `color-bg-inverse` #191919 | 17.58:1 | 4.5:1 | pass |

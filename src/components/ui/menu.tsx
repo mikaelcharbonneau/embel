@@ -13,6 +13,9 @@ import {
 } from "react";
 import { Icon, type IconName } from "./icon";
 
+/** Whether hiding the menu will run a closing transition (not where motion is unsupported, as in tests). */
+const willTransition = (menu: HTMLElement) => Number.parseFloat(window.getComputedStyle(menu).transitionDuration) > 0;
+
 export type MenuItem =
   | { kind: "action"; label: string; icon?: IconName; onSelect: () => void; danger?: boolean; disabled?: boolean }
   | {
@@ -59,20 +62,31 @@ export function Menu({
   closeOn?: unknown;
 }) {
   const [open, setOpen] = useState(false);
+  // The rows stay while a closed menu fades out, or it would empty and shrink as it goes. `leaving` is set only
+  // when a closing transition will really run (none does where motion is unsupported, as in tests) and ends with
+  // it; opening again clears it, so the same rows turn round from where they are.
+  const [leaving, setLeaving] = useState(false);
   const [closedFor, setClosedFor] = useState(closeOn);
   if (closedFor !== closeOn) {
     setClosedFor(closeOn);
     setOpen(false);
+    setLeaving(false);
   }
   const id = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const close = () => {
+    const menu = menuRef.current;
+    if (menu && open) setLeaving(willTransition(menu));
+    setOpen(false);
+  };
+  const shown = open || leaving;
   const rows = () => [
     ...(menuRef.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ?? []),
   ];
 
   const closeMenu = (refocus: boolean) => {
-    setOpen(false);
+    close();
     if (refocus) triggerRef.current?.focus();
   };
 
@@ -94,6 +108,7 @@ export function Menu({
       document.addEventListener("click", swallow, true);
       window.setTimeout(() => document.removeEventListener("click", swallow, true), 1000);
       window.setTimeout(() => document.removeEventListener("click", swallow, true), 600);
+      setLeaving(menuRef.current ? willTransition(menuRef.current) : false);
       setOpen(false);
     };
     document.addEventListener("pointerdown", outside, true);
@@ -114,7 +129,7 @@ export function Menu({
     else if (event.key === "Escape") {
       event.preventDefault();
       closeMenu(true);
-    } else if (event.key === "Tab") setOpen(false);
+    } else if (event.key === "Tab") close();
   };
 
   const choose = (select: () => void) => {
@@ -128,7 +143,13 @@ export function Menu({
         "aria-haspopup": "menu",
         "aria-expanded": open,
         "aria-controls": id,
-        onClick: () => setOpen((value) => !value),
+        onClick: () => {
+          if (open) close();
+          else {
+            setLeaving(false);
+            setOpen(true);
+          }
+        },
         ref: triggerRef,
       })}
       <div
@@ -138,19 +159,26 @@ export function Menu({
         aria-label={label}
         className="e-menu"
         hidden={!open}
+        // A closing menu is out of the way of the keyboard and of assistive technology at once.
+        inert={!open}
+        // The fade out has ended. A cancelled transition is not an end: closing a menu that is still opening
+        // cancels the opening one at that same moment.
+        onTransitionEnd={(event) => {
+          if (event.target === event.currentTarget && event.propertyName === "opacity" && !open) setLeaving(false);
+        }}
         onKeyDown={onKeyDown}
         onBlur={(event) => {
           const next = event.relatedTarget as Node | null;
-          if (next && !menuRef.current?.contains(next) && !triggerRef.current?.contains(next)) setOpen(false);
+          if (next && !menuRef.current?.contains(next) && !triggerRef.current?.contains(next)) close();
         }}
       >
-        {summary && open ? (
+        {summary && shown ? (
           <>
             <div className="e-menu__summary">{summary}</div>
             <div className="e-menu__separator" role="separator" />
           </>
         ) : null}
-        {open &&
+        {shown &&
           items.map((item, index) => {
             if (item.kind === "separator") return <div key={index} className="e-menu__separator" role="separator" />;
             if (item.kind === "label")
@@ -169,7 +197,7 @@ export function Menu({
                   className="e-menu__item"
                   onClick={(event) => {
                     item.onClick?.(event);
-                    setOpen(false);
+                    close();
                   }}
                 >
                   {item.icon ? <Icon name={item.icon} size="sm" /> : null}

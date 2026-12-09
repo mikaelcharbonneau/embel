@@ -27,25 +27,29 @@ h3 { font-size: 15px; line-height: 1.4; font-weight: 500; letter-spacing: -.2px;
 .home-page .home-intake { margin-inline: var(--space-12) var(--space-8); }
 .button { border: 1px solid transparent; border-radius: var(--radius-control); padding: var(--space-3) var(--space-5); min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-3); font-size: var(--font-size-2); font-weight: 450; line-height: 1.25; text-align: center; white-space: nowrap; }
 .button.primary { background: var(--color-text); color: var(--color-bg-paper); }
-.button.primary:hover:not(:disabled) { background: var(--color-accent-hover); }
+@media (hover: hover) and (pointer: fine) { .button.primary:hover:not(:disabled) { background: var(--color-accent-hover); } }
 .button.secondary { background: var(--color-bg-paper); border-color: var(--color-border); }
-.button.secondary:hover:not(:disabled) { background: var(--color-bg-canvas); border-color: var(--color-border-strong); }
+@media (hover: hover) and (pointer: fine) { .button.secondary:hover:not(:disabled) { background: var(--color-bg-canvas); border-color: var(--color-border-strong); } }
 .button.small { min-height: 44px; font-size: var(--font-size-2); padding: var(--space-2) var(--space-4); gap: var(--space-1-5); }
 .button.danger { color: var(--color-text-danger); border-color: var(--color-border-danger-soft); background: var(--color-bg-paper); }
-.button.danger:hover { background: var(--color-bg-danger-soft); }
+@media (hover: hover) and (pointer: fine) { .button.danger:hover { background: var(--color-bg-danger-soft); } }
 /* Disabled buttons stay readable: muted fill and text instead of fading the whole control. */
 .button:disabled, .button[aria-disabled=true] { opacity: 1; background: var(--color-bg-sunken); border-color: transparent; color: var(--color-text-muted); }
 .text-link { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); font-size: var(--font-size-2); color: var(--color-text-muted); border: 0; padding: var(--space-2) 0; min-height: 44px; text-align: left; }
-.text-link:hover { color: var(--color-text); }
+@media (hover: hover) and (pointer: fine) { .text-link:hover { color: var(--color-text); } }
 .text-link.danger-text { color: var(--color-text-danger); }
 .icon-button { display: grid; place-items: center; border: 1px solid var(--color-border); width: 44px; height: 44px; border-radius: var(--radius-small); background: var(--color-bg-paper); }
-.icon-button:hover { background: var(--color-bg-sunken); }
+@media (hover: hover) and (pointer: fine) { .icon-button:hover { background: var(--color-bg-sunken); } }
 .icon-button.subtle { border-color: transparent; background: transparent; color: var(--color-text-muted); }
-.icon-button.subtle:hover { background: var(--color-bg-sunken); color: var(--color-text); }
+@media (hover: hover) and (pointer: fine) { .icon-button.subtle:hover { background: var(--color-bg-sunken); color: var(--color-text); } }
+/* Pressed: a colour change at once, on every device (phones have no hover). Controls do not shrink (--press-scale is 1). */
+.button.primary:active:not(:disabled, [aria-disabled=true]) { background: var(--color-accent-pressed); }
+.button.secondary:active:not(:disabled, [aria-disabled=true]), .icon-button:active:not(:disabled) { background: var(--color-bg-pressed); }
+.button.danger:active:not(:disabled, [aria-disabled=true]) { background: var(--color-bg-danger-soft-pressed); }
 .small-badge { background: var(--color-bg-sunken); color: var(--color-text-muted); display: inline-flex; padding: var(--space-1) var(--space-2); border-radius: var(--radius-inset); font-size: var(--font-size-2); font-weight: 400; white-space: nowrap; }
 .secondary-text { font-size: var(--font-size-2); color: var(--color-text-muted); }
 .scope-option { position: relative; display: flex; align-items: flex-start; gap: var(--space-3); border: 1px solid var(--color-border); background: var(--color-bg-paper); border-radius: var(--radius-card); padding: var(--space-5) var(--space-4); cursor: pointer; }
-.scope-option:hover { border-color: var(--color-border-strong); }
+@media (hover: hover) and (pointer: fine) { .scope-option:hover { border-color: var(--color-border-strong); } }
 .scope-option.selected { border-color: var(--color-text); background: var(--color-text); color: var(--color-bg-paper); }
 .scope-option:focus-within { outline: 2px solid var(--color-text); outline-offset: 3px; }
 .scope-option > input { position: absolute; opacity: 0; height: 1px; width: 1px; margin: 0; }
@@ -92,7 +96,7 @@ h3 { font-size: 15px; line-height: 1.4; font-weight: 500; letter-spacing: -.2px;
 .segment-fields .field-label { font-size: var(--font-size-2); }
 .segment-fields textarea { font-size: var(--font-size-2); }
 .add-audience { display: flex; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; padding: var(--space-4) var(--space-5); min-height: 46px; border: 1px dashed var(--color-border-strong); border-radius: var(--radius-small); margin-top: var(--space-5); font-size: var(--font-size-2); }
-.add-audience:hover { background: var(--color-bg-paper); border-color: var(--color-border-control); }
+@media (hover: hover) and (pointer: fine) { .add-audience:hover { background: var(--color-bg-paper); border-color: var(--color-border-control); } }
 .review-complete { display: flex; gap: var(--space-3); background: var(--color-bg-positive-soft); color: var(--color-text-positive); border-radius: var(--radius-small); padding: var(--space-5); margin-top: var(--space-5); }
 .review-complete strong { font-size: var(--font-size-2); font-weight: 500; }
 .review-complete p { font-size: var(--font-size-2); margin-top: var(--space-1); }
