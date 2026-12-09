@@ -9,10 +9,13 @@ import { useEffect, useRef, useState, type RefObject } from "react";
  * the end by itself:
  * - while the person is at the end, new content keeps them there;
  * - once they scroll up, nothing moves them and "Jump to latest" appears;
- * - messages that arrive after the conversation opened slide in (`e-turn--enter`); those already there don't.
+ * - messages and folded answers that arrive after the conversation opened slide in (`e-turn--enter`); those
+ *   already there don't.
  */
 
 const NEAR_END_PX = 48;
+/** What slides in when it is added to the conversation: a message, and an answer folding into it. */
+const ARRIVING = ".e-turn, .e-answer, .guided-choice-answer";
 
 function scrollerOf(node: HTMLElement): HTMLElement | null {
   for (let element = node.parentElement; element; element = element.parentElement) {
@@ -63,7 +66,7 @@ export function useConversationFollow(log: RefObject<HTMLElement | null>) {
       for (const record of records)
         for (const child of record.addedNodes) {
           if (!(child instanceof HTMLElement)) continue;
-          const turns = child.matches(".e-turn") ? [child] : [...child.querySelectorAll<HTMLElement>(".e-turn")];
+          const turns = child.matches(ARRIVING) ? [child] : [...child.querySelectorAll<HTMLElement>(ARRIVING)];
           for (const turn of turns) turn.classList.add("e-turn--enter");
         }
     });

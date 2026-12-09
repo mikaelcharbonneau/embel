@@ -32,6 +32,7 @@ import { leaveJourneyPanel, setJourneyPanelOpen } from "./shell-signals";
 import { useKeyboardScrollableQuestions } from "./scroll-region-access";
 import { useConversationFollow } from "./conversation-scroll";
 import { ShimmerText } from "./chat-motion";
+import { playArrival, useArrived } from "@/components/ui/arrivals";
 
 const WIDE_QUERY = "(min-width: 1024px)";
 
@@ -147,6 +148,21 @@ export function Workspace({
   useKeyboardScrollableQuestions(dock, hasReply);
   const layout = floating ? "float" : panelShown ? "split" : "column";
   const workHidden = hasWork && ((panelMode && closed) || (mode === "question" && !inlineWork));
+
+  // The options of Embel's next question follow its reply in; a question that was already there when the brand
+  // was opened is simply there (`status` is what Embel is working on, so it marks the wait).
+  const questionArrived = useArrived(Boolean(question), Boolean(status));
+  // A step's results opening beside the conversation, or the next step's replacing them, fade in. Not while the
+  // brand is still being read, not when the window is widened, and not when the person reopens a panel they closed.
+  const panelElement = useRef<HTMLElement>(null);
+  const panelBefore = useRef<{ step: string | null; settled: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const step = hasWork && mode === "panel" ? key : null;
+    const before = panelBefore.current;
+    panelBefore.current = { step, settled: !pending && wide };
+    if (step === null || !before?.settled || before.step === step || !panelShown) return;
+    if (panelElement.current) playArrival(panelElement.current);
+  }, [hasWork, mode, key, pending, wide, panelShown]);
 
   // The sidebar narrows while the panel is open beside the conversation.
   // While the step has not said what it shows, the layout only follows what was remembered and reports nothing.
@@ -350,6 +366,7 @@ export function Workspace({
           </div>
           {hasWork && (
             <section
+              ref={panelElement}
               id={panelId}
               className="conversation-panel e-focus-inset"
               aria-label={workLabel}
@@ -428,7 +445,11 @@ export function Workspace({
                 <ShimmerText>{status}</ShimmerText>
               </div>
             ) : null}
-            {question ? <div className="reply-question">{question}</div> : null}
+            {question ? (
+              <div className="reply-question" data-arrived={questionArrived || undefined}>
+                {question}
+              </div>
+            ) : null}
             <div ref={questionHost} className="reply-question" data-question-host="" />
             {reply}
             {floating && (

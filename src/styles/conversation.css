@@ -1617,6 +1617,22 @@
   --enter-shift: 8px;
   animation: e-rise var(--duration-slow) var(--ease-out) both;
 }
+/* An answer folding into the conversation arrives the same way as a message. */
+.conversation-workspace .e-answer.e-turn--enter,
+.conversation-workspace .guided-choice-answer.e-turn--enter {
+  --enter-shift: 8px;
+  animation: e-rise var(--duration-slow) var(--ease-out) both;
+}
+/* The options of Embel's next question follow its reply in, 80 ms behind it (docs/motion.md, "Results
+   arriving"). They take clicks from the first frame. */
+.conversation-workspace .reply-question[data-arrived] {
+  animation: e-rise var(--duration-slow) var(--ease-out) 80ms both;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .conversation-workspace .reply-question[data-arrived] {
+    --enter-shift: 8px;
+  }
+}
 /* "Jump to latest", above the reply box once the person has scrolled away from the newest message. */
 .conversation-jump {
   position: absolute;
@@ -1709,6 +1725,8 @@ details[open] > summary .e-thinking-panel__chevron {
 }
 @media (prefers-reduced-motion: reduce) {
   .conversation-workspace .e-turn.e-turn--enter,
+  .conversation-workspace .e-answer.e-turn--enter,
+  .conversation-workspace .guided-choice-answer.e-turn--enter,
   .e-reveal__word,
   .conversation-jump,
   .e-thinking-panel[data-state="live"] .e-thinking-panel__body p:last-child {
@@ -1716,5 +1734,9 @@ details[open] > summary .e-thinking-panel__chevron {
   }
   .e-thinking-panel__chevron {
     transition: none;
+  }
+  /* The group appears together: the options fade in with the reply, with no delay and no movement. */
+  .conversation-workspace .reply-question[data-arrived] {
+    animation-delay: 0ms;
   }
 }
