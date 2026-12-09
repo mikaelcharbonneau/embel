@@ -273,11 +273,13 @@ function OwnedPlans({
   const workspace = summary ? summaryWorkspace(summary) : null;
   // Only the owner changes the plan; a member sees the same page read-only (the server refuses a member either way).
   const manage = current.role !== "member";
+  // A plan bought in the iPhone or iPad app is changed and cancelled with Apple, never here (docs/apple-billing.md).
+  const apple = summary?.store === "apple";
   const monthly = summary && plan ? workspaceMonthlyCredits(summary, plan) : null;
   const outOfCredits = summary !== null && summary.balance <= 0;
   // Shown beside the plan in every state, out of credits included.
   const overLimit = summary?.workspace ? overMemberLimitText(summary.workspace) : null;
-  const nextStep = plan && manage ? upgradeFrom(plan, Boolean(summary?.subscription)) : null;
+  const nextStep = plan && manage && !apple ? upgradeFrom(plan, Boolean(summary?.subscription)) : null;
   const checkAgain = () => {
     if (dispatch({ type: "check_again" })) setReload((value) => value + 1);
   };
@@ -346,11 +348,19 @@ function OwnedPlans({
           This workspace’s plan can’t be shown right now. Check your connection and try again.
         </InlineMessage>
       )}
+      {apple && (
+        <InlineMessage live={false}>
+          This workspace’s plan is paid through Apple. Change or cancel it in Settings on the iPhone or iPad that bought
+          it: tap your name, then Subscriptions.
+        </InlineMessage>
+      )}
       {summary?.subscription?.status === "past_due" && (
         <InlineMessage tone="warning" live={false}>
-          {manage
-            ? "The last payment for this workspace didn’t go through. Update the payment method in Manage plan to keep the plan."
-            : "The last payment for this workspace didn’t go through. The workspace owner can update the payment method to keep the plan."}
+          {apple
+            ? "The last payment through Apple didn’t go through. Apple is trying again; updating the payment method in the Apple account that pays keeps the plan."
+            : manage
+              ? "The last payment for this workspace didn’t go through. Update the payment method in Manage plan to keep the plan."
+              : "The last payment for this workspace didn’t go through. The workspace owner can update the payment method to keep the plan."}
         </InlineMessage>
       )}
       {summary && plan && outOfCredits ? (
@@ -384,7 +394,14 @@ function OwnedPlans({
       {summary && plan && overLimit && <InlineMessage live={false}>{overLimit}</InlineMessage>}
       {summary && plan ? (
         <PlanGrid
-          view={{ kind: "owned", summary, plan, manage, busy, onChoose: (id, action) => void choose(id, action) }}
+          view={{
+            kind: "owned",
+            summary,
+            plan,
+            manage: manage && !apple,
+            busy,
+            onChoose: (id, action) => void choose(id, action),
+          }}
         />
       ) : loadError ? (
         <PlanGrid view={{ kind: "unavailable" }} />

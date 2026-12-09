@@ -56,6 +56,10 @@ export type ApiErrorCode =
   | "invitation_used"
   | "invitation_wrong_email"
   | "billing_active"
+  | "billing_active_apple"
+  | "billing_active_stripe"
+  | "apple_other_workspace"
+  | "apple_transaction_invalid"
   | "workspace_owner_required"
   | "billing_pending"
   | "checkout_opening"
@@ -135,6 +139,17 @@ const failures = {
   invitation_used: [409, "This invitation has already been used."],
   invitation_wrong_email: [403, "This invitation was sent to a different email address."],
   billing_active: [409, "This workspace already has a paid plan. Use Manage plan to change or cancel it."],
+  // A workspace pays one way at a time (docs/apple-billing.md).
+  billing_active_apple: [
+    409,
+    "This workspace pays for its plan through Apple. Change or cancel it in Settings on the iPhone or iPad that bought it.",
+  ],
+  billing_active_stripe: [409, "This workspace already pays for its plan on the Embel website. Manage it there."],
+  apple_other_workspace: [
+    409,
+    "Your Apple ID already pays for another Embel workspace. Change or cancel that plan in your iPhone’s Settings.",
+  ],
+  apple_transaction_invalid: [400, "This purchase couldn’t be confirmed with Apple."],
   // Billing of a workspace is its owner's: a member sees the plan and credits but cannot change them.
   workspace_owner_required: [403, "Only the workspace owner can change the plan."],
   billing_pending: [409, "A plan payment is still being confirmed. Check again in a few minutes."],

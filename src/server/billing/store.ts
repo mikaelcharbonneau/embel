@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { PaidPlanId } from "@/domain/billing";
+import { ApiError } from "../http/errors";
 
 /** The billing records, through the server-only database functions (service_role). Billing belongs to a
  * workspace: every `ownerId` here is a workspace id (the rows' `owner_id`), never a person's. */
@@ -17,6 +18,13 @@ export interface BillingStore {
   claimCheckout(ownerId: string): Promise<boolean>;
   releaseCheckout(ownerId: string): Promise<void>;
   liveSubscriptionCount(ownerId: string): Promise<number>;
+  /** Saves an Apple subscription and grants its transaction's credits once (docs/apple-billing.md). Refusals:
+   * `apple_other_workspace`, `billing_active_stripe`, `not_found` (the workspace is gone). */
+  applyAppleTransaction(record: AppleTransactionRecord): Promise<void>;
+  /** The workspace an Apple subscription belongs to, or null when none has recorded it. */
+  appleOwner(originalTransactionId: string): Promise<string | null>;
+  appleNotificationSeen(notificationId: string): Promise<boolean>;
+  recordAppleNotification(notificationId: string, type: string): Promise<void>;
   applyInvoice(input: {
     ownerId: string;
     invoiceId: string;
@@ -41,6 +49,24 @@ export type SubscriptionState = {
   syncedAt: Date;
 };
 
+/** One verified Apple subscription transaction, as the database records it. `autoRenew` and `pendingPlanId`
+ * come from Apple's renewal information; `autoRenew` is null when there was none (a transaction the app sent),
+ * and the stored values stay. */
+export type AppleTransactionRecord = {
+  ownerId: string;
+  environment: "Production" | "Sandbox" | "Xcode";
+  originalTransactionId: string;
+  transactionId: string;
+  productId: string;
+  planId: PaidPlanId;
+  periodStart: Date;
+  periodEnd: Date;
+  status: "active" | "grace" | "retry" | "expired" | "revoked";
+  autoRenew: boolean | null;
+  pendingPlanId: PaidPlanId | null;
+  signedAt: Date;
+};
+
 const ownerStateSchema = z.object({
   customerId: z.string().nullable().optional(),
   subscription: z
@@ -54,10 +80,13 @@ const ownerStateSchema = z.object({
     })
     .nullable()
     .optional(),
+  appleLive: z.boolean().optional(),
 });
 export type BillingOwnerState = {
   customerId: string | null;
   subscription: z.infer<typeof ownerStateSchema>["subscription"];
+  /** The workspace pays through Apple (a live Apple subscription). */
+  appleLive?: boolean;
 };
 
 function failure(step: string, error: { code?: string } | null) {
@@ -71,7 +100,11 @@ export function supabaseBillingStore(admin: SupabaseClient): BillingStore {
       const { data, error } = await admin.rpc("billing_owner_state", { p_owner: ownerId });
       failure("owner_state", error);
       const parsed = ownerStateSchema.parse(data ?? {});
-      return { customerId: parsed.customerId ?? null, subscription: parsed.subscription ?? null };
+      return {
+        customerId: parsed.customerId ?? null,
+        subscription: parsed.subscription ?? null,
+        appleLive: parsed.appleLive === true,
+      };
     },
     async linkCustomer(ownerId, customerId) {
       const { data, error } = await admin.rpc("billing_link_customer", { p_owner: ownerId, p_customer: customerId });
@@ -125,6 +158,49 @@ export function supabaseBillingStore(admin: SupabaseClient): BillingStore {
       const { data, error } = await admin.rpc("billing_live_subscription_count", { p_owner: ownerId });
       failure("live_subscription_count", error);
       return z.number().int().parse(data);
+    },
+    async applyAppleTransaction(record) {
+      const { error } = await admin.rpc("billing_apply_apple_transaction", {
+        p_owner: record.ownerId,
+        p_environment: record.environment,
+        p_original: record.originalTransactionId,
+        p_transaction: record.transactionId,
+        p_product: record.productId,
+        p_plan: record.planId,
+        p_period_start: record.periodStart.toISOString(),
+        p_period_end: record.periodEnd.toISOString(),
+        p_status: record.status,
+        p_auto_renew: record.autoRenew,
+        p_pending_plan: record.pendingPlanId,
+        p_signed_at: record.signedAt.toISOString(),
+      });
+      if (error) {
+        const message = typeof error.message === "string" ? error.message : "";
+        if (message.includes("apple_other_workspace")) throw new ApiError("apple_other_workspace");
+        if (message.includes("billing_active_stripe")) throw new ApiError("billing_active_stripe");
+        if (error.code === "P0002") throw new ApiError("not_found");
+      }
+      failure("apply_apple_transaction", error);
+    },
+    async appleOwner(originalTransactionId) {
+      const { data, error } = await admin.rpc("billing_apple_owner", { p_original: originalTransactionId });
+      failure("apple_owner", error);
+      return z
+        .uuid()
+        .nullable()
+        .parse(data ?? null);
+    },
+    async appleNotificationSeen(notificationId) {
+      const { data, error } = await admin.rpc("billing_apple_notification_seen", { p_notification: notificationId });
+      failure("apple_notification_seen", error);
+      return data === true;
+    },
+    async recordAppleNotification(notificationId, type) {
+      const { error } = await admin.rpc("billing_record_apple_notification", {
+        p_notification: notificationId,
+        p_type: type,
+      });
+      failure("record_apple_notification", error);
     },
     async applyInvoice(input) {
       const { error } = await admin.rpc("billing_apply_invoice", {

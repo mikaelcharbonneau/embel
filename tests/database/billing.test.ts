@@ -342,6 +342,7 @@ describe("paid plans", () => {
     expect(await service("select public.billing_owner_state($1) as r", [OWNER_A])).toEqual({
       customerId: null,
       subscription: null,
+      appleLive: false,
     });
     await link(OWNER_A, CUSTOMER_A);
     await applySubscription(OWNER_A);
@@ -355,6 +356,7 @@ describe("paid plans", () => {
         live: true,
         pendingPlanId: null,
       },
+      appleLive: false,
     });
   });
 

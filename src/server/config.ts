@@ -72,3 +72,25 @@ export function getStripeWebhookSecret(env: Environment = process.env): string {
   if (!secret || !/^whsec_[A-Za-z0-9+/=_-]{10,500}$/u.test(secret)) throw new ApiError("integration_unavailable");
   return secret;
 }
+
+/** The App Store environments whose signed purchases the server accepts (docs/apple-billing.md). */
+export type AppleEnvironmentName = "Production" | "Sandbox" | "Xcode";
+
+/**
+ * Apple In-App Purchase settings (server only). `bundleId`: the app's bundle id (`APPLE_BUNDLE_ID`, default
+ * com.embel.ios). `appAppleId`: the app's numeric Apple ID from App Store Connect (`APPLE_APP_APPLE_ID`), which
+ * Apple's library requires to verify Production purchases; without it only Sandbox ones are accepted.
+ * Production and Sandbox purchases are accepted everywhere (App Review buys in the Sandbox against the
+ * production server). Xcode's local StoreKit testing signs with a certificate no server can check, so its
+ * purchases are accepted only outside Vercel production and only with `EMBEL_APPLE_ACCEPT_XCODE=1`.
+ */
+export function getAppleBillingConfiguration(env: Environment = process.env) {
+  const bundleId = env.APPLE_BUNDLE_ID?.trim() || "com.embel.ios";
+  if (!/^[A-Za-z0-9.-]{3,155}$/u.test(bundleId)) throw new ApiError("integration_unavailable");
+  const rawAppId = env.APPLE_APP_APPLE_ID?.trim();
+  const appAppleId = rawAppId && /^[0-9]{1,15}$/u.test(rawAppId) ? Number(rawAppId) : null;
+  const environments = new Set<AppleEnvironmentName>(["Sandbox"]);
+  if (appAppleId !== null) environments.add("Production");
+  if (env.EMBEL_APPLE_ACCEPT_XCODE?.trim() === "1" && env.VERCEL_ENV !== "production") environments.add("Xcode");
+  return { bundleId, appAppleId, environments };
+}
