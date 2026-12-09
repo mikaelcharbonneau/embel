@@ -106,6 +106,7 @@ export async function startCheckout(
   const state = await deps.store.ownerState(workspace.id);
   // A workspace pays one way at a time: one paying through Apple changes its plan on the iPhone or iPad.
   if (state.appleLive) throw new ApiError("billing_active_apple");
+  if (state.googleLive) throw new ApiError("billing_active_google");
   // One subscription per workspace: plan changes and cancellation go through Manage.
   if (state.subscription?.live) throw new ApiError("billing_active");
   // A subscription whose first payment Stripe is still confirming is not live yet, but it becomes
@@ -161,6 +162,7 @@ export async function startPortal(
 ): Promise<string> {
   const state = await deps.store.ownerState(workspaceId);
   if (state.appleLive && !state.subscription?.live) throw new ApiError("billing_active_apple");
+  if (state.googleLive && !state.subscription?.live) throw new ApiError("billing_active_google");
   if (!state.customerId) throw new ApiError("not_found");
   const returnUrl = `${deps.origin}/plans`;
   let flow: Stripe.BillingPortal.SessionCreateParams.FlowData | undefined;

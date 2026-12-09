@@ -89,10 +89,13 @@ export const billingSummarySchema = z.strictObject({
       /** An Apple subscription's original transaction id and product (docs/apple-billing.md). */
       appleOriginalTransactionId: z.string().min(1).max(40).optional(),
       appleProductId: z.string().min(1).max(200).optional(),
+      /** A Google Play subscription's product (docs/google-billing.md). */
+      googleProductId: z.string().min(1).max(200).optional(),
     })
     .nullable(),
-  /** Which store pays for the plan: Stripe (the website), Apple (the iPhone and iPad app), or null on Free. */
-  store: z.enum(["stripe", "apple"]).nullable().optional(),
+  /** Which store pays for the plan: Stripe (the website), Apple (the iPhone and iPad app), Google Play (the
+   * Android app), or null on Free. */
+  store: z.enum(["stripe", "apple", "google"]).nullable().optional(),
   plans: z
     .array(
       z.strictObject({

@@ -275,11 +275,14 @@ function OwnedPlans({
   const manage = current.role !== "member";
   // A plan bought in the iPhone or iPad app is changed and cancelled with Apple, never here (docs/apple-billing.md).
   const apple = summary?.store === "apple";
+  // The same for a plan bought in the Android app with Google Play (docs/google-billing.md).
+  const google = summary?.store === "google";
+  const store = apple || google;
   const monthly = summary && plan ? workspaceMonthlyCredits(summary, plan) : null;
   const outOfCredits = summary !== null && summary.balance <= 0;
   // Shown beside the plan in every state, out of credits included.
   const overLimit = summary?.workspace ? overMemberLimitText(summary.workspace) : null;
-  const nextStep = plan && manage && !apple ? upgradeFrom(plan, Boolean(summary?.subscription)) : null;
+  const nextStep = plan && manage && !store ? upgradeFrom(plan, Boolean(summary?.subscription)) : null;
   const checkAgain = () => {
     if (dispatch({ type: "check_again" })) setReload((value) => value + 1);
   };
@@ -354,13 +357,21 @@ function OwnedPlans({
           it: tap your name, then Subscriptions.
         </InlineMessage>
       )}
+      {google && (
+        <InlineMessage live={false}>
+          This workspace’s plan is paid through Google Play. Change or cancel it in the Google Play Store app on
+          Android: tap your profile picture, then Payments &amp; subscriptions, then Subscriptions.
+        </InlineMessage>
+      )}
       {summary?.subscription?.status === "past_due" && (
         <InlineMessage tone="warning" live={false}>
           {apple
             ? "The last payment through Apple didn’t go through. Apple is trying again; updating the payment method in the Apple account that pays keeps the plan."
-            : manage
-              ? "The last payment for this workspace didn’t go through. Update the payment method in Manage plan to keep the plan."
-              : "The last payment for this workspace didn’t go through. The workspace owner can update the payment method to keep the plan."}
+            : google
+              ? "The last payment through Google Play didn’t go through. Google is trying again; updating the payment method in Google Play keeps the plan."
+              : manage
+                ? "The last payment for this workspace didn’t go through. Update the payment method in Manage plan to keep the plan."
+                : "The last payment for this workspace didn’t go through. The workspace owner can update the payment method to keep the plan."}
         </InlineMessage>
       )}
       {summary && plan && outOfCredits ? (
@@ -398,7 +409,7 @@ function OwnedPlans({
             kind: "owned",
             summary,
             plan,
-            manage: manage && !apple,
+            manage: manage && !store,
             busy,
             onChoose: (id, action) => void choose(id, action),
           }}

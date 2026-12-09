@@ -343,6 +343,7 @@ describe("paid plans", () => {
       customerId: null,
       subscription: null,
       appleLive: false,
+      googleLive: false,
     });
     await link(OWNER_A, CUSTOMER_A);
     await applySubscription(OWNER_A);
@@ -357,6 +358,7 @@ describe("paid plans", () => {
         pendingPlanId: null,
       },
       appleLive: false,
+      googleLive: false,
     });
   });
 

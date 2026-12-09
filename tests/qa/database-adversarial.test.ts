@@ -488,6 +488,12 @@ describe("independent database boundary attacks", () => {
       "public.billing_apple_owner(text)",
       "public.billing_apple_notification_seen(uuid)",
       "public.billing_record_apple_notification(uuid, text)",
+      // 20261209100000_google_play_billing: Google Play purchases and real-time developer
+      // notifications (service_role only).
+      "public.billing_apply_google_purchase(uuid, text, text, text, text, text, boolean, timestamp with time zone, timestamp with time zone, text, boolean, text, timestamp with time zone)",
+      "public.billing_google_owner(text)",
+      "public.billing_google_notification_seen(text)",
+      "public.billing_record_google_notification(text, text)",
     ]);
     // The baseline grants the worker helpers by name to production's roles, so a login
     // created afterwards executes nothing.

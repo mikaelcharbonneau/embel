@@ -158,7 +158,12 @@ const MAX_NOTIFICATION_BYTES = 256 * 1024;
 const notificationBodySchema = z.object({ signedPayload: z.string().min(20).max(200_000) });
 
 /** Refusals that sending the same notification again would not change: logged and acknowledged. */
-const SETTLED_REFUSALS = new Set(["apple_other_workspace", "billing_active_stripe", "not_found"]);
+const SETTLED_REFUSALS = new Set([
+  "apple_other_workspace",
+  "billing_active_stripe",
+  "billing_active_google",
+  "not_found",
+]);
 
 /**
  * App Store Server Notifications, version 2: renewals, plan changes, cancellations, refunds. The signed payload

@@ -73,6 +73,10 @@ function fakeStore(): { [K in keyof BillingStore]: ReturnType<typeof vi.fn> } {
     appleOwner: vi.fn(async () => null),
     appleNotificationSeen: vi.fn(async () => false),
     recordAppleNotification: vi.fn(async () => undefined),
+    applyGooglePurchase: vi.fn(async () => undefined),
+    googleOwner: vi.fn(async () => null),
+    googleNotificationSeen: vi.fn(async () => false),
+    recordGoogleNotification: vi.fn(async () => undefined),
   };
 }
 
