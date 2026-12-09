@@ -15,6 +15,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { flushSync } from "react-dom";
 import { IconButton } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -236,14 +237,34 @@ export function Workspace({
         ? { ...origin, x: origin.x + dx, y: origin.y + dy }
         : { ...origin, width: origin.width + dx, height: origin.height + dy };
     };
-    const move = (moveEvent: globalThis.PointerEvent) => change(kind, at(moveEvent), false);
+    // While it is moved the box is the pointer: its offset is written straight to the element as a transform, so
+    // nothing is laid out or rendered again on the way, and its place is saved once, where the drag ends. Resizing
+    // changes the layout whatever is done, so it goes through the preferences on every move.
+    const box = kind === "move" ? dock.current : null;
+    let end = { x: origin.x, y: origin.y };
+    const move = (moveEvent: globalThis.PointerEvent) => {
+      const to = at(moveEvent);
+      if (!box) {
+        change(kind, to, false);
+        return;
+      }
+      // Kept inside the conversation, as the saved place will be.
+      const next = placeReply({ ...preferences, x: to.x, y: to.y }, bounds);
+      end = { x: next.x, y: next.y };
+      box.style.transform = `translate3d(${end.x - origin.x}px, ${end.y - origin.y}px, 0)`;
+    };
     const stop = () => {
-      setDragging(null);
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", stop);
       handle.removeEventListener("pointercancel", stop);
-      // Remembered once, where the drag ended.
-      updateReplyPreferences((previous) => previous);
+      // The new place is drawn before the offset is taken away, so the box does not jump back for a frame.
+      // Either way the place is remembered once, where the drag ended.
+      flushSync(() => {
+        setDragging(null);
+        if (box) change("move", { ...origin, ...end }, true);
+        else updateReplyPreferences((previous) => previous);
+      });
+      if (box) box.style.transform = "";
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", stop);
