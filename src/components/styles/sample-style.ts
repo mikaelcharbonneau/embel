@@ -35,7 +35,8 @@ const EXAMPLE_RULES: Record<StyleRuleHeading, [StyleRule["level"], string][]> = 
 };
 
 const FALLBACK_PALETTE = ["#efe8dc", "#cdbfa6", "#8c6a4a", "#6f7559", "#2e2a25"];
-const PALETTE_NAMES = ["Ground", "Sand", "Clay", "Olive", "Ink"];
+// In lightness order: the olive green (#6f7559) is a little lighter than the clay brown (#8c6a4a).
+const PALETTE_NAMES = ["Ground", "Sand", "Olive", "Clay", "Ink"];
 
 /** Distinct colours from the board, lightest first, filled up to five from a neutral set. */
 function paletteFrom(board: readonly BoardImage[]) {
