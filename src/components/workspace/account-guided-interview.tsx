@@ -29,6 +29,7 @@ import {
   confirmGuidedSelection,
   guidedOpenTurn,
   guidedTurnOperation,
+  retryGuidedTurn,
   revisitGuidedStage,
   skipGuidedSlogan,
   type GuidedReply,
@@ -72,7 +73,10 @@ import {
 import type { ProjectEditorForm } from "./project-editor";
 import { guidedActivity, guidedAttempts, guidedTurnAction, guidedTurnStale } from "./guided-turn-coordinator";
 import { initialWorkAreaState, projectReach, workAreaReducer, workAreaView, type WorkView } from "./guided-work-view";
-import { useStrategyJobs } from "./use-strategy-jobs";
+import { useStrategyJobs, type RunThinking } from "./use-strategy-jobs";
+import type { ReplyRating } from "@/domain/reply-feedback";
+import { arrivedJustNow, RevealText, ShimmerText, ThinkingPanel } from "./chat-motion";
+import { ReplyActions, useReplyFeedback } from "./reply-actions";
 import { Workspace, type WorkspaceMode } from "./workspace-layout";
 import {
   useReplyRegistry,
@@ -142,6 +146,7 @@ export function AccountGuidedInterview({
   storage: ComponentProps<typeof ProjectEditorForm>["storage"];
 }) {
   const strategy = useStrategyJobs({ account, workspace, blocked: busy, guided: true });
+  const feedback = useReplyFeedback(workspace.saved.id);
   const [localInput, setLocalInput] = useState<GuidedInterviewInput>(
     () => workspace.guidedInput ?? { prompt: "", selection: null },
   );
@@ -734,6 +739,24 @@ export function AccountGuidedInterview({
     }
   }
 
+  // "Try again" under Embel's latest reply: the same turn asked again at the next revision (one credit, like any
+  // reply). The earlier reply stays in the conversation; its options, if it had any, are replaced.
+  async function tryAgain() {
+    if (lock.current || blocked || requestBlocked || !currentTurn || !startRepeatable) return;
+    if (bound?.job.state !== "succeeded") return;
+    lock.current = true;
+    setWorking(true);
+    setError(null);
+    try {
+      await persist(retryGuidedTurn(saved.context, currentTurn, saved.current_revision + 1));
+    } catch {
+      if (mounted.current) setError("Embel couldn’t be asked again. Your conversation is kept.");
+    } finally {
+      lock.current = false;
+      if (mounted.current) setWorking(false);
+    }
+  }
+
   const failed = bound && !strategyJobActive(bound.job) && !reply && bound.job.state !== "succeeded";
   const unverified = bound?.job.state === "succeeded" && !reply;
   const stale =
@@ -1221,23 +1244,25 @@ export function AccountGuidedInterview({
   );
   const liveMessages = liveItems.map((item) => {
     if (item.kind === "user") return userMessage(item.event.text, item.event.id);
-    const output = guidedTurnResult(jobs, item.turn, account.workspaceId, saved.id)?.reply;
+    const result = guidedTurnResult(jobs, item.turn, account.workspaceId, saved.id);
+    const output = result?.reply;
     if (!output || output.kind === "accepted" || output.kind === "redirect") return null;
+    const message = item.turn.stage === "personality" ? withoutScoreScaleNote(output.message) : output.message;
+    // Only the latest reply of the open step can be asked again, once nothing else is under way.
+    const retryable = item.turn.id === currentTurn?.id && result?.job.state === "succeeded" && !finishedInterview;
     return (
-      <article
+      <EmbelReply
         key={item.turn.id}
-        id={`guided-turn-${item.turn.id}`}
-        tabIndex={-1}
-        className="e-turn e-turn--settled"
-        aria-label="Embel response"
-      >
-        <div className="e-turn__main">
-          <p className="e-turn__text">
-            {item.turn.stage === "personality" ? withoutScoreScaleNote(output.message) : output.message}
-          </p>
-          {output.kind === "question" && <p className="e-turn__text e-strong">{output.question}</p>}
-        </div>
-      </article>
+        turnId={item.turn.id}
+        message={message}
+        question={output.kind === "question" ? output.question : null}
+        thinking={result ? strategy.thinking?.get(result.job.id) : undefined}
+        finishedAt={result?.job.finished_at ?? null}
+        rating={feedback.ratings.get(item.turn.id) ?? null}
+        onRate={(rating) => void feedback.rate(item.turn.id, rating, feedback.ratings.get(item.turn.id) ?? null)}
+        onRetry={retryable ? () => void tryAgain() : undefined}
+        retryDisabled={Boolean(blocked || requestBlocked || !startRepeatable)}
+      />
     );
   });
 
@@ -1258,7 +1283,9 @@ export function AccountGuidedInterview({
         role="status"
         aria-label="Researching your competitors"
       >
-        <p>{stopping ? "Cancelling research…" : "Researching your competitors…"}</p>
+        <p>
+          <ShimmerText>{stopping ? "Cancelling research…" : "Researching your competitors…"}</ShimmerText>
+        </p>
         <div className="e-progress" data-state={stopping ? "stopping" : "running"} aria-hidden="true">
           <div className="e-progress__track" />
         </div>
@@ -1266,14 +1293,13 @@ export function AccountGuidedInterview({
       </div>
     ) : (
       <>
-        <div
-          className="e-thinking"
-          role="status"
-          aria-label={stopping ? "Stopping…" : thinkingLabel === "Thinking…" ? "Embel is thinking" : thinkingLabel}
-        >
-          <Spinner />
-          <span>{stopping ? "Stopping…" : thinkingLabel}</span>
-        </div>
+        <ThinkingPanel
+          live
+          label={stopping ? "Stopping…" : thinkingLabel}
+          statusLabel={stopping ? "Stopping…" : thinkingLabel === "Thinking…" ? "Embel is thinking" : thinkingLabel}
+          startedAt={runningJob && !stopping ? runningJob.created_at : null}
+          parts={runningJob && !stopping ? (strategy.thinking?.get(runningJob.id)?.parts ?? null) : null}
+        />
         {updatesDelayed && (
           <p className="e-section__hint" role="status">
             {UPDATES_DELAYED}
@@ -1441,6 +1467,11 @@ export function AccountGuidedInterview({
       )}
       {startMessage}
       {liveMessages}
+      {feedback.problem && (
+        <p className="e-section__hint" role="status">
+          {feedback.problem}
+        </p>
+      )}
       {namingOpen && <div ref={setNamingMessages} className="guided-naming-messages" />}
       {identityMessage}
       <div ref={setChatSlot} className="conversation-chat-slot" />
@@ -1760,6 +1791,55 @@ function useHasChildren(host: HTMLElement | null) {
 const ignoreNamingCanvas = () => undefined;
 
 /** A finished brand's Send goes to Assets, unless the step on screen offers its own. */
+/** One of Embel's replies in the chat: its thinking (folded), its text, revealed word by word when it has just
+ * arrived, and the actions under it (docs/chat-feedback.md). */
+function EmbelReply({
+  turnId,
+  message,
+  question,
+  thinking,
+  finishedAt,
+  rating,
+  onRate,
+  onRetry,
+  retryDisabled,
+}: {
+  turnId: string;
+  message: string;
+  question: string | null;
+  thinking: RunThinking | undefined;
+  finishedAt: string | null;
+  rating: ReplyRating | null;
+  onRate: (rating: ReplyRating | null) => void;
+  onRetry?: () => void;
+  retryDisabled: boolean;
+}) {
+  // Decided once, when the reply first shows: a reply that is already there when the page opens shows at once.
+  const [reveal] = useState(() => arrivedJustNow(finishedAt));
+  return (
+    <article id={`guided-turn-${turnId}`} tabIndex={-1} className="e-turn e-turn--settled" aria-label="Embel response">
+      <div className="e-turn__main">
+        {thinking?.parts && <ThinkingPanel live={false} parts={thinking.parts} seconds={thinking.seconds} />}
+        <p className="e-turn__text">
+          <RevealText text={message} animate={reveal} />
+        </p>
+        {question && (
+          <p className="e-turn__text e-strong">
+            <RevealText text={question} animate={reveal} />
+          </p>
+        )}
+        <ReplyActions
+          text={question ? `${message}\n\n${question}` : message}
+          rating={rating}
+          onRate={onRate}
+          onRetry={onRetry}
+          retryDisabled={retryDisabled}
+        />
+      </div>
+    </article>
+  );
+}
+
 function FinishedBrandReply({ href }: { href: string }) {
   const router = useRouter();
   useWorkspaceReply({ label: "Continue to Assets", onSend: () => router.push(href) }, { fallback: true });

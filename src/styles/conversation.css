@@ -1581,3 +1581,107 @@
 .workspace-reply .home-attachment-chips {
   padding: 0;
 }
+
+/* ---------- AI-chat behaviour (docs/chat-feedback.md) ---------- */
+/* Messages that arrive while the conversation is open slide in; those already there when it opens don't. */
+.conversation-workspace .e-turn.e-turn--enter {
+  --enter-shift: 8px;
+  animation: e-rise var(--duration-slow) var(--ease-out) both;
+}
+/* "Jump to latest", above the reply box once the person has scrolled away from the newest message. */
+.conversation-jump {
+  position: absolute;
+  bottom: calc(100% + var(--space-3));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-paper);
+  color: var(--color-text);
+  font: var(--text-small);
+  white-space: nowrap;
+  cursor: pointer;
+  animation: e-fade var(--duration-base) var(--ease-out);
+}
+.conversation-jump:hover {
+  background: var(--color-bg-sunken);
+}
+/* Embel's thinking: live (shimmering label and timer), then folded "Thought for 12 seconds". */
+.e-thinking-panel {
+  color: var(--color-text-muted);
+  font: var(--text-small);
+}
+.e-thinking-panel__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 28px;
+}
+details.e-thinking-panel > summary {
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--radius-inset);
+}
+details.e-thinking-panel > summary::-webkit-details-marker {
+  display: none;
+}
+details.e-thinking-panel > summary:hover {
+  color: var(--color-text);
+}
+.e-thinking-panel__chevron {
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+details[open] > summary .e-thinking-panel__chevron {
+  transform: rotate(90deg);
+}
+.e-thinking-panel__time {
+  font-variant-numeric: tabular-nums;
+}
+.e-thinking-panel__body {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-1) 7px;
+  padding: var(--space-1) 0 var(--space-1) var(--space-4);
+  border-left: 1px solid var(--color-border-strong);
+  max-width: var(--measure);
+}
+.e-thinking-panel__body p {
+  margin: 0;
+  white-space: pre-line;
+}
+.e-thinking-panel__body strong {
+  color: var(--color-text);
+  font-weight: 500;
+}
+.e-thinking-panel[data-state="live"] .e-thinking-panel__body p:last-child {
+  animation: e-fade var(--duration-base) var(--ease-out);
+}
+/* A reply that has just arrived fades in word by word. */
+.e-reveal__word {
+  animation: e-fade var(--duration-slow) var(--ease-out) both;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+/* Copy, Try again and feedback under Embel's replies: quiet until hovered. */
+.e-reply-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  margin-top: calc(var(--space-2) * -1);
+  margin-left: calc(var(--space-2) * -1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .conversation-workspace .e-turn.e-turn--enter,
+  .e-reveal__word,
+  .conversation-jump,
+  .e-thinking-panel[data-state="live"] .e-thinking-panel__body p:last-child {
+    animation: none;
+  }
+  .e-thinking-panel__chevron {
+    transition: none;
+  }
+}

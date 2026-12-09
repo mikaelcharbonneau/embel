@@ -333,7 +333,15 @@ describe("reversible project lifecycle on complete migrated PGlite schema (synth
     ).rows.map((row) => row.table_name);
     // generation_runs settles credits: the engine must finish and refund a run even while its
     // project is being deleted. start_generation itself refuses deleted projects.
-    expect(unguarded).toEqual(["generation_runs", "job_steps", "subscription_job_partials", "usage_reservations"]);
+    // reply_feedback is a person's rating, not brand content: set_reply_feedback refuses a deleted or
+    // deleting brand itself, and the rows go with the brand (on delete cascade).
+    expect(unguarded).toEqual([
+      "generation_runs",
+      "job_steps",
+      "reply_feedback",
+      "subscription_job_partials",
+      "usage_reservations",
+    ]);
     expect(
       (await db.query<{ n: number }>("select count(*)::int n from pg_trigger where tgname='project_content_lifecycle'"))
         .rows[0]!.n,

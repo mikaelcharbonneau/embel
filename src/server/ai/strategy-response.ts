@@ -170,7 +170,8 @@ export function createStrategyRequest(operation: StrategyOperation, input: Strat
         }),
       },
     ],
-    reasoning: { effort: "medium" },
+    // The summaries are Embel's thoughts in the conversation (src/domain/thoughts.ts).
+    reasoning: { effort: "medium", summary: "auto" },
     text: { format: { type: "json_schema", name: operation.replaceAll(".", "_"), strict: true, schema } },
     ...(operation === "strategy.competitors"
       ? {

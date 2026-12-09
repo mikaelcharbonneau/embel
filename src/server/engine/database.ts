@@ -13,6 +13,7 @@ export type EngineFunction =
   | "engine_claim"
   | "engine_check"
   | "engine_save_output"
+  | "engine_save_thoughts"
   | "engine_save_names"
   | "engine_finish"
   | "engine_logo_begin"
@@ -24,6 +25,7 @@ const ENGINE_FUNCTIONS: readonly EngineFunction[] = [
   "engine_claim",
   "engine_check",
   "engine_save_output",
+  "engine_save_thoughts",
   "engine_save_names",
   "engine_finish",
   "engine_logo_begin",

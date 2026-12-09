@@ -37,6 +37,8 @@ export const lucideIcons = [
   "eye-off",
   "download",
   "copy",
+  "thumbs-up",
+  "thumbs-down",
   "maximize-2",
   "external-link",
   "info",

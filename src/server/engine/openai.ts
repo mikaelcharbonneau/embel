@@ -70,11 +70,56 @@ function retryAfter(headers: Headers): number | null {
   return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, 60_000) : null;
 }
 
+/** One server-sent event of a streamed background response: its type, its sequence number and its data. */
+export type StreamEvent = { type: string; sequenceNumber: number; data: Record<string, unknown> };
+
 export interface EngineOpenAI {
   countInputTokens(request: ResponsesRequest): Promise<number>;
-  create(request: ResponsesRequest, requestKey: string): Promise<BackgroundResponse>;
+  /** With `live`, the response is created streamable (so its events can be read while it works, see `events`);
+   * the call still returns as soon as OpenAI has given the response its id. */
+  create(request: ResponsesRequest, requestKey: string, options?: { live?: boolean }): Promise<BackgroundResponse>;
   retrieve(responseId: string): Promise<BackgroundResponse>;
   cancel(responseId: string): Promise<BackgroundResponse>;
+  /** Reads a streamable response's events after `startingAfter` until it ends, `signal` aborts or `onEvent` returns
+   * false. Reading changes nothing at OpenAI; any failure is safe to retry. */
+  events?(
+    responseId: string,
+    startingAfter: number,
+    onEvent: (event: StreamEvent) => boolean | void | Promise<boolean | void>,
+    signal: AbortSignal,
+  ): Promise<void>;
+}
+
+const MAX_EVENT_BYTES = 1024 * 1024;
+/** Server-sent events from a response body, one `data:` JSON object each. */
+async function* serverSentEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Record<string, unknown>> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  try {
+    while (true) {
+      const next = await reader.read();
+      if (next.done) return;
+      buffer += decoder.decode(next.value, { stream: true }).replace(/\r\n?/gu, "\n");
+      if (buffer.length > MAX_EVENT_BYTES) throw new Error("event_too_large");
+      let end: number;
+      while ((end = buffer.indexOf("\n\n")) !== -1) {
+        const block = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        const data = block
+          .split("\n")
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => line.slice(5).trimStart())
+          .join("\n");
+        if (!data || data === "[DONE]") continue;
+        const parsed: unknown = JSON.parse(data);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) yield parsed as Record<string, unknown>;
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
 }
 
 /** The official origin unless a test origin is given (src/server/engine/provider-origin.ts), no
@@ -140,6 +185,48 @@ export function createEngineOpenAI(options: { apiKey: string; fetch?: typeof fet
     if (!envelopeSchema.shape.id.safeParse(id).success) throw new EngineProviderError("rejected", null);
     return `${responsesUrl}/${id}`;
   };
+  /** A streamable background create: reads only until OpenAI names the response, then lets go of the stream (the
+   * response keeps working; its events are read again by id). Failures classify exactly as a plain create's. */
+  async function createLive(request: ResponsesRequest, requestKey: string): Promise<BackgroundResponse> {
+    let response: Response;
+    try {
+      response = await fetcher(responsesUrl, {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        headers: {
+          Authorization: `Bearer ${options.apiKey}`,
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+          "X-Client-Request-Id": requestKey,
+        },
+        body: JSON.stringify({ ...request, background: true, store: false, stream: true }),
+      });
+    } catch (error) {
+      throw new EngineProviderError(connectFailure(error) ? "retry" : "uncertain", null);
+    }
+    const requestId = safeRequestId(response.headers.get("x-request-id"));
+    if (!response.ok || !response.body) {
+      await response.body?.cancel().catch(() => {});
+      const disposition = RETRY_STATUSES.has(response.status)
+        ? "retry"
+        : UNCERTAIN_STATUSES.has(response.status) || response.ok
+          ? "uncertain"
+          : "rejected";
+      throw new EngineProviderError(disposition, response.status, retryAfter(response.headers));
+    }
+    try {
+      for await (const event of serverSentEvents(response.body)) {
+        const envelope = envelopeSchema.safeParse(event.response);
+        if (envelope.success)
+          return { id: envelope.data.id, status: envelope.data.status, body: event.response, requestId };
+      }
+    } catch {
+      // Fall through: accepted, but its id was never read.
+    }
+    // An accepted create whose id can't be read is exactly the outcome we can't look up.
+    throw new EngineProviderError("uncertain", 200);
+  }
   return {
     async countInputTokens(request) {
       const { body } = await call("POST", `${responsesUrl}/input_tokens`, inputTokenCountRequest(request), true);
@@ -147,18 +234,43 @@ export function createEngineOpenAI(options: { apiKey: string; fetch?: typeof fet
       if (!parsed.success) throw new EngineProviderError("retry", 200);
       return parsed.data.input_tokens;
     },
-    create: (request, requestKey) =>
-      background(
-        "POST",
-        responsesUrl,
-        { ...request, background: true, store: false, stream: false },
-        false,
-        requestKey,
-      ),
+    create: (request, requestKey, createOptions) =>
+      createOptions?.live
+        ? createLive(request, requestKey)
+        : background(
+            "POST",
+            responsesUrl,
+            { ...request, background: true, store: false, stream: false },
+            false,
+            requestKey,
+          ),
     // Include is request-scoped: polling must ask for the same research evidence as creation.
     retrieve: (id) =>
       background("GET", `${responseUrl(id)}?include%5B%5D=web_search_call.action.sources`, undefined, true),
     cancel: (id) => background("POST", `${responseUrl(id)}/cancel`, {}, true),
+    async events(id, startingAfter, onEvent, signal) {
+      const after = Number.isSafeInteger(startingAfter) && startingAfter >= 0 ? `&starting_after=${startingAfter}` : "";
+      let response: Response;
+      try {
+        response = await fetcher(`${responseUrl(id)}?stream=true${after}`, {
+          method: "GET",
+          redirect: "error",
+          signal,
+          headers: { Authorization: `Bearer ${options.apiKey}`, Accept: "text/event-stream" },
+        });
+      } catch {
+        throw new EngineProviderError("retry", null);
+      }
+      if (!response.ok || !response.body) {
+        await response.body?.cancel().catch(() => {});
+        throw new EngineProviderError(RETRY_STATUSES.has(response.status) ? "retry" : "rejected", response.status);
+      }
+      for await (const data of serverSentEvents(response.body)) {
+        const type = typeof data.type === "string" ? data.type : "";
+        const sequenceNumber = typeof data.sequence_number === "number" ? data.sequence_number : -1;
+        if ((await onEvent({ type, sequenceNumber, data })) === false) return;
+      }
+    },
   };
 }
 

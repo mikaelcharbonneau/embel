@@ -15,7 +15,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { IconButton, Spinner } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import {
   arrowStep,
@@ -29,6 +29,8 @@ import {
 } from "./floating-reply";
 import { setJourneyPanelOpen } from "./shell-signals";
 import { useKeyboardScrollableQuestions } from "./scroll-region-access";
+import { useConversationFollow } from "./conversation-scroll";
+import { ShimmerText } from "./chat-motion";
 
 const WIDE_QUERY = "(min-width: 1024px)";
 
@@ -120,6 +122,8 @@ export function Workspace({
   const footer = useRef<HTMLDivElement>(null);
   const collapseButton = useRef<HTMLButtonElement>(null);
   const reopenCard = useRef<HTMLButtonElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  const follow = useConversationFollow(logRef);
   const focusAfter = useRef<"collapse-button" | "reopen-card" | "panel" | null>(null);
   const [bounds, setBounds] = useState<ReplyFloatBounds>(unmeasured);
   const [dragging, setDragging] = useState<"move" | "size" | null>(null);
@@ -290,6 +294,7 @@ export function Workspace({
                   region, so its changes are announced once, by that region, and never a second time by the log.
                   Question options sit in the reply dock, outside it, so they are never announced as messages. */}
               <div
+                ref={logRef}
                 className="conversation-layout__log"
                 role="log"
                 aria-label="Conversation"
@@ -366,6 +371,12 @@ export function Workspace({
           // Focusable from code only: a reopened step with no panel moves focus to its question here.
           tabIndex={-1}
         >
+          {follow.away && !floating && (
+            <button type="button" className="conversation-jump" onClick={follow.jump}>
+              <Icon name="arrow-down" size="sm" />
+              Jump to latest
+            </button>
+          )}
           <div className="reply-dock">
             {floating && (
               <div className="reply-dock__bar">
@@ -388,8 +399,7 @@ export function Workspace({
             )}
             {floating && status ? (
               <div className="e-thinking reply-dock__status" role="status">
-                <Spinner />
-                <span>{status}</span>
+                <ShimmerText>{status}</ShimmerText>
               </div>
             ) : null}
             {question ? <div className="reply-question">{question}</div> : null}
