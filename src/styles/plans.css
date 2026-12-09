@@ -129,10 +129,11 @@
 
 .out-of-credits-prompt {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  /* Clear of a phone's home indicator and rounded sides (the insets are 0 on a desktop). */
+  right: calc(24px + env(safe-area-inset-right, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   z-index: var(--z-popover);
-  width: min(380px, calc(100vw - 48px));
+  width: min(380px, calc(100vw - 48px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
   display: flex;
   flex-direction: column;
   gap: var(--space-3);

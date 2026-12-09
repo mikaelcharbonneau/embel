@@ -232,6 +232,8 @@ export function DomainsPanel({ search, adapter }: { search: DomainSearch; adapte
           maxLength={63}
           spellCheck={false}
           autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
           onChange={(event) => search.setField(event.target.value)}
         />
         <Button variant="primary" type="submit">
@@ -620,6 +622,9 @@ function OwnWord({ onAdd, label }: { onAdd: (word: string) => void; label: strin
         value={value}
         maxLength={16}
         error={error}
+        spellCheck={false}
+        autoCapitalize="none"
+        autoCorrect="off"
         autoFocus
         onChange={(event) => {
           setValue(event.target.value);

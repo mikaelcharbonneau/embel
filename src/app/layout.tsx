@@ -34,7 +34,14 @@ export const metadata: Metadata = {
 };
 
 // The browser chrome matches the page canvas (--color-bg-canvas, neutral-50 in the design system).
-export const viewport: Viewport = { themeColor: "#F7F7F5" };
+// On phones the page paints edge to edge (viewportFit) and pads its content back with env(safe-area-inset-*): without
+// "cover" those insets are all 0. On Android the keyboard shrinks the page (interactiveWidget), so the reply box and
+// bottom sheets stay above it. Zoom is never disabled: text fields are 16 px so iOS has no reason to zoom into them.
+export const viewport: Viewport = {
+  themeColor: "#F7F7F5",
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+};
 
 // Instrument Sans is the display face (text-display, text-title-xl, text-title-lg); next/font self-hosts it.
 const instrumentSans = Instrument_Sans({

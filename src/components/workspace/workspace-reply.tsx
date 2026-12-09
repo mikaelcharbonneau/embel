@@ -299,6 +299,8 @@ export function WorkspaceReplyBox({
         id={id}
         name="message"
         autoComplete="off"
+        // Enter sends here, so a phone keyboard's return key says "send".
+        enterKeyHint="send"
         value={value}
         readOnly={readOnly || held}
         maxLength={12000}

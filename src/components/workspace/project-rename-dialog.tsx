@@ -188,6 +188,7 @@ export function ProjectRenameDialog({
           value={value}
           maxLength={MAX_NAME_LENGTH}
           autoComplete="off"
+          autoCorrect="off"
           spellCheck={false}
           error={fieldError ?? undefined}
           readOnly={saving}

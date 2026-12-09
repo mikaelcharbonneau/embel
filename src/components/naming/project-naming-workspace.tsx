@@ -502,6 +502,9 @@ export function ManualProjectName({
         <input
           value={value}
           maxLength={160}
+          // An invented name is not a typo: a phone keyboard must not correct it.
+          autoCorrect="off"
+          spellCheck={false}
           disabled={disabled || saving || Boolean(intent)}
           onChange={(event) => {
             setValue(event.target.value);

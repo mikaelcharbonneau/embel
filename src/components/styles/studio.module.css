@@ -907,6 +907,9 @@
 @media (max-width: 1024px) {
   .studio {
     inset: 0;
+    /* Full screen: its paper runs to the edges, its content keeps clear of the notch and the home indicator. */
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+      env(safe-area-inset-left, 0px);
     border: 0;
     border-radius: 0;
   }
@@ -969,7 +972,15 @@
 @media (pointer: coarse) {
   .composerButton,
   .context > button {
+    position: relative;
     width: 36px;
     height: 36px;
+  }
+  /* Drawn at 36 px, tapped at 44 px. */
+  .composerButton::after,
+  .context > button::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
   }
 }

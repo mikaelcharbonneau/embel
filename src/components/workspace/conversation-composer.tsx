@@ -92,6 +92,8 @@ export function ConversationComposer({
         id={id}
         name="message"
         autoComplete="off"
+        // Enter sends here, so a phone keyboard's return key says "send".
+        enterKeyHint="send"
         value={value}
         readOnly={readOnly}
         maxLength={12000}

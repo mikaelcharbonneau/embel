@@ -389,6 +389,7 @@ function Composer({
           value={draft}
           rows={1}
           aria-label="Message"
+          enterKeyHint="send"
           placeholder={selected ? "What do you like about this image?" : "What do you like about these images?"}
           onChange={(event) => onDraft(event.target.value)}
           onKeyDown={(event) => {
