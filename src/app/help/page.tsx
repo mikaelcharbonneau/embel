@@ -38,8 +38,8 @@ const sections: DocumentSection[] = [
         </Question>
         <Question title="Is my work saved?">
           <p>
-            Yes. Changes save on their own, and the project bar shows Saved once they are stored. If a save fails, Embel
-            keeps your edits and shows a way to try again.
+            Yes. Changes save on their own. If a save is slow or fails, Embel says so next to what you were editing,
+            keeps your edits and offers to try again.
           </p>
         </Question>
       </>
