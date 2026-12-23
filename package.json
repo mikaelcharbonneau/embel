@@ -34,7 +34,6 @@
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.117.2",
     "@vercel/functions": "3.10.1",
-    "@vercel/oidc": "6.0.7",
     "botid": "1.5.12",
     "fflate": "0.8.3",
     "fontkit": "2.0.4",

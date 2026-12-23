@@ -12,7 +12,7 @@ This is a short map. For depth, read [generation-engine.md](generation-engine.md
 | Web app | Next.js 16.4.4 (webpack build) on Vercel, team `embel`, project `embel`. Screens, authenticated APIs, private download checks | `src/app`, `src/components`, `src/features`, `src/server` |
 | Database and files | Supabase Pro: Postgres 17, Auth, private Storage bucket `fluid-assets`. Accounts, projects, credits, run records, results. One baseline migration plus newer ones | `supabase/migrations` |
 | Generation engine | Vercel Workflow 5.2.3 runs inside the web app. One workflow per AI step | `src/workflows`, `src/server/engine` |
-| AI provider | OpenAI: text through the Responses API (background mode), logos through the Images API (`gpt-image-2.6-sunburst`, low quality, low complexity, transparent background). For the conversation and name ideas people can choose Anthropic's Claude instead, through Vercel AI Gateway ([ai-models.md](ai-models.md)) | `src/server/engine` |
+| AI provider | OpenAI: text through the Responses API (background mode), logos through the Images API (`gpt-image-2.6-sunburst`, low quality, low complexity, transparent background). For the conversation and name ideas people can choose Anthropic's Claude instead, through its Messages API ([ai-models.md](ai-models.md)) | `src/server/engine` |
 
 There is nothing else to deploy: no worker programs, no daemon, no queue project, and no laptop
 runtimes.

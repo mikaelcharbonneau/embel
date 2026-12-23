@@ -10,7 +10,7 @@
 //                                              two thought summaries, then its final event
 // - POST /v1/responses/:id/cancel              cancelled
 // - POST /v1/images/generations | /edits       one 1024 x 1024 PNG
-// - POST /v1/messages                          a Claude reply (Vercel AI Gateway's Anthropic API) as
+// - POST /v1/messages                          a Claude reply (Anthropic's Messages API) as
 //                                              server-sent events: a thought, a search for competitor
 //                                              research, then the JSON. Kinds are "claude.<OpenAI kind>";
 //                                              "failed" drops the connection after the first event
@@ -20,7 +20,7 @@
 //   engine retries) or "http400" (a request the provider refuses). Kinds are those counted in
 //   /__stats ("strategy.competitors", "naming", ...) and "image.logo" / "image.board".
 // - POST /__reset                               forgets every scripted outcome
-// The engine reaches it only through EMBEL_OPENAI_BASE_URL and EMBEL_AI_GATEWAY_BASE_URL, which
+// The engine reaches it only through EMBEL_OPENAI_BASE_URL and EMBEL_ANTHROPIC_BASE_URL, which
 // production ignores (src/server/engine/provider-origin.ts). Listens on loopback only.
 import { createServer } from "node:http";
 import sharp from "sharp";

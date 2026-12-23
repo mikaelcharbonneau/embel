@@ -5,9 +5,10 @@ vi.mock("../../src/server/http/errors", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   logServerError: doubles.logged,
 }));
-import { claudeCostMicrousd, claudeModelId, CLAUDE_MODELS } from "../../src/server/ai/claude-models";
+import { claudeCostMicrousd, claudeModelId, CLAUDE_PRICES } from "../../src/server/ai/claude-models";
 import {
   createEngineClaude,
+  engineClaude,
   sendToClaude,
   type ClaudeRunDeps,
   type EngineClaude,
@@ -56,7 +57,7 @@ function message(overrides: Record<string, unknown> = {}) {
     id: "msg_synthetic",
     type: "message",
     role: "assistant",
-    model: "anthropic/claude-sonnet-5.6",
+    model: "claude-sonnet-5-6",
     content: [
       { type: "thinking", thinking: "Weighing the brief.", signature: "s" },
       { type: "text", text: "Let me look that up." },
@@ -85,7 +86,7 @@ describe("a request for Claude", () => {
   it("carries the instructions, conversation, effort, schema and search in Anthropic's own fields", () => {
     const sent = claudeRequest(request, model);
     expect(sent).toMatchObject({
-      model: "anthropic/claude-sonnet-5.6",
+      model: "claude-sonnet-5-6",
       max_tokens: 24_000,
       messages: request.input,
       thinking: { type: "adaptive", display: "summarized" },
@@ -103,7 +104,7 @@ describe("a request for Claude", () => {
   it("sends a plain prompt without tools, instructions or visible thinking when the request has none", () => {
     const sent = claudeRequest({ model, input: "Names, please", reasoning: { effort: "low" } }, "claude-haiku-5-5");
     expect(sent).toMatchObject({
-      model: "anthropic/claude-haiku-5.5",
+      model: "claude-haiku-5-5",
       messages: [{ role: "user", content: "Names, please" }],
       thinking: { type: "adaptive", display: "omitted" },
       output_config: { effort: "low" },
@@ -181,19 +182,19 @@ describe("Claude's price", () => {
   };
   it("bills tokens and searches, and Haiku's long prompts at their higher rate", () => {
     // Sonnet: 90,000 x $2 + 10,000 x $10 per million, and two searches at $0.01.
-    expect(claudeCostMicrousd(CLAUDE_MODELS[model].prices, usage, 2)).toBe(180_000 + 100_000 + 20_000);
-    const haiku = CLAUDE_MODELS["claude-haiku-5-5"].prices;
+    expect(claudeCostMicrousd(CLAUDE_PRICES[model], usage, 2)).toBe(180_000 + 100_000 + 20_000);
+    const haiku = CLAUDE_PRICES["claude-haiku-5-5"];
     expect(claudeCostMicrousd(haiku, usage)).toBe(9_000 + 5_000);
     expect(claudeCostMicrousd(haiku, { ...usage, input_tokens: 200_000 })).toBe(100_000 + 25_000);
   });
-  it("recognises a model however the gateway spells it", () => {
-    for (const name of ["claude-opus-5-6", "anthropic/claude-opus-5.6", "claude-opus-5-6-20261201"])
+  it("recognises a model with or without its release date", () => {
+    for (const name of ["claude-opus-5-6", "claude-opus-5-6-20261201"])
       expect(claudeModelId(name)).toBe("claude-opus-5-6");
-    expect(claudeModelId("anthropic/claude-opus-4.8")).toBeNull();
+    expect(claudeModelId("claude-opus-4-8")).toBeNull();
   });
 });
 
-describe("the connection to Vercel AI Gateway", () => {
+describe("the connection to Anthropic", () => {
   beforeEach(() => doubles.logged.mockReset());
   const events = (list: { type: string }[]) =>
     list.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
@@ -217,36 +218,33 @@ describe("the connection to Vercel AI Gateway", () => {
     { type: "message_stop" },
   ];
   const stream = (body: string) =>
-    new Response(body, { headers: { "content-type": "text/event-stream", "request-id": "req_gateway" } });
+    new Response(body, { headers: { "content-type": "text/event-stream", "request-id": "req_synthetic" } });
   const client = (fetch: typeof globalThis.fetch) =>
-    createEngineClaude({ token: async () => "gateway-token-000000000000", fetch });
+    createEngineClaude({ apiKey: "sk-ant-test-0000000000000000", fetch });
 
-  it("sends one streamed request to Anthropic only, and reports each finished thought", async () => {
+  it("sends one streamed request with the key, and reports each finished thought", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async () => stream(events([opening, ...thought, ...ending])));
     const onThought = vi.fn();
     const reply = await client(fetch).ask(model, request, new AbortController().signal, { onThought });
-    expect(reply).toMatchObject({ id: "msg_synthetic", status: "completed", requestId: "req_gateway" });
+    expect(reply).toMatchObject({ id: "msg_synthetic", status: "completed", requestId: "req_synthetic" });
     expect(onThought.mock.calls).toEqual([["Weighing the brief."]]);
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, init] = fetch.mock.calls[0]!;
-    expect(String(url)).toBe("https://ai-gateway.vercel.sh/v1/messages");
-    expect(new Headers(init!.headers).get("authorization")).toBe("Bearer gateway-token-000000000000");
-    expect(new Headers(init!.headers).has("x-api-key")).toBe(false);
-    expect(JSON.parse(String(init!.body))).toMatchObject({
-      stream: true,
-      providerOptions: { gateway: { only: ["anthropic"] } },
-    });
+    expect(String(url)).toBe("https://api.anthropic.com/v1/messages");
+    expect(new Headers(init!.headers).get("authorization")).toBe("Bearer sk-ant-test-0000000000000000");
+    expect(JSON.parse(String(init!.body))).toMatchObject({ stream: true, model: "claude-sonnet-5-6" });
   });
   it.each([
     [429, "retry"],
     [529, "retry"],
     [503, "retry"],
     [400, "rejected"],
+    [401, "rejected"],
     [402, "rejected"],
     [504, "uncertain"],
   ])("reads HTTP %s as %s and never sends again by itself", async (status, disposition) => {
     const fetch = vi.fn<typeof globalThis.fetch>(async () =>
-      Response.json({ type: "error", error: { type: "x", message: "Private detail" } }, { status }),
+      Response.json({ type: "error", error: { type: "synthetic_error", message: "Private detail" } }, { status }),
     );
     await expect(client(fetch).ask(model, request, new AbortController().signal)).rejects.toMatchObject({
       name: "EngineProviderError",
@@ -254,9 +252,30 @@ describe("the connection to Vercel AI Gateway", () => {
       status,
     });
     expect(fetch).toHaveBeenCalledTimes(1);
-    // An empty gateway balance is the operator's to fix, so it is logged; nothing private is in the line.
-    expect(doubles.logged).toHaveBeenCalledTimes(status === 402 ? 1 : 0);
+    // A refusal (a wrong key, no credit left) is the operator's to fix, so it is logged; nothing private is in the line.
+    expect(doubles.logged.mock.calls.map(([event, , details]) => [event, details])).toEqual(
+      disposition === "rejected"
+        ? [["claude_request_refused", { status: String(status), type: "synthetic_error", code: undefined }]]
+        : [],
+    );
     expect(JSON.stringify(doubles.logged.mock.calls)).not.toContain("Private detail");
+  });
+  it("does not send again once the account reached its monthly limit", async () => {
+    const error = {
+      type: "rate_limit_error",
+      message: "Private detail",
+      details: { error_code: "enforced_spend_limit_reached" },
+    };
+    const fetch = async () => Response.json({ type: "error", error }, { status: 429 });
+    await expect(client(fetch).ask(model, request, new AbortController().signal)).rejects.toMatchObject({
+      disposition: "rejected",
+      status: 429,
+    });
+    expect(doubles.logged.mock.calls[0]?.[2]).toEqual({
+      status: "429",
+      type: "rate_limit_error",
+      code: "enforced_spend_limit_reached",
+    });
   });
   it("waits as long as the provider asks", async () => {
     const fetch = async () => Response.json({}, { status: 429, headers: { "retry-after": "7" } });
@@ -273,11 +292,12 @@ describe("the connection to Vercel AI Gateway", () => {
       client(async () => stream(events([opening, ...thought]))).ask(model, request, new AbortController().signal),
     ).rejects.toMatchObject({ disposition: "uncertain" });
   });
-  it("says it is not configured when there is no gateway key or deployment token", async () => {
-    const fetch = vi.fn();
-    const engine = createEngineClaude({ token: () => Promise.reject(new Error("no token")), fetch });
-    await expect(engine.ask(model, request, new AbortController().signal)).rejects.toThrow("provider_unconfigured");
-    expect(fetch).not.toHaveBeenCalled();
+  it("says it is not configured without a usable key", () => {
+    for (const key of ["", "short", "sk-ant-test 0000000000000000"]) {
+      vi.stubEnv("ANTHROPIC_API_KEY", key);
+      expect(() => engineClaude()).toThrow("provider_unconfigured");
+    }
+    vi.unstubAllEnvs();
   });
 });
 

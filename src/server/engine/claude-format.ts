@@ -3,7 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { jsonSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/json-schema";
 import type { AiModelId } from "@/domain/ai-models";
 import type { ResponsesRequest } from "../ai/openai-transport";
-import { claudeModelId, CLAUDE_MODELS } from "../ai/claude-models";
+import { claudeModelId } from "../ai/claude-models";
 import type { BackgroundResponse } from "./openai";
 
 /*
@@ -40,7 +40,7 @@ export function claudeRequest(request: ResponsesRequest, model: AiModelId): Mess
     .filter(Boolean)
     .join("\n\n");
   return {
-    model: CLAUDE_MODELS[model].gatewayId,
+    model,
     max_tokens: typeof request.max_output_tokens === "number" ? request.max_output_tokens : DEFAULT_MAX_TOKENS,
     ...(system ? { system } : {}),
     messages,

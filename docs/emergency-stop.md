@@ -61,8 +61,9 @@ starts work.
 ## Money backstop
 
 In the OpenAI dashboard, set a monthly budget and email alerts for the project that holds the
-production key. It caps spending even if nobody runs the stop above. Claude is paid from the Vercel team's prepaid AI
-Gateway credit: with automatic top-up off, spending can't go past what was added.
+production key. It caps spending even if nobody runs the stop above. Claude is paid from the
+prepaid credit of the Claude Console account that holds its key: with automatic reload off, spending can't go past
+what was added, and a monthly spend limit can be set there too.
 
 The engine also has two daily cost caps inside `start_generation`, both counted over the past 24 hours:
 

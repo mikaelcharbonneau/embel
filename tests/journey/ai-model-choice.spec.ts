@@ -4,8 +4,8 @@ import { createJourneyAccount } from "./prepare.mjs";
 import { journeyStack } from "./stack.mjs";
 
 // Choosing the AI model that answers (docs/ai-models.md), in a real browser against this checkout's local stack.
-// Claude is the stand-in in tests/journey/fake-openai.mjs, behind the same address the engine uses for Vercel AI
-// Gateway. Each test uses its own new account, so the credit counts are exact.
+// Claude is the stand-in in tests/journey/fake-openai.mjs, which the engine calls instead of Anthropic.
+// Each test uses its own new account, so the credit counts are exact.
 
 /** Generous bounds for one generation round, including first-time route compilation in CI. */
 const GENERATION = 180_000;

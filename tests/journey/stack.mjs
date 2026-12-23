@@ -88,8 +88,8 @@ export function journeyStack() {
       // The stand-in provider; a real key is never needed or sent anywhere.
       OPENAI_API_KEY: "sk-journey-fake-provider-0000000000",
       EMBEL_OPENAI_BASE_URL: `http://127.0.0.1:${fakeProviderPort}`,
-      AI_GATEWAY_API_KEY: "journey-fake-gateway-key-0000000000",
-      EMBEL_AI_GATEWAY_BASE_URL: `http://127.0.0.1:${fakeProviderPort}`,
+      ANTHROPIC_API_KEY: "sk-ant-journey-fake-provider-0000000000",
+      EMBEL_ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakeProviderPort}`,
       WORKFLOW_LOCAL_DATA_DIR: path.join(state, "journey-workflow-data"),
       WORKFLOW_LOCAL_BASE_URL: appOrigin,
       EMBEL_LOCAL_MAILPIT_URL: `http://127.0.0.1:${settings.mailPort}`,

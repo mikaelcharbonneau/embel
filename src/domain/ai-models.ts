@@ -4,7 +4,7 @@ import { z } from "zod";
  * The AI models a person can choose for the brand conversation and name ideas
  * (docs/ai-models.md). A run without a choice uses Embel's default, OpenAI's GPT models.
  *
- * To add a model: one entry here, its gateway id and prices in src/server/ai/claude-models.ts,
+ * To add a model: one entry here, its prices in src/server/ai/claude-models.ts,
  * and a row in fluid_private.generation_models (credits and the on/off switch).
  */
 export const AI_MODEL_IDS = ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"] as const;

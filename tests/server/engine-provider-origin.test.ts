@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { createEngineOpenAI } from "../../src/server/engine/openai";
 import { createEngineImages } from "../../src/server/engine/openai-images";
-import { engineOpenAIOrigin, OPENAI_ORIGIN } from "../../src/server/engine/provider-origin";
+import {
+  ANTHROPIC_ORIGIN,
+  engineAnthropicOrigin,
+  engineOpenAIOrigin,
+  OPENAI_ORIGIN,
+} from "../../src/server/engine/provider-origin";
 
 const FAKE = "http://127.0.0.1:3176";
 
@@ -63,5 +68,21 @@ describe("engine OpenAI origin", () => {
     expect(urls[0]).toBe(`${FAKE}/v1/responses`);
     expect(urls[1]).toMatch(/^https:\/\/api\.openai\.com\/v1\/responses\/resp_test1\?/u);
     expect(urls[2]).toBe(`${FAKE}/v1/images/generations`);
+  });
+});
+
+describe("engine Anthropic origin", () => {
+  it("is exactly the official origin by default and in production", () => {
+    expect(ANTHROPIC_ORIGIN).toBe("https://api.anthropic.com");
+    expect(engineAnthropicOrigin({})).toBe(ANTHROPIC_ORIGIN);
+    expect(engineAnthropicOrigin({ VERCEL_ENV: "production", EMBEL_ANTHROPIC_BASE_URL: FAKE })).toBe(ANTHROPIC_ORIGIN);
+  });
+
+  it("uses only a loopback stand-in elsewhere, and only its own setting", () => {
+    expect(engineAnthropicOrigin({ EMBEL_ANTHROPIC_BASE_URL: FAKE })).toBe(FAKE);
+    expect(engineAnthropicOrigin({ EMBEL_OPENAI_BASE_URL: FAKE })).toBe(ANTHROPIC_ORIGIN);
+    expect(() => engineAnthropicOrigin({ EMBEL_ANTHROPIC_BASE_URL: "https://api.example.com" })).toThrow(
+      "provider_unconfigured",
+    );
   });
 });

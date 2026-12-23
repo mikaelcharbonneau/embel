@@ -50,13 +50,20 @@ answer with another model instead, because the person chose this one.
 
 ## Access
 
-Claude is reached through [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) with Anthropic's own SDK, pinned to
-Anthropic as the provider. The gateway charges Anthropic's prices to the Vercel team's AI Gateway credit. In
-production the app signs in with the deployment's own Vercel token, so there is no key to keep.
-`AI_GATEWAY_API_KEY` is used instead when it is set.
+Embel calls [Anthropic's API](https://platform.claude.com/docs/en/api/overview) directly, with Anthropic's own SDK
+and Embel's own API key (the owner's choice, December 23, 2026, instead of Vercel AI Gateway). Usage is billed to that
+key's Claude Console account, which needs prepaid API credit; a Claude subscription does not include it.
 
-Without gateway credit every Claude request is refused (HTTP 402). Vercel's logs then show
-`claude_access_refused` with the status.
+1. Create the key in the [Claude Console](https://platform.claude.com/keys/api-keys), scoped to one workspace. A key
+   scoped to the whole organization is refused, because its requests must also name a workspace.
+2. Add it in Vercel as `ANTHROPIC_API_KEY`: Production, type Secret. It applies from the next deployment on.
+
+Web search must stay allowed in the Console (it is by default), because competitor research uses it.
+
+When Anthropic refuses a request, Vercel's logs show `claude_request_refused` with the HTTP status and Anthropic's
+error type and code, never its message. 401 is a wrong or expired key. 402 is a billing problem. 429 with
+`enforced_spend_limit_reached` is the account's monthly limit. 400 is a request Anthropic did not accept, which includes
+a spend limit set in the Console, web search switched off, and an organization-wide key.
 
 Claude Opus 5.6 requires Anthropic's standard 30-day data retention. It can't be used under a
 zero data retention setting.
@@ -70,13 +77,13 @@ update fluid_private.generation_models set enabled = true where id = 'claude-son
 select id, credit_multiplier, enabled from fluid_private.generation_models order by id;
 ```
 
-Release order: apply the migration `20261223180000_ai_model_choice.sql`, deploy the app, add AI Gateway
-credit, then switch one model on and try a real brand with it before switching on the others.
+Release order: apply the migration `20261223180000_ai_model_choice.sql`, add `ANTHROPIC_API_KEY`, deploy the app,
+then switch one model on and try a real brand with it before switching on the others.
 
 ## Adding a model
 
 1. `src/domain/ai-models.ts`: its id, name and description.
-2. `src/server/ai/claude-models.ts`: its gateway id and prices.
+2. `src/server/ai/claude-models.ts`: its prices. The id is Anthropic's own model id.
 3. A migration that inserts its row in `fluid_private.generation_models`, switched off.
 
 A model from another company also needs its own way to send a request and read a reply, as

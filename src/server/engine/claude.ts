@@ -1,19 +1,19 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
-import { getVercelOidcToken } from "@vercel/oidc";
+import { z } from "zod";
 import type { AiModelId } from "@/domain/ai-models";
 import { liveThoughts, type LiveThoughtText, type RunThoughts } from "@/domain/thoughts";
 import { safeRequestId, type ResponsesRequest } from "../ai/openai-transport";
 import { logServerError } from "../http/errors";
 import { claudeReply, claudeRequest } from "./claude-format";
 import { connectFailure, EngineProviderError, type BackgroundResponse } from "./openai";
-import { AI_GATEWAY_ORIGIN, engineAiGatewayOrigin } from "./provider-origin";
+import { ANTHROPIC_ORIGIN, engineAnthropicOrigin } from "./provider-origin";
 import { runStopDecision, stopCode, type RunCheckState } from "./stop-check";
 
-// Claude models for the generation engine (docs/ai-models.md), through Vercel AI Gateway's
-// Anthropic Messages API and Anthropic's own SDK. There is no background mode and no lookup
-// by id, so a reply is read in one streaming call inside one workflow step, and the call is
-// recorded as sent before it is sent: an outcome that is lost is never paid for twice.
+// Claude models for the generation engine (docs/ai-models.md), through Anthropic's Messages API
+// and its own SDK. There is no background mode and no lookup by id, so a reply is read in one
+// streaming call inside one workflow step, and the call is recorded as sent before it is sent:
+// an outcome that is lost is never paid for twice.
 
 export type ClaudeProgress = {
   /** One finished thinking summary. */
@@ -33,6 +33,8 @@ export interface EngineClaude {
 
 const RETRY_STATUSES = new Set([429, 500, 502, 503, 529]);
 const UNCERTAIN_STATUSES = new Set([408, 409, 504]);
+/** The account reached its monthly limit: a 429 that keeps failing, unlike a busy one. */
+const SPEND_LIMIT_CODES = new Set(["enforced_spend_limit_reached", "contract_spend_limit_reached"]);
 
 /** Classifies as OpenAI's client does (src/server/engine/openai.ts). A failure after the reply
  * started has no HTTP status and is uncertain: part of it was already paid for. */
@@ -41,53 +43,39 @@ function providerFailure(error: unknown, started: boolean): EngineProviderError 
   if (started) return new EngineProviderError("uncertain", null);
   if (error instanceof Anthropic.APIError && typeof error.status === "number") {
     const status: number = error.status;
-    // The gateway has no credit, or this deployment may not use it: nothing a person can fix by trying again.
-    if (status === 401 || status === 402 || status === 403)
-      logServerError("claude_access_refused", new Error("claude_access_refused"), { status: String(status) });
+    const limitReached = error.errorCode !== null && SPEND_LIMIT_CODES.has(error.errorCode);
+    const disposition =
+      RETRY_STATUSES.has(status) && !limitReached ? "retry" : UNCERTAIN_STATUSES.has(status) ? "uncertain" : "rejected";
+    // The key, the account's credit or its limits: nothing a person can fix by trying again. Anthropic's
+    // message can quote the request, so only its status and short codes are kept.
+    if (disposition === "rejected")
+      logServerError("claude_request_refused", new Error("claude_request_refused"), {
+        status: String(status),
+        type: error.type ?? undefined,
+        code: error.errorCode ?? undefined,
+      });
     const seconds = Number((error.headers as Headers | undefined)?.get("retry-after"));
     const retryAfterMs = Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, 60_000) : null;
-    return new EngineProviderError(
-      RETRY_STATUSES.has(status) ? "retry" : UNCERTAIN_STATUSES.has(status) ? "uncertain" : "rejected",
-      status,
-      retryAfterMs,
-    );
+    return new EngineProviderError(disposition, status, retryAfterMs);
   }
   // The SDK wraps the network error, which carries its reason one level further down.
   const cause = error instanceof Error ? (error as Error & { cause?: unknown }).cause : undefined;
   return new EngineProviderError(connectFailure(error) || connectFailure(cause) ? "retry" : "uncertain", null);
 }
 
-export function createEngineClaude(options: {
-  /** A gateway key, or the deployment's own short-lived Vercel token, read again for every request. */
-  token: () => Promise<string>;
-  fetch?: typeof fetch;
-  origin?: string;
-}): EngineClaude {
+export function createEngineClaude(options: { apiKey: string; fetch?: typeof fetch; origin?: string }): EngineClaude {
+  const client = new Anthropic({
+    apiKey: options.apiKey,
+    baseURL: options.origin ?? ANTHROPIC_ORIGIN,
+    // The workflow decides about retries, after recording each send.
+    maxRetries: 0,
+    ...(options.fetch ? { fetch: options.fetch } : {}),
+  });
   return {
     async ask(model, request, signal, progress = {}) {
-      let authToken: string;
-      try {
-        authToken = await options.token();
-      } catch {
-        throw new Error("provider_unconfigured");
-      }
-      const client = new Anthropic({
-        authToken,
-        baseURL: options.origin ?? AI_GATEWAY_ORIGIN,
-        // The workflow decides about retries, after recording each send.
-        maxRetries: 0,
-        ...(options.fetch ? { fetch: options.fetch } : {}),
-      });
       let started = false;
       try {
-        const stream = client.messages.stream(
-          {
-            ...claudeRequest(request, model),
-            // Anthropic itself, never another host of the same model: its prices and terms are the ones recorded.
-            ...{ providerOptions: { gateway: { only: ["anthropic"] } } },
-          },
-          { signal },
-        );
+        const stream = client.messages.stream(claudeRequest(request, model), { signal });
         stream.on("streamEvent", (event, snapshot) => {
           started = true;
           if (event.type === "message_start" || event.type === "message_delta" || event.type === "content_block_stop")
@@ -106,16 +94,18 @@ export function createEngineClaude(options: {
 }
 
 let shared: EngineClaude | null = null;
-/** The engine's Claude client: AI_GATEWAY_API_KEY when set, otherwise the deployment's Vercel token. */
+/** The engine's Claude client from ANTHROPIC_API_KEY; a missing key is a configuration error. */
 export function engineClaude(): EngineClaude {
-  shared ??= createEngineClaude({
-    origin: engineAiGatewayOrigin(),
-    token: async () => {
-      const token = process.env.AI_GATEWAY_API_KEY?.trim() || (await getVercelOidcToken());
-      if (!/^\S{16,}$/u.test(token)) throw new Error("provider_unconfigured");
-      return token;
-    },
-  });
+  if (shared) return shared;
+  const key = z
+    .string()
+    .trim()
+    .min(16)
+    .max(500)
+    .regex(/^[^\s]+$/u)
+    .safeParse(process.env.ANTHROPIC_API_KEY);
+  if (!key.success) throw new Error("provider_unconfigured");
+  shared = createEngineClaude({ apiKey: key.data, origin: engineAnthropicOrigin() });
   return shared;
 }
 

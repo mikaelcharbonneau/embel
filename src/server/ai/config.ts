@@ -7,7 +7,7 @@ import {
   type StrategyJobPolicy,
   type StrategyOperation,
 } from "../../domain/strategy-jobs";
-import { CLAUDE_MODELS, CLAUDE_PRICING_VERSION, CLAUDE_WEB_SEARCH_MICROUSD } from "./claude-models";
+import { CLAUDE_PRICES, CLAUDE_PRICING_VERSION, CLAUDE_WEB_SEARCH_MICROUSD } from "./claude-models";
 
 // Model and policy settings of the generation engine's text requests. Official model and
 // pricing docs checked 2026-10-03. The engine's kinds and stop switch control access.
@@ -71,7 +71,7 @@ export function guidedStrategyPolicy(
 export function claudeStrategyPolicy(operation: StrategyOperation, model: AiModelId): StrategyJobPolicy {
   strategyOperationSchema.parse(operation);
   const research = operation === "strategy.competitors";
-  const { longPrompt, ...prices } = CLAUDE_MODELS[model].prices;
+  const { longPrompt, ...prices } = CLAUDE_PRICES[model];
   const maxInputTokens = research ? 3_000_000 : 100_000,
     maxOutputTokens = research ? 24_000 : 16_000,
     maxWebSearchCalls = research ? 2 : 0;
