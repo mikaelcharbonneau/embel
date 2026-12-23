@@ -5,6 +5,7 @@ import type {
   BoardResult,
   IdentityRunDeps,
   PreparedSpecification,
+  RejectedLayout,
   SpecificationPoll,
   SpecificationResult,
   SpecificationSend,
@@ -48,6 +49,7 @@ async function engineDb(): Promise<IdentityRunDeps["db"]> {
   return {
     check: (runId) => engineCall("engine_check", [runId]),
     begin: (runId) => engineCall("engine_identity_begin", [runId]),
+    recentLayouts: (runId) => engineCall("engine_identity_recent_layouts", [runId]),
     saveBoard: (runId, ordinal, board, responseId, cost) =>
       engineCall("engine_identity_save_board", [runId, ordinal, JSON.stringify(board), responseId, cost]),
     saveOutput: (runId, key, output, responseId, cost) =>
@@ -94,11 +96,12 @@ export async function prepareSpecification(
   run: ClaimedRun,
   ordinal: number,
   prior: Components[],
+  rejected?: RejectedLayout,
 ): Promise<PreparedSpecification> {
   "use step";
   const { prepareSpecification: prepare } = await import("@/server/engine/identity-run");
   try {
-    return await prepare(await textDeps(), run, ordinal, prior);
+    return await prepare(await textDeps(), run, ordinal, prior, rejected);
   } catch (error) {
     throw stepFailure(error);
   }

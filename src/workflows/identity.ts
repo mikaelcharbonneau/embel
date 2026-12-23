@@ -1,5 +1,6 @@
 import { getWorkflowMetadata, sleep } from "workflow";
 import type { IdentitySystemSpecification } from "@/domain/identity-jobs";
+import type { PreparedSpecification } from "../server/engine/identity-run";
 import { runStopDecision } from "../server/engine/stop-check";
 import { checkRun, claimRun, finishRun, type ClaimedRun } from "./engine-steps";
 import {
@@ -106,11 +107,14 @@ export async function identityDirectionsGeneration(runId: string) {
 /**
  * One direction's specification: up to three tries while nothing was sent, at most
  * two paid tries when a reply was unusable, and never another try after a create
- * whose outcome is unknown.
+ * whose outcome is unknown. A reply whose layout repeats one of Embel's latest
+ * directions is refused, and the second paid try is asked to change that layout; if it
+ * repeats again, the direction fails (`repeated_layout`) and its credit is returned.
  */
 async function specify(run: ClaimedRun, ordinal: number, prior: Components[]): Promise<Specified> {
-  const prepared = await prepareSpecification(run, ordinal, prior);
-  if ("failed" in prepared) return { state: "failed", code: prepared.failed };
+  const first = await prepareSpecification(run, ordinal, prior);
+  if ("failed" in first) return { state: "failed", code: first.failed };
+  let prepared: Extract<PreparedSpecification, { request: unknown }> = first;
   let paid = 0,
     last = "provider_unavailable";
   for (let attempt = 1; attempt <= SEND_TRIES; attempt++) {
@@ -137,6 +141,12 @@ async function specify(run: ClaimedRun, ordinal: number, prior: Components[]): P
     if (settled.state !== "invalid") return settled;
     last = settled.code;
     if (++paid >= PAID_TRIES) return { state: "failed", code: last };
+    if (settled.rejected) {
+      // The layout repeated a recent one: the next try is told which plan and why.
+      const reworked: PreparedSpecification = await prepareSpecification(run, ordinal, prior, settled.rejected);
+      if ("failed" in reworked) return { state: "failed", code: reworked.failed };
+      prepared = reworked;
+    }
   }
   return { state: "failed", code: last };
 }

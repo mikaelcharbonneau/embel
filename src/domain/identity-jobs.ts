@@ -4,6 +4,7 @@ import { isJobFinished, isJobWorking, jobStatusSchema, moneySchema, type JobStat
 import { sharedImageModelSchema } from "./providers";
 import { identityLogoSourceSchema } from "./identity-logo-source";
 import { brandBoardApplicationDesignSchema } from "./brand-board-design";
+import { layoutPlanSchema } from "./layout-plan";
 import { logoRasterSourceSchema } from "./logo-workspace";
 import { logoTextUsageSchema } from "./logo-text-usage";
 import {
@@ -503,6 +504,8 @@ export const identitySystemSpecificationSchema = z
     components: identityComponentsSchema,
     boardPrompt: z.string().trim().min(1).max(6000),
     applicationDesign: brandBoardApplicationDesignSchema.optional(),
+    /** Requested from version 4 of the specification request (docs/generation-engine.md). */
+    layoutPlan: layoutPlanSchema.optional(),
   })
   .refine(
     (v) => !v.applicationDesign || validIdentityApplicationDesign(v.components, v.applicationDesign),

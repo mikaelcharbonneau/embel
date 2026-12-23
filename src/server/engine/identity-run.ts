@@ -3,6 +3,16 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { supportedBrandBoardTypography } from "@/domain/brand-board-fonts";
 import { identitySystemSpecificationSchema, type IdentitySystemSpecification } from "@/domain/identity-jobs";
+import {
+  backgroundGround,
+  findLayoutRepeat,
+  layoutFingerprint,
+  layoutFingerprintSchema,
+  layoutPlanSchema,
+  type LayoutFingerprint,
+  type LayoutPlan,
+  type LayoutRepeatReason,
+} from "@/domain/layout-plan";
 import { IMAGE_INPUT_LIMITS } from "@/domain/logo-image-limits";
 import type { VerifiedAssetBytes } from "@/domain/logo-deliverables";
 import { logoTextUsageCost, logoTextUsageSchema } from "@/domain/logo-text-usage";
@@ -42,6 +52,8 @@ export type IdentityEngineDb = {
   check(runId: string): Promise<EngineRunCheck | null>;
   /** fluid_private.engine_identity_begin */
   begin(runId: string): Promise<unknown>;
+  /** fluid_private.engine_identity_recent_layouts: the latest accepted layouts, newest first. */
+  recentLayouts(runId: string): Promise<unknown>;
   /** fluid_private.engine_identity_save_board */
   saveBoard(
     runId: string,
@@ -132,6 +144,52 @@ export async function beginIdentityDirections(
   return { pending, prior };
 }
 
+// Recent layouts ------------------------------------------------------------------
+
+const recentLayoutSchema = z.object({
+  layoutPlan: layoutPlanSchema,
+  layout: layoutFingerprintSchema.shape.layout,
+  graphic: layoutFingerprintSchema.shape.graphic,
+  background: z.string().regex(/^#[a-fA-F0-9]{6}$/),
+});
+
+/**
+ * The layouts of Embel's latest accepted directions (any brand, this round's included),
+ * newest first: a new direction must not repeat them. An entry that doesn't read as a
+ * fingerprint is skipped. Before the database function exists (code released ahead of
+ * the migration), there are none, and that is logged rather than failing the round.
+ */
+export async function readRecentLayouts(
+  deps: Pick<IdentityRunDeps, "db">,
+  runId: string,
+): Promise<LayoutFingerprint[]> {
+  let rows: unknown;
+  try {
+    rows = await deps.db.recentLayouts(runId);
+  } catch (error) {
+    const code = record(error)?.code;
+    if (code !== "42883") throw error;
+    logServerError("identity.recent_layouts_missing", error);
+    return [];
+  }
+  return (Array.isArray(rows) ? rows : []).flatMap((row) => {
+    const parsed = recentLayoutSchema.safeParse(row);
+    return parsed.success
+      ? [
+          {
+            plan: parsed.data.layoutPlan,
+            layout: parsed.data.layout,
+            graphic: parsed.data.graphic,
+            ground: backgroundGround(parsed.data.background),
+          },
+        ]
+      : [];
+  });
+}
+
+/** The plan a try was refused for, and why, so the next try can change it. */
+export type RejectedLayout = { plan: LayoutPlan; reasons: LayoutRepeatReason[] };
+
 // Specifications ------------------------------------------------------------------
 
 export type PreparedSpecification =
@@ -144,7 +202,7 @@ export type SpecificationSend =
 export type SpecificationPoll = { state: "pending" } | { state: "terminal" } | { state: "stop"; code: string };
 export type SpecificationResult =
   | { state: "ready"; specification: IdentitySystemSpecification }
-  | { state: "invalid"; code: string }
+  | { state: "invalid"; code: string; rejected?: RejectedLayout }
   | { state: "failed"; code: string }
   | { state: "stopped" };
 
@@ -164,17 +222,20 @@ async function saveTry(
   }
 }
 
-/** Builds the one request every try of direction `ordinal` sends: the shared worker's
- * exact specification request, with the round's earlier directions as prior systems.
- * Counting input tokens is free. */
+/** Builds the request the tries of direction `ordinal` send: the specification request,
+ * with the round's earlier directions as prior systems and Embel's latest layouts to
+ * avoid. After a try was refused for repeating a layout, `rejected` tells the next try
+ * which plan and why. Counting input tokens is free. */
 export async function prepareSpecification(
   deps: Pick<IdentityRunDeps, "db" | "openai">,
   run: ClaimedIdentityRun,
   ordinal: number,
   prior: readonly Components[],
+  rejected?: RejectedLayout,
 ): Promise<PreparedSpecification> {
   const n = directionOrdinalSchema.parse(ordinal);
   const { job } = await readIdentityRound(deps, run);
+  const avoid = await readRecentLayouts(deps, run.id);
   let request: ResponsesRequest;
   try {
     request = createIdentitySpecificationRequest(
@@ -183,6 +244,8 @@ export async function prepareSpecification(
       n,
       job.textPolicy,
       job.sourceLogo,
+      4,
+      { avoid, rejected },
     );
   } catch {
     return { ordinal: n, failed: "unsupported_brand_text" };
@@ -273,14 +336,16 @@ export function specificationCost(body: unknown): number {
  * The specification in a finished response, checked as the shared worker checks it:
  * one completed assistant message with one JSON text, the policy's model and tier,
  * complete usage within the limits, a valid specification with an application
- * design and typography the board fonts support for the brand name, and different
- * from the round's earlier directions.
+ * design, a layout plan and typography the board fonts support for the brand name,
+ * different from the round's earlier directions, and with a layout that repeats none
+ * of `recent` (Embel's latest accepted layouts).
  */
 export function specificationFromResponse(
   body: unknown,
   brandName: string,
   prior: readonly Components[],
-): { specification: IdentitySystemSpecification } | { code: string } {
+  recent: readonly LayoutFingerprint[] = [],
+): { specification: IdentitySystemSpecification } | { code: string; rejected?: RejectedLayout } {
   const policy = ENGINE_IDENTITY_TEXT_POLICY,
     value = record(body);
   if (
@@ -339,6 +404,10 @@ export function specificationFromResponse(
     return { code: "invalid_output" };
   if (prior.some((components) => same(components, specification.data.components)))
     return { code: "duplicate_identity_direction" };
+  const fingerprint = layoutFingerprint(specification.data);
+  if (!fingerprint) return { code: "invalid_output" };
+  const repeat = findLayoutRepeat(fingerprint, recent);
+  if (repeat) return { code: "repeated_layout", rejected: { plan: fingerprint.plan, reasons: repeat.reasons } };
   return { specification: specification.data };
 }
 
@@ -362,10 +431,18 @@ export async function settleSpecification(
     await saveTry(deps, run.id, key, { state: "failed", code }, response.id, cost);
     return { state: "failed", code };
   }
-  const result = specificationFromResponse(response.body, job.sourceLogo.brief.payload.name, prior);
+  const recent = await readRecentLayouts(deps, run.id);
+  const result = specificationFromResponse(response.body, job.sourceLogo.brief.payload.name, prior, recent);
   if ("code" in result) {
-    await saveTry(deps, run.id, key, { state: "invalid", code: result.code }, response.id, cost);
-    return { state: "invalid", code: result.code };
+    await saveTry(
+      deps,
+      run.id,
+      key,
+      { state: "invalid", code: result.code, ...(result.rejected ? { rejected: result.rejected } : {}) },
+      response.id,
+      cost,
+    );
+    return { state: "invalid", code: result.code, ...(result.rejected ? { rejected: result.rejected } : {}) };
   }
   await saveTry(deps, run.id, key, { state: "ready", specification: result.specification }, response.id, cost);
   return { state: "ready", specification: result.specification };

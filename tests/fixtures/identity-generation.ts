@@ -289,5 +289,39 @@ export function boardSpecification(n = 1): import("../../src/domain/identity-job
       headingStyleKey: "body",
       bodyStyleKey: "body",
     },
+    layoutPlan: boardLayoutPlan(n),
   };
+}
+
+/** Three layout plans that repeat neither each other nor themselves mirrored. */
+export function boardLayoutPlan(n = 1): import("../../src/domain/layout-plan").LayoutPlan {
+  return [
+    {
+      imagePlacement: "left",
+      imageShare: 60,
+      logoAngle: 0,
+      headlineTracking: "normal",
+      headlineScale: "oversized",
+      alignment: "left",
+      grid: "asymmetric",
+    },
+    {
+      imagePlacement: "full_bleed_behind_text",
+      imageShare: 100,
+      logoAngle: -8,
+      headlineTracking: "wide",
+      headlineScale: "medium",
+      alignment: "centered",
+      grid: "single_column",
+    },
+    {
+      imagePlacement: "none",
+      imageShare: 0,
+      logoAngle: 12,
+      headlineTracking: "tight",
+      headlineScale: "large",
+      alignment: "mixed",
+      grid: "modular",
+    },
+  ][n - 1] as import("../../src/domain/layout-plan").LayoutPlan;
 }

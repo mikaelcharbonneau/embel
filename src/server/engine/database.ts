@@ -7,7 +7,8 @@ import { Pool } from "pg";
 /** The only database functions the engine login may call (docs/generation-engine.md).
  * engine_save_names adds a naming run's checked names to the project with their output;
  * engine_logo_begin and engine_logo_save_image record a Logo run's concepts and refinements;
- * engine_identity_begin and engine_identity_save_board open and record a Creative directions round;
+ * engine_identity_begin and engine_identity_save_board open and record a Creative directions round,
+ * and engine_identity_recent_layouts reads the latest directions' layouts so a new one doesn't repeat them;
  * engine_expire_overdue_runs is the scheduled sweep (sweep.ts): it only ends overdue runs and refunds them. */
 export type EngineFunction =
   | "engine_claim"
@@ -20,6 +21,7 @@ export type EngineFunction =
   | "engine_logo_save_image"
   | "engine_identity_begin"
   | "engine_identity_save_board"
+  | "engine_identity_recent_layouts"
   | "engine_expire_overdue_runs";
 const ENGINE_FUNCTIONS: readonly EngineFunction[] = [
   "engine_claim",
@@ -32,6 +34,7 @@ const ENGINE_FUNCTIONS: readonly EngineFunction[] = [
   "engine_logo_save_image",
   "engine_identity_begin",
   "engine_identity_save_board",
+  "engine_identity_recent_layouts",
   "engine_expire_overdue_runs",
 ];
 

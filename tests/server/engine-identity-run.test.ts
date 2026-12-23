@@ -8,6 +8,7 @@ import { ENGINE_IDENTITY_POLICY_IDENTITY, ENGINE_IDENTITY_TEXT_POLICY } from "..
 import {
   createSpecification,
   drawBoard,
+  readRecentLayouts,
   pollSpecification,
   prepareSpecification,
   readIdentityRound,
@@ -27,6 +28,7 @@ import {
 } from "../../src/server/engine/openai-images";
 import { EngineStorageError, type EngineStorage } from "../../src/server/engine/storage";
 import {
+  boardLayoutPlan,
   boardSpecification,
   hash,
   id,
@@ -81,6 +83,7 @@ function harness(
     tokens?: number;
     create?: BackgroundResponse | Error;
     retrieve?: BackgroundResponse;
+    recent?: unknown;
   } = {},
 ) {
   const replies = [...(options.replies ?? [drawn()])],
@@ -152,6 +155,10 @@ function harness(
           ? { status: "running", cancelRequested: options.stopped ?? false, paused: false }
           : options.check,
       begin: async () => options.begin ?? { batchId: job.batchId, jobId, job, pending: [1, 2, 3], prior: [] },
+      recentLayouts: async () => {
+        if (options.recent instanceof Error) throw options.recent;
+        return options.recent ?? [];
+      },
       async saveOutput(_run, key, output, responseId, cost) {
         if (key.startsWith("sent.") && options.marked instanceof Error) throw options.marked;
         outputs.push({ key, output, responseId, cost });
@@ -283,6 +290,69 @@ describe("a direction's specification", () => {
       code: "invalid_output",
     });
     expect(outputs[0]).toMatchObject({ key: "spec.1.1", output: { state: "invalid", code: "invalid_output" } });
+  });
+  it("refuses a layout that repeats one of Embel's latest directions, and says why", async () => {
+    const repeated = boardSpecification(1);
+    // A recent direction for another brand: the same split, mirrored, in other colours.
+    const recent = [
+      {
+        layoutPlan: { ...boardLayoutPlan(1), imagePlacement: "right", imageShare: 40, grid: "modular" },
+        layout: "centered",
+        graphic: "bold_blocks",
+        background: "#101820",
+      },
+    ];
+    const { deps, outputs } = harness({ retrieve: background("completed", responseBody(repeated)), recent });
+    const rejected = { plan: boardLayoutPlan(1), reasons: ["image_split"] };
+    expect(await settleSpecification(deps, run, 1, 1, "resp_synthetic", [])).toEqual({
+      state: "invalid",
+      code: "repeated_layout",
+      rejected,
+    });
+    expect(outputs[0]).toMatchObject({
+      key: "spec.1.1",
+      output: { state: "invalid", code: "repeated_layout", rejected },
+    });
+    // A layout that differs passes.
+    const fresh = harness({ retrieve: background("completed", responseBody(boardSpecification(3))), recent });
+    expect(await settleSpecification(fresh.deps, run, 3, 1, "resp_synthetic", [])).toMatchObject({ state: "ready" });
+  });
+  it("requires a layout plan from a direction", () => {
+    const unplanned = { ...boardSpecification(1), layoutPlan: undefined };
+    expect(specificationFromResponse(responseBody(unplanned as never), "Logo fixture", [])).toEqual({
+      code: "invalid_output",
+    });
+  });
+  it("asks for a layout plan that avoids the latest layouts, and tells a second try what it repeated", async () => {
+    const recent = [
+      { layoutPlan: boardLayoutPlan(2), layout: "centered", graphic: "fine_lines", background: "#FFFFFF" },
+    ];
+    const rejected = { plan: boardLayoutPlan(1), reasons: ["image_split" as const] };
+    const prepared = await prepareSpecification(harness({ recent }).deps, run, 1, [], rejected);
+    if (!("request" in prepared)) throw new Error("Expected a request");
+    const content = JSON.parse(String((prepared.request.input as { content: string }[])[0]!.content).split("\n")[1]!);
+    expect(content.avoidLayouts).toEqual([
+      { plan: boardLayoutPlan(2), layout: "centered", graphic: "fine_lines", ground: "light" },
+    ]);
+    expect(content.rejectedLayout).toEqual({
+      layoutPlan: boardLayoutPlan(1),
+      repeated: ["the same image and text split (a mirrored split counts as the same)"],
+    });
+    expect(content.outputSchema.required).toContain("layoutPlan");
+    expect(prepared.request.instructions).toContain("avoidLayouts");
+    // Nothing about the other brands is sent: only their fingerprints.
+    expect(JSON.stringify(content.avoidLayouts)).not.toContain("#FFFFFF");
+  });
+  it("reads recent layouts, skipping entries that aren't fingerprints", async () => {
+    const good = { layoutPlan: boardLayoutPlan(3), layout: "split", graphic: "none", background: "#0A0A0A" };
+    const layouts = await readRecentLayouts(harness({ recent: [good, { layoutPlan: null }, "x"] }).deps, runId);
+    expect(layouts).toEqual([{ plan: boardLayoutPlan(3), layout: "split", graphic: "none", ground: "dark" }]);
+  });
+  it("treats a database without the recent layouts function as having none", async () => {
+    const missing = Object.assign(new Error("function does not exist"), { code: "42883" });
+    expect(await readRecentLayouts(harness({ recent: missing }).deps, runId)).toEqual([]);
+    const outage = Object.assign(new Error("connection refused"), { code: "ECONNREFUSED" });
+    await expect(readRecentLayouts(harness({ recent: outage }).deps, runId)).rejects.toThrow("connection refused");
   });
   it("fails a direction whose response failed, and stops an open response at OpenAI", async () => {
     const failed = harness({ retrieve: background("failed", { status: "failed" }) });
