@@ -13,6 +13,7 @@ export async function prepareJourneyDatabase() {
   try {
     await client.query(`alter role embel_engine password '${stack.enginePassword}'`);
     await client.query("update fluid_private.generation_kinds set enabled = true");
+    await client.query("update fluid_private.generation_models set enabled = true");
     await client.query("update fluid_private.engine_settings set paused = false");
   } finally {
     await client.end();

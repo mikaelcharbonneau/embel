@@ -32,7 +32,7 @@ function useElapsed(startedAt: string | null, live: boolean): number | null {
  * Embel's thinking (AI Elements' Reasoning). While a reply is on its way it shows the working label, shimmering,
  * with a timer, and Embel's thoughts as they stream in (saved by the engine about once a second, read every few
  * seconds). Once the reply is there it folds to "Thought for 12 seconds", which opens to Embel's thoughts:
- * OpenAI's summaries of the model's reasoning, shown as plain text. A finished reply with no thoughts (older
+ * The provider's summaries of the model's reasoning, shown as plain text. A finished reply with no thoughts (older
  * replies) shows nothing.
  */
 export function ThinkingPanel({

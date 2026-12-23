@@ -702,12 +702,14 @@ describe("mounted Home attached brief integration", () => {
     };
     rememberReceipt(retained);
     selectFiles();
-    const fetcher = vi.fn(async () => capability());
+    const fetcher = vi.fn(async (path: string) =>
+      path === "/api/models" ? new Response(null, { status: 503 }) : capability(),
+    );
     vi.stubGlobal("fetch", fetcher);
     await render();
     await click("Send prompt");
     expect(host.textContent).toContain("another save to check");
-    expect(fetcher.mock.calls).toHaveLength(1);
+    expect(fetcher.mock.calls.filter(([path]) => path !== "/api/models")).toHaveLength(1);
     expect(mock.push).not.toHaveBeenCalled();
     expect(readReceipt(owner, projectId)).toEqual(retained);
   });
@@ -735,7 +737,9 @@ describe("mounted Home attached brief integration", () => {
   it("does not upload or create an attached project when its durable guard cannot be saved", async () => {
     window.localStorage.setItem("fluid.local-drafts.v1", JSON.stringify({ version: 1, drafts: [draft] }));
     selectFiles();
-    const fetcher = vi.fn(async () => capability());
+    const fetcher = vi.fn(async (path: string) =>
+      path === "/api/models" ? new Response(null, { status: 503 }) : capability(),
+    );
     vi.stubGlobal("fetch", fetcher);
     await render();
     const originalSet = Storage.prototype.setItem;
@@ -749,7 +753,7 @@ describe("mounted Home attached brief integration", () => {
     });
     try {
       await click("Send prompt");
-      expect(fetcher.mock.calls).toHaveLength(1);
+      expect(fetcher.mock.calls.filter(([path]) => path !== "/api/models")).toHaveLength(1);
       expect(mock.push).not.toHaveBeenCalled();
       expect(host.textContent).toContain("No project request was sent");
       expect(mock.memory!.get(account)!.files).toHaveLength(1);

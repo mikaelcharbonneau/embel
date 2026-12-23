@@ -57,7 +57,8 @@ const CONNECT_ERRORS = new Set([
 ]);
 const REQUEST_TIMEOUT_MS = 30_000;
 
-function connectFailure(error: unknown): boolean {
+/** The connection never opened, so nothing reached the provider. */
+export function connectFailure(error: unknown): boolean {
   const cause = error instanceof Error ? (error as Error & { cause?: unknown }).cause : undefined;
   const code = cause && typeof cause === "object" ? (cause as { code?: unknown }).code : undefined;
   return typeof code === "string" && CONNECT_ERRORS.has(code);

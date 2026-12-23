@@ -1610,6 +1610,54 @@
 .workspace-reply .home-attachment-chips {
   padding: 0;
 }
+/* A menu choice with a second line that says what it is (an AI model): the two lines share the row. */
+.menu-choice--detailed {
+  padding-block: var(--space-1-5);
+}
+.menu-choice__detail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+  color: var(--color-text-muted);
+}
+/* The AI model that answers next, beside the plus button here and on Home. */
+.workspace-reply .home-input-controls > .ai-model-picker {
+  order: -1;
+  margin-inline: calc(var(--space-1) * -1);
+}
+/* It takes the room the buttons leave and cuts a long name there, so the row never wraps on a phone. */
+.ai-model-picker {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* With nothing to say, the reply box's notice leaves its half of the row to the name. */
+.workspace-reply .e-composer__actions:has(.ai-model-picker) > .workspace-reply__notice:empty {
+  display: none;
+}
+.ai-model-picker__trigger {
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  padding-inline: var(--space-1-5);
+  color: var(--color-text-muted);
+}
+.ai-model-picker__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ai-model-picker > .e-menu {
+  width: 272px;
+  max-width: calc(100vw - var(--space-8));
+}
+.e-anchor > .e-menu[data-side="top"] {
+  top: auto;
+  bottom: calc(100% + var(--space-2));
+  transform-origin: bottom left;
+}
 
 /* ---------- AI-chat behaviour (docs/chat-feedback.md) ---------- */
 /* Messages that arrive while the conversation is open slide in; those already there when it opens don't. */

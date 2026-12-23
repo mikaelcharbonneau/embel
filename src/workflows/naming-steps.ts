@@ -1,6 +1,7 @@
 import { FatalError, getStepMetadata, RetryableError } from "workflow";
 import type { ClaimedRun } from "./engine-steps";
 import type {
+  ClaudeNames,
   NamingOpenRequest,
   NamingPollResult,
   NamingRequestPlan,
@@ -8,6 +9,7 @@ import type {
   NamingRunState,
   NamingSettleResult,
 } from "@/server/engine/naming-run";
+import type { BackgroundResponse } from "@/server/engine/openai";
 
 export type { NamingOpenRequest, NamingRequestPlan, NamingRunState } from "@/server/engine/naming-run";
 
@@ -56,13 +58,17 @@ function saveFailure(error: unknown): null {
 }
 
 async function deps(): Promise<NamingRunDeps> {
-  const [{ engineCall }, { engineOpenAI }, { namingSaveResultSchema }] = await Promise.all([
+  const { engineOpenAI } = await import("@/server/engine/openai");
+  return { openai: engineOpenAI(), ...(await records()) };
+}
+
+/** The engine database calls, which need no provider. */
+async function records(): Promise<Omit<NamingRunDeps, "openai">> {
+  const [{ engineCall }, { namingSaveResultSchema }] = await Promise.all([
     import("@/server/engine/database"),
-    import("@/server/engine/openai"),
     import("@/server/engine/naming-run"),
   ]);
   return {
-    openai: engineOpenAI(),
     check: (runId) => engineCall("engine_check", [runId]),
     async save(runId, outputKey, output, responseId, costMicrousd) {
       try {
@@ -130,6 +136,43 @@ export async function createNamingResponse(
 }
 createNamingResponse.maxRetries = 2;
 
+/** One paid Claude request, sent once and read to its end in this step; Stop is checked while it works. */
+export async function askClaudeForNames(
+  run: ClaimedRun,
+  plan: NamingRequestPlan,
+  state: NamingRunState,
+  send: number,
+): Promise<ClaudeNames> {
+  "use step";
+  const [{ askClaudeForNames: ask }, { engineClaude }] = await Promise.all([
+    import("@/server/engine/naming-run"),
+    import("@/server/engine/claude"),
+  ]);
+  try {
+    return await ask({ claude: engineClaude(), ...(await records()) }, run, plan, state, send);
+  } catch (error) {
+    throw stepFailure(error);
+  }
+}
+askClaudeForNames.maxRetries = 2;
+
+/** Checks Claude's finished reply and saves its names, or the reason it gave none, with its cost. */
+export async function settleClaudeNames(
+  run: ClaimedRun,
+  plan: NamingRequestPlan,
+  state: NamingRunState,
+  reply: BackgroundResponse,
+): Promise<NamingSettleResult> {
+  "use step";
+  const { settleClaudeNames: settle } = await import("@/server/engine/naming-run");
+  try {
+    return await settle(await records(), run, plan, state, reply);
+  } catch (error) {
+    throw stepFailure(error);
+  }
+}
+settleClaudeNames.maxRetries = 2;
+
 /** Checks for a cancel or pause, then looks the open responses up by id. */
 export async function pollNamingResponses(runId: string, responseIds: string[]): Promise<NamingPollResult> {
   "use step";
@@ -181,7 +224,7 @@ export async function recordNamingFailure(runId: string, plan: NamingRequestPlan
   "use step";
   const { recordNamingFailure: record } = await import("@/server/engine/naming-run");
   try {
-    await record(await deps(), runId, plan, code);
+    await record(await records(), runId, plan, code);
   } catch (error) {
     throw stepFailure(error);
   }

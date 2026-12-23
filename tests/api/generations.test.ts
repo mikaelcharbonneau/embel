@@ -25,6 +25,8 @@ vi.mock("../../src/server/engine/naming", async (importOriginal) => ({
 import { GET as listRoute, POST as startRoute } from "../../src/app/api/projects/[projectId]/generations/route";
 import { POST as cancelRoute } from "../../src/app/api/projects/[projectId]/generations/[runId]/cancel/route";
 import { GET as creditsRoute } from "../../src/app/api/credits/route";
+import { GET as modelsRoute } from "../../src/app/api/models/route";
+import { ApiError } from "../../src/server/http/errors";
 import { SIGNED_IN_PERSON } from "../helpers/workspace-person";
 
 const origin = "https://fluid.example";
@@ -130,6 +132,7 @@ describe("starting a generation", () => {
     ["insufficient_credits", 402],
     ["daily_limit", 429],
     ["generation_active", 409],
+    ["model_unavailable", 409],
     ["generation_paused", 503],
     ["not_found", 404],
     ["idempotency_conflict", 409],
@@ -347,5 +350,62 @@ describe("cancelling and credits", () => {
     expect(await (await creditsRoute()).json()).toEqual({
       credits: { planId: "free", balance: 30, periodEnd: "2026-12-01T00:00:00Z" },
     });
+  });
+});
+
+describe("choosing an AI model", () => {
+  const kinds = [{ kind: "strategy.competitors", credits: 2, enabled: true }];
+  const model = (id: string, enabled: boolean, creditMultiplier = 1) => ({ id, creditMultiplier, enabled });
+  it("lists Embel's default first, then only the models that are switched on and that this app knows", async () => {
+    doubles.rpc.mockResolvedValueOnce({
+      data: {
+        plans: [],
+        kinds,
+        models: [
+          model("claude-haiku-5-5", false),
+          model("claude-opus-5-6", true, 2),
+          model("claude-sonnet-5-6", true),
+          model("some-later-model", true),
+        ],
+      },
+      error: null,
+    });
+    const response = await modelsRoute();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    const { models } = await response.json();
+    expect(models.map((item: { id: string; creditMultiplier: number }) => [item.id, item.creditMultiplier])).toEqual([
+      ["default", 1],
+      ["claude-sonnet-5-6", 1],
+      ["claude-opus-5-6", 2],
+    ]);
+    expect(models[2]).toEqual({
+      id: "claude-opus-5-6",
+      name: "Claude Opus 5.6",
+      provider: "Anthropic",
+      description: "Most thoughtful",
+      creditMultiplier: 2,
+    });
+  });
+  it("offers only the default on a database that has no models yet", async () => {
+    doubles.rpc.mockResolvedValueOnce({ data: { plans: [], kinds }, error: null });
+    const { models } = await (await modelsRoute()).json();
+    expect(models.map((item: { id: string }) => item.id)).toEqual(["default"]);
+  });
+  it("needs a signed-in person", async () => {
+    doubles.auth.mockRejectedValueOnce(new ApiError("unauthenticated"));
+    expect((await modelsRoute()).status).toBe(401);
+    expect(doubles.rpc).not.toHaveBeenCalled();
+  });
+  it("explains a model that was switched off, and starts nothing", async () => {
+    doubles.rpc.mockResolvedValueOnce({ data: null, error: { message: "model_unavailable", code: "PT409" } });
+    const response = await startRoute(post(`/api/projects/${project}/generations`), params());
+    expect(await response.json()).toEqual({
+      error: {
+        code: "model_unavailable",
+        message: "That AI model isn’t available right now. Choose another model and try again.",
+      },
+    });
+    expect(doubles.start).not.toHaveBeenCalled();
   });
 });

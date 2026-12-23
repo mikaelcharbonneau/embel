@@ -3,6 +3,7 @@ import type { BriefFileNotes } from "@/domain/brief-files";
 import type { ClaimedRun } from "./engine-steps";
 import type {
   AttemptResult,
+  ClaudeAttempt,
   Correction,
   PollResult,
   PreparedStrategy,
@@ -10,6 +11,8 @@ import type {
   WatchResult,
 } from "@/server/engine/strategy-run";
 import type { LiveThoughtText } from "@/domain/thoughts";
+import type { BackgroundResponse } from "@/server/engine/openai";
+import { usesClaude } from "@/server/engine/run-model";
 
 // Step functions only. Server modules load inside each step body so nothing Node-specific
 // (pg, fs, crypto, the server-only guard) enters the workflow sandbox bundle.
@@ -43,12 +46,14 @@ function stepAttempt(): number {
 }
 
 async function deps(): Promise<StrategyRunDeps> {
-  const [{ engineCall }, { engineOpenAI }] = await Promise.all([
-    import("@/server/engine/database"),
-    import("@/server/engine/openai"),
-  ]);
+  const { engineOpenAI } = await import("@/server/engine/openai");
+  return { openai: engineOpenAI(), ...(await records()) };
+}
+
+/** The engine database calls, which need no provider. */
+async function records(): Promise<Omit<StrategyRunDeps, "openai">> {
+  const { engineCall } = await import("@/server/engine/database");
   return {
-    openai: engineOpenAI(),
     check: (runId) => engineCall("engine_check", [runId]),
     async save(runId, outputKey, output, responseId, costMicrousd) {
       try {
@@ -86,7 +91,7 @@ export async function prepareStrategy(run: ClaimedRun, fileNotes: BriefFileNotes
     import("@/server/engine/openai"),
   ]);
   try {
-    return await prepareStrategyAttempt(run, engineOpenAI(), fileNotes);
+    return await prepareStrategyAttempt(run, usesClaude(run.input) ? null : engineOpenAI(), fileNotes);
   } catch (error) {
     throw stepFailure(error);
   }
@@ -111,6 +116,43 @@ export async function createStrategyResponse(
   }
 }
 createStrategyResponse.maxRetries = 2;
+
+/** One paid Claude request, sent once and read to its end in this step; Stop is checked while it works. */
+export async function askClaudeForStrategy(
+  run: ClaimedRun,
+  prepared: PreparedStrategy,
+  attempt: number,
+  send: number,
+  correction: Correction | null,
+): Promise<ClaudeAttempt> {
+  "use step";
+  const [{ askClaudeForStrategy: ask }, { engineClaude }] = await Promise.all([
+    import("@/server/engine/strategy-run"),
+    import("@/server/engine/claude"),
+  ]);
+  try {
+    return await ask({ claude: engineClaude(), ...(await records()) }, run, prepared, attempt, send, correction);
+  } catch (error) {
+    throw stepFailure(error);
+  }
+}
+askClaudeForStrategy.maxRetries = 2;
+
+/** Checks Claude's finished reply and saves the result or the failed attempt with its cost. */
+export async function settleClaudeStrategy(
+  run: ClaimedRun,
+  reply: BackgroundResponse,
+  attempt: number,
+): Promise<AttemptResult> {
+  "use step";
+  const { recordStrategyReply } = await import("@/server/engine/strategy-run");
+  try {
+    return await recordStrategyReply(await records(), run, reply, attempt);
+  } catch (error) {
+    throw stepFailure(error);
+  }
+}
+settleClaudeStrategy.maxRetries = 2;
 
 /** Checks for a cancel or pause, then looks the response up by id. */
 export async function pollStrategyResponse(runId: string, responseId: string): Promise<PollResult> {

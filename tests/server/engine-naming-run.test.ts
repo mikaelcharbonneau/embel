@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 // The workflow runs in-process: sleeps return at once and the run id is fixed. Every step
 // runs its real code against the fake database and fake OpenAI below. No live inference.
-const doubles = vi.hoisted(() => ({ engineCall: vi.fn(), openai: null as unknown, sleeps: 0 }));
+const doubles = vi.hoisted(() => ({
+  openai: null as unknown,
+  sleeps: 0,
+}));
 vi.mock("workflow", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getWorkflowMetadata: () => ({ workflowRunId: "wrun_naming_fixture" }),
@@ -10,12 +13,16 @@ vi.mock("workflow", async (importOriginal) => ({
     doubles.sleeps++;
   }),
 }));
-vi.mock("../../src/server/engine/database", () => ({ engineCall: doubles.engineCall }));
+// Spies, not factories: steps that run side by side import these modules at the same moment, and Vitest
+// gives a factory's module only to the first of them.
+vi.mock("../../src/server/engine/database", { spy: true });
+vi.mock("../../src/server/engine/claude", { spy: true });
 vi.mock("../../src/server/engine/openai", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   engineOpenAI: () => doubles.openai,
 }));
 import { FatalError, RetryableError } from "workflow";
+import type { AiModelId } from "../../src/domain/ai-models";
 import { contextSnapshotSchema } from "../../src/domain/projects";
 import { namingStrategyBasis } from "../../src/domain/project-naming";
 import type { NamingApproach } from "../../src/domain/naming-brain-preferences";
@@ -35,6 +42,8 @@ import {
   type NamingRunDeps,
   type NamingRunState,
 } from "../../src/server/engine/naming-run";
+import { engineClaude, type EngineClaude } from "../../src/server/engine/claude";
+import { engineCall } from "../../src/server/engine/database";
 import { EngineProviderError, type BackgroundResponse, type EngineOpenAI } from "../../src/server/engine/openai";
 import { namingGeneration } from "../../src/workflows/naming";
 import { createNamingResponse } from "../../src/workflows/naming-steps";
@@ -207,7 +216,7 @@ function fakeDatabase(value: unknown = input(), options: { cancelAfterSaves?: nu
   const outputs = new Map<string, { output: Record<string, unknown>; responseId: string | null; cost: number }>();
   const saved: { identityKey: string; key: string }[] = [],
     project = new Set(options.projectNames ?? ["takenname"]);
-  doubles.engineCall.mockImplementation(async (name: string, args: unknown[]) => {
+  vi.mocked(engineCall).mockImplementation(async (name: string, args: readonly unknown[]) => {
     switch (name) {
       case "engine_claim":
         if (run.status === "queued") run.status = "running";
@@ -259,7 +268,7 @@ function fakeDatabase(value: unknown = input(), options: { cancelAfterSaves?: nu
 }
 
 beforeEach(() => {
-  doubles.engineCall.mockReset();
+  vi.mocked(engineCall).mockReset();
   doubles.sleeps = 0;
   serial = 0;
 });
@@ -642,5 +651,82 @@ describe("a whole Naming run", () => {
     doubles.openai = openai;
     expect(await namingGeneration(runId)).toEqual({ status: "cancelled" });
     expect(created).toHaveLength(0);
+  });
+});
+
+describe("a Naming run on a Claude model", () => {
+  const model: AiModelId = "claude-opus-5-6";
+  const chosen = () => ({ ...input(), model, policy: namingEnginePolicy(model) });
+  type Answer = (target: number) => unknown;
+  /** Claude stand-in: each request key answers from its script, one entry per send. */
+  function fakeClaude(scripts: Record<string, (Answer | Error)[]> = {}) {
+    const asked: { key: string; model: string }[] = [];
+    const claude: EngineClaude = {
+      ask: vi.fn(async (id, request) => {
+        const plan = requested(request);
+        asked.push({ key: plan.key, model: id });
+        const script = scripts[plan.key]?.shift() ?? names;
+        if (script instanceof Error) throw script;
+        return background(reply(`msg_${plan.key.replace(/\./gu, "_")}`, script(plan.target), "completed", id));
+      }),
+    };
+    vi.mocked(engineClaude).mockReturnValue(claude);
+    doubles.openai = {
+      create: vi.fn(async () => {
+        throw new Error("OpenAI must not be asked");
+      }),
+    };
+    return { asked };
+  }
+
+  it("asks only Claude, saves its names and records its own price", async () => {
+    const db = fakeDatabase(chosen()),
+      { asked } = fakeClaude();
+    expect(await namingGeneration(runId)).toMatchObject({ status: "succeeded" });
+    expect(asked).toEqual(["round.1.1", "round.1.2", "round.1.3"].map((key) => ({ key, model })));
+    expect(db.saved).toHaveLength(100);
+    const first = db.outputs.get("round.1.1")!;
+    expect(first.responseId).toBe("msg_round_1_1");
+    expect(first.output).toMatchObject({ state: "saved", model });
+    // 2,000 input tokens at $4/M plus 4,000 output at $20/M.
+    expect(first.cost).toBe(8_000 + 80_000);
+    // Each request is recorded as sent before it leaves, at no cost.
+    expect(db.outputs.get("sent.round.1.1.1")).toMatchObject({ responseId: null, cost: 0 });
+  });
+
+  it("sends a request again only when Claude was too busy to take it", async () => {
+    const busy = new EngineProviderError("retry", 529);
+    const db = fakeDatabase(chosen()),
+      { asked } = fakeClaude({ "round.1.1": [busy], "round.1.2": [new EngineProviderError("uncertain", null)] });
+    expect(await namingGeneration(runId)).toMatchObject({ status: "succeeded" });
+    expect(asked.filter((row) => row.key === "round.1.1")).toHaveLength(2);
+    expect(asked.filter((row) => row.key === "round.1.2")).toHaveLength(1);
+    expect([...db.outputs.keys()]).toEqual(expect.arrayContaining(["sent.round.1.1.1", "sent.round.1.1.2"]));
+    expect(db.outputs.get("round.1.2")!.output).toMatchObject({ state: "failed", code: "send_interrupted" });
+    expect(db.saved).toHaveLength(100);
+  });
+
+  it("ends without names, and so without a charge, when Claude can't be used at all", async () => {
+    const refused = () => [new EngineProviderError("rejected", 402)];
+    const db = fakeDatabase(chosen()),
+      { asked } = fakeClaude({ "round.1.1": refused(), "round.1.2": refused(), "round.1.3": refused() });
+    expect(await namingGeneration(runId)).toMatchObject({ status: "failed", errorCode: "provider_rejected" });
+    expect(asked).toHaveLength(3);
+    expect(db.saved).toHaveLength(0);
+  });
+
+  it("stops between rounds when the person presses Stop, keeping saved names", async () => {
+    const few: Answer = () => names(5);
+    const db = fakeDatabase(chosen(), { cancelAfterSaves: 6 }),
+      { asked } = fakeClaude({ "round.1.1": [few], "round.1.2": [few], "round.1.3": [few] });
+    expect(await namingGeneration(runId)).toMatchObject({ status: "cancelled", errorCode: "cancelled" });
+    expect(asked).toHaveLength(3);
+    expect(db.saved).toHaveLength(15);
+  });
+
+  it("refuses a run whose policy names another model than the one it was priced for", () => {
+    expect(readNamingRun(claimed(chosen())).input.model).toBe(model);
+    expect(() => readNamingRun(claimed({ ...chosen(), policy: namingEnginePolicy() }))).toThrow("policy_mismatch");
+    expect(() => readNamingRun(claimed({ ...chosen(), model: undefined }))).toThrow("policy_mismatch");
   });
 });

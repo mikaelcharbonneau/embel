@@ -15,6 +15,7 @@ import {
 } from "@/domain/strategy-jobs";
 import { latestRunThoughts, thoughtSeconds, type ThoughtPart } from "@/domain/thoughts";
 import { AccountRequestError } from "./account-api";
+import { chosenAiModel, dropAiModel } from "./ai-model-choice";
 import { boundedAccountRequest } from "./bounded-account-request";
 import { useAccountSession, type VerifiedAccount } from "./account-session";
 import { accountDraftChanged, type AccountWorkspace } from "./account-draft-memory";
@@ -263,7 +264,7 @@ export function useStrategyJobs({
             body: {
               kind: operation,
               idempotencyKey: engineStrategyIdempotencyKey(projectId, revision, operation),
-              input: { expectedRevision: revision },
+              input: { expectedRevision: revision, ...chosenAiModel() },
             },
           },
         );
@@ -311,6 +312,7 @@ export function useStrategyJobs({
             problem: { during: "start", httpStatus: 402, sentence: strategyCreditsMessage(periodEnd) },
           });
         } else {
+          if (error instanceof AccountRequestError && error.code === "model_unavailable") dropAiModel();
           // A start that may have been admitted is kept: sending it again uses the same key, so it
           // returns the run it made and never a second one.
           const { httpStatus, uncertain } = strategyStartFailure(error);

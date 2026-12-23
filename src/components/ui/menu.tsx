@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -25,7 +26,8 @@ export type MenuItem =
       href: string;
       onClick?: (event: ReactMouseEvent<HTMLAnchorElement>) => void;
     }
-  | { kind: "choice"; label: string; checked: boolean; onSelect: () => void }
+  /** `detail` is a second, quieter line under the label. */
+  | { kind: "choice"; label: string; detail?: string; checked: boolean; onSelect: () => void }
   | { kind: "separator" }
   | { kind: "label"; label: string };
 
@@ -42,6 +44,7 @@ export function Menu({
   align = "end",
   className,
   closeOn,
+  flip = false,
 }: {
   /** Renders the trigger; spread the props onto a button. */
   trigger: (props: {
@@ -60,6 +63,9 @@ export function Menu({
   className?: string;
   /** The menu closes whenever this value changes (pass the current page, so moving pages closes it). */
   closeOn?: unknown;
+  /** Keeps the menu in the window: above the trigger when there is too little room below it and more above, and
+   * moved left when it would cross the right edge. For a menu that starts at its trigger (`align="start"`). */
+  flip?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   // The rows stay while a closed menu fades out, or it would empty and shrink as it goes. `leaving` is set only
@@ -89,6 +95,17 @@ export function Menu({
     close();
     if (refocus) triggerRef.current?.focus();
   };
+
+  // Decided before the menu is painted. The offset sizes ignore the opening scale, so they are the full ones.
+  useLayoutEffect(() => {
+    const menu = menuRef.current,
+      anchor = triggerRef.current?.getBoundingClientRect();
+    if (!flip || !open || !menu || !anchor) return;
+    const below = window.innerHeight - anchor.bottom;
+    menu.dataset.side = below < menu.offsetHeight + 16 && anchor.top > below ? "top" : "bottom";
+    const over = anchor.left + menu.offsetWidth + 16 - document.documentElement.clientWidth;
+    menu.style.left = over > 0 ? `${-Math.min(over, Math.max(0, anchor.left - 16))}px` : "";
+  }, [flip, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -212,12 +229,15 @@ export function Menu({
                   role="menuitemradio"
                   aria-checked={item.checked}
                   tabIndex={-1}
-                  className="e-menu__item"
+                  className={item.detail ? "e-menu__item menu-choice--detailed" : "e-menu__item"}
                   // A choice is somebody's own text (a workspace name): when the row cuts it, the tooltip has it all.
                   title={item.label}
                   onClick={() => choose(item.onSelect)}
                 >
-                  <span className="e-menu__text">{item.label}</span>
+                  <span className="e-menu__text">
+                    {item.label}
+                    {item.detail && <span className="menu-choice__detail">{item.detail}</span>}
+                  </span>
                   <Icon name="check" size="sm" className="e-menu__check" />
                 </button>
               );

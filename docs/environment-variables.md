@@ -37,6 +37,7 @@ also be 24.x.
 | Variable | What it does | Default |
 |---|---|---|
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Turns on the Turnstile captcha widget on the sign-in forms. | Off |
+| `AI_GATEWAY_API_KEY` | Vercel AI Gateway key for the Claude models people can choose ([ai-models.md](ai-models.md)). Server-only. Not needed on Vercel, where the app uses the deployment's own token; the team needs AI Gateway credit either way. | The deployment's Vercel token |
 | `EMBEL_ALERT_EMAIL` | One email address that hears about failures: each kind of logged failure sends at most one email an hour through the app's own sender ([monitoring.md](monitoring.md)). Production only; needs `RESEND_API_KEY`. | Off |
 | `FLUID_NAMECOM_ENVIRONMENT` | Name.com environment; live checks only run for `production`. | Not production |
 | `FLUID_RDAP_CHECKS_ENABLED` | Set `false` to turn off the RDAP domain check. | On |
@@ -60,6 +61,7 @@ also be 24.x.
 | `EMBEL_DEVELOPMENT_DATABASE_PORT` | The local database port for the restricted lanes. | `.embel-dev/shared-web.env`, written by `npm run dev:up` |
 | `EMBEL_DEVELOPMENT_PROVIDER_API_KEY` | OpenAI key for local scripts such as `scripts/build-inspiration-logo-styles.mts`. | `.env.development.local` or `npm run dev:secrets` |
 | `EMBEL_OPENAI_BASE_URL` | Points the engine at a stand-in provider for the browser journey test. Ignored when `VERCEL_ENV=production`. | `tests/journey` |
+| `EMBEL_AI_GATEWAY_BASE_URL` | The same for Claude models: points the engine at the stand-in instead of Vercel AI Gateway. Loopback only, ignored when `VERCEL_ENV=production`. | `tests/journey` |
 | `EMBEL_SHARED_*` | Local versions of the three shared-lane variables above. | `.embel-dev/shared-web.env`, written by `npm run dev:up` |
 | `JOURNEY_REUSE_SERVERS`, `FLUID_E2E_PORT`, `FLUID_E2E_BROWSER_EXECUTABLE`, `FLUID_E2E_BROWSER_CHANNEL` | Playwright and journey test settings. | Shell or CI |
 | `DOCKER_HOST`, `DOCKER_CONTEXT`, `CI`, `TMPDIR`, `PATH` | Standard variables read by the local launcher and test tooling. | Shell |

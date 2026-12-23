@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AccountRequestError } from "@/components/workspace/account-api";
+import { AI_MODEL_UNAVAILABLE, chosenAiModel, dropAiModel } from "@/components/workspace/ai-model-choice";
 import { boundedAccountRequest } from "@/components/workspace/bounded-account-request";
 import { creditsMessage } from "@/components/workspace/credits-message";
 import {
@@ -167,6 +168,8 @@ export function namingStatus(state: NamingFeedState | null | undefined): NamingS
 function requestFailure(cause: unknown, action: "start" | "stop" | "load") {
   if (cause instanceof AccountRequestError) {
     if (cause.status === 401) return "Sign in again to continue. Your saved names are kept.";
+    if (action === "start" && cause.code === "model_unavailable")
+      return `${AI_MODEL_UNAVAILABLE} Your saved names are kept. Try again.`;
     if (action === "start" && cause.status === 409)
       return "Your project or naming choices changed, or names are already being generated. Check the latest names, then try again.";
     if (action === "start" && cause.status === 422) return "Finish your naming choices before generating names.";
@@ -322,6 +325,7 @@ export function createNamingFeedController(options: {
       expectedPreferencesVersion: saved.preferencesVersion,
       seedIds,
       instruction,
+      ...chosenAiModel(),
       idempotencyKey: newKey(),
     });
     return parsed.success ? parsed.data : null;
@@ -359,6 +363,7 @@ export function createNamingFeedController(options: {
         // An uncertain answer keeps the request: Try again repeats its key, so SQL returns the run it may have started.
         update((value) => ({ ...value, pending: definitive(cause) ? null : body }));
         fail(cause, "start");
+        if (cause instanceof AccountRequestError && cause.code === "model_unavailable") dropAiModel();
         conflict = cause instanceof AccountRequestError && cause.status === 409;
         // Out of credits: add when they renew. A failed lookup leaves the message without a date.
         if (cause instanceof AccountRequestError && cause.status === 402) {

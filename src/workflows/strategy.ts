@@ -1,13 +1,17 @@
 import { getWorkflowMetadata, sleep } from "workflow";
+import { usesClaude } from "../server/engine/run-model";
 import { runStopDecision } from "../server/engine/stop-check";
 import type { BriefFileNotes } from "../domain/brief-files";
 import type { LiveThoughtText } from "../domain/thoughts";
+import type { AttemptResult, Correction, PreparedStrategy } from "../server/engine/strategy-run";
 import { pollFileReading, settleFileReading, startFileReading, stopFileReading } from "./brief-files-steps";
 import { checkRun, claimRun, finishRun, type ClaimedRun } from "./engine-steps";
 import {
+  askClaudeForStrategy,
   createStrategyResponse,
   pollStrategyResponse,
   prepareStrategy,
+  settleClaudeStrategy,
   settleStrategyResponse,
   stopStrategyResponse,
   watchStrategyResponse,
@@ -20,7 +24,11 @@ const POLL_DELAYS = [2, 3, 4, ...Array.from({ length: 118 }, () => 5)];
 /** Reading attached files: the same rhythm, for at most 3 minutes. */
 const FILE_POLL_DELAYS = [2, 3, 4, ...Array.from({ length: 34 }, () => 5)];
 
-/** Runs one Strategy operation (kinds strategy.*) on OpenAI background mode. */
+/** Sends of one Claude request while Anthropic is busy, with the waits between them in seconds. */
+const CLAUDE_WAITS = [2, 4];
+
+/** Runs one Strategy operation (kinds strategy.*) on OpenAI background mode, or on the Claude model
+ * the person chose (docs/ai-models.md). */
 export async function strategyGeneration(runId: string) {
   "use workflow";
   const { workflowRunId } = getWorkflowMetadata();
@@ -28,14 +36,15 @@ export async function strategyGeneration(runId: string) {
   if (run.status !== "running") return { status: run.status };
   try {
     const prepared = await prepareStrategy(run, await readAttachedFiles(run));
-    let correction: { code: string; previousText: string | null } | null = null;
+    let correction: Correction | null = null;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       // No paid call starts after a cancel or while the engine is paused.
       const stop = runStopDecision(await checkRun(runId));
       if (stop.action === "quit") return { status: stop.status };
       if (stop.action === "cancel") return await finishRun(runId, "cancelled", stop.code);
-      const { responseId } = await createStrategyResponse(prepared, attempt, correction);
-      const result = await followResponse(run, responseId, attempt);
+      const result: AttemptResult = usesClaude(run.input)
+        ? await askClaude(run, prepared, attempt, correction)
+        : await followResponse(run, (await createStrategyResponse(prepared, attempt, correction)).responseId, attempt);
       if (result.state === "succeeded") return await finishRun(runId, "succeeded", null);
       if (result.state === "stopped") return await finishRun(runId, "cancelled", result.code);
       if (!result.correctable || attempt === MAX_ATTEMPTS) return await finishRun(runId, "failed", result.code);
@@ -48,6 +57,24 @@ export async function strategyGeneration(runId: string) {
     await finishRun(runId, "failed", /^[a-z_]{1,64}$/u.test(message) ? message : "generation_failed");
     throw error;
   }
+}
+
+/** One Claude attempt: a step that sends the request and reads the whole reply, then a step that checks and
+ * saves it. A busy provider gets the same request again under a new send number. */
+async function askClaude(
+  run: ClaimedRun,
+  prepared: PreparedStrategy,
+  attempt: number,
+  correction: Correction | null,
+): Promise<AttemptResult> {
+  for (let send = 1; send <= CLAUDE_WAITS.length + 1; send++) {
+    const sent = await askClaudeForStrategy(run, prepared, attempt, send, correction);
+    if (sent.state === "answered") return settleClaudeStrategy(run, sent.reply, attempt);
+    if (sent.state === "ended") return sent.result;
+    const wait = CLAUDE_WAITS[send - 1];
+    if (wait) await sleep(sent.retryAfterMs ?? wait * 1000);
+  }
+  return { state: "failed", code: "provider_unavailable", correctable: false, previousText: null };
 }
 
 /** Each watch over the live events lasts at most 50 s; together at most 10 minutes, as polling. */

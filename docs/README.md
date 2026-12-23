@@ -10,6 +10,8 @@ the document.
 
 - [architecture.md](architecture.md): short map of the system and how one AI request flows.
 - [generation-engine.md](generation-engine.md): how AI runs: workflows, credits, limits, per-step notes.
+- [ai-models.md](ai-models.md): choosing the AI model (Embel's default or Anthropic's Claude): where it applies,
+  credits, access, and how to switch a model on or off.
 - [environment-variables.md](environment-variables.md): every variable the app reads, and where it is set.
 - [state-machines.md](state-machines.md): every mode-and-rules system in the app (run status, journey
   progress, save status, each AI screen), where its rules live and its known defects. Read before

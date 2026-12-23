@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { aiModelIdSchema, type AiModelId } from "@/domain/ai-models";
 import { BRIEF_FILE_MAX, BRIEF_FILE_SUMMARY_MAX, briefFileKindSchema, briefFilesForPrompt } from "@/domain/brief-files";
 import { getNamingPreferencesReadiness, namingPreferencesV2Schema } from "@/domain/naming-brain-preferences";
 import {
@@ -29,12 +30,13 @@ export const NAMING_FROZEN_EXCLUSIONS = 1_000;
 const INPUT_BUDGET_BYTES = 56_000;
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
 
-/** The same policy as the Naming worker lane in production: gpt-6-luna with low reasoning. */
-export function namingEnginePolicy(): NamingGenerationPolicy {
+/** Embel's default is gpt-6-luna; a person can choose a Claude model instead (docs/ai-models.md).
+ * Both think a little: a brainstorm gains more from many names than from long reasoning. */
+export function namingEnginePolicy(model?: AiModelId): NamingGenerationPolicy {
   return namingGenerationPolicySchema.parse({
     version: 2,
     operation: NAMING_KIND,
-    model: OPENAI_NAMING_MODEL,
+    model: model ?? OPENAI_NAMING_MODEL,
     reasoningEffort: "low",
   });
 }
@@ -47,6 +49,7 @@ export const namingEngineRequestSchema = z
     expectedPreferencesVersion: z.number().int().positive(),
     seedIds: z.array(z.uuid()).max(5),
     instruction: z.string().trim().min(1).max(2000).nullable(),
+    model: aiModelIdSchema.optional(),
   })
   .refine(
     (value) =>
@@ -67,6 +70,7 @@ export function namingEngineRequest(request: StartNamingRunRequest): NamingEngin
     expectedPreferencesVersion: parsed.expectedPreferencesVersion,
     seedIds: parsed.seedIds,
     instruction: parsed.instruction,
+    ...(parsed.model ? { model: parsed.model } : {}),
   };
 }
 
@@ -76,6 +80,8 @@ export const namingRunInputSchema = z
     version: z.literal(1),
     kind: namingRunKindSchema,
     revision: z.number().int().positive(),
+    /** The model the person chose; absent for Embel's default. start_generation prices the run by it. */
+    model: aiModelIdSchema.optional(),
     policy: namingGenerationPolicySchema,
     brief: namingBriefSchema,
     exclusions: z.array(z.string().min(1).max(320)).max(NAMING_FROZEN_EXCLUSIONS),
@@ -250,7 +256,8 @@ export async function buildNamingRunInput(
       version: 1,
       kind: request.kind,
       revision: project.current_revision,
-      policy: namingEnginePolicy(),
+      ...(request.model ? { model: request.model } : {}),
+      policy: namingEnginePolicy(request.model),
       brief: brief.data,
       exclusions,
       ...(attachedFiles.length ? { attachedFiles } : {}),
