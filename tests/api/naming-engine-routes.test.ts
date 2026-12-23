@@ -240,6 +240,14 @@ describe("the Naming routes on the generation engine", () => {
     expect(rpcCalls("start_naming_run")).toHaveLength(0);
   });
 
+  it("pass the chosen AI model on to the run, and refuse one this app doesn't know", async () => {
+    expect((await ensureRoute(request(startBody({ model: "claude-sonnet-5-6" })), params())).status).toBe(200);
+    expect(mocks.buildInput.mock.calls[0]![2]).toMatchObject({ kind: "initial", model: "claude-sonnet-5-6" });
+    mocks.buildInput.mockClear();
+    expect((await ensureRoute(request(startBody({ model: "gpt-imaginary" })), params())).status).toBe(422);
+    expect(mocks.buildInput).not.toHaveBeenCalled();
+  });
+
   it("start a steered run through the steering route", async () => {
     mocks.rpc.mockImplementation(async (name: string) =>
       name === "get_generation_catalog"
@@ -277,6 +285,7 @@ describe("the Naming routes on the generation engine", () => {
     ["insufficient_credits", 402],
     ["daily_limit", 429],
     ["generation_active", 409],
+    ["model_unavailable", 409],
     ["generation_unavailable", 503],
     ["generation_paused", 503],
   ])("map %s from admission to %i without leaking details or starting a workflow", async (message, status) => {

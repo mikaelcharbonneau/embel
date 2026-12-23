@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { aiModelIdSchema } from "./ai-models";
 import { isJobWorking } from "./jobs";
 import { nameValueSchema } from "./naming";
 import { namingApproachSchema, namingPreferencesV2Schema } from "./naming-brain-preferences";
@@ -185,6 +186,8 @@ export const startNamingRunRequestSchema = z
     expectedPreferencesVersion: revision,
     seedIds: z.array(z.uuid()).max(5),
     instruction: z.string().trim().min(1).max(2000).nullable(),
+    /** The AI model the person chose; absent for Embel's default (docs/ai-models.md). */
+    model: aiModelIdSchema.optional(),
     idempotencyKey: requestKey,
   })
   .refine(

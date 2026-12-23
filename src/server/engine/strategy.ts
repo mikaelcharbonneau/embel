@@ -14,8 +14,9 @@ import {
   type StrategyOperation,
   type StrategyOverview,
 } from "@/domain/strategy-jobs";
+import { aiModelIdSchema, type AiModelId } from "@/domain/ai-models";
 import type { AuthenticatedContext } from "../auth/context";
-import { guidedStrategyPolicy, OPENAI_STRATEGY_MODEL } from "../ai/config";
+import { claudeStrategyPolicy, guidedStrategyPolicy, OPENAI_STRATEGY_MODEL } from "../ai/config";
 import { getProject } from "../data/projects";
 import { briefFilesForRun } from "./brief-files";
 import { ApiError } from "../http/errors";
@@ -27,13 +28,14 @@ import { enabledGenerationKinds } from "./runs";
 
 export const STRATEGY_OPERATIONS = strategyOperationSchema.options;
 
-/** The guided policy the hosted Strategy lane uses: model, token, search and price limits. */
-export function engineStrategyPolicy(operation: StrategyOperation) {
-  return guidedStrategyPolicy(operation, OPENAI_STRATEGY_MODEL);
+/** The guided policy a run uses: model, token, search and price limits. Embel's default is OpenAI's;
+ * a person can choose a Claude model instead (docs/ai-models.md). */
+export function engineStrategyPolicy(operation: StrategyOperation, model?: AiModelId) {
+  return model ? claudeStrategyPolicy(operation, model) : guidedStrategyPolicy(operation, OPENAI_STRATEGY_MODEL);
 }
-export function enginePolicyIdentity(operation: StrategyOperation): string {
+export function enginePolicyIdentity(operation: StrategyOperation, model?: AiModelId): string {
   return createHash("sha256")
-    .update(JSON.stringify(engineStrategyPolicy(operation)))
+    .update(JSON.stringify(engineStrategyPolicy(operation, model)))
     .digest("hex");
 }
 
@@ -42,6 +44,8 @@ export function enginePolicyIdentity(operation: StrategyOperation): string {
 export const strategyRunInputSchema = z
   .strictObject({
     revision: z.number().int().positive(),
+    /** The model the person chose; absent for Embel's default. start_generation prices the run by it. */
+    model: aiModelIdSchema.optional(),
     request: strategyJobInputSchema,
     /** The files attached to the brand's first prompt, and their reading once a run has made one.
      * Absent for a brand without files. */
@@ -293,7 +297,7 @@ export function selectAssistantHistory(
 /**
  * Freezes what one Strategy run sends, from the person's own saved data: the context of the
  * revision whose latest guided turn asks for this operation, the hosted policy, and earlier
- * replies. The browser only names the revision. Whatever a direct API caller puts in a run's
+ * replies. The browser only names the revision and the chosen model. Whatever a direct API caller puts in a run's
  * input instead, the workflow re-checks the policy and the turn, and the result only reaches
  * that caller's own project, which they can already edit.
  */
@@ -303,8 +307,11 @@ export async function buildStrategyRunInput(
   operation: StrategyOperation,
   raw: unknown,
 ): Promise<StrategyRunInput> {
-  const parsed = z.strictObject({ expectedRevision: z.number().int().positive() }).safeParse(raw);
+  const parsed = z
+    .strictObject({ expectedRevision: z.number().int().positive(), model: aiModelIdSchema.optional() })
+    .safeParse(raw);
   if (!parsed.success) throw new ApiError("invalid_input");
+  const { model } = parsed.data;
   const revision = parsed.data.expectedRevision;
   const project = await getProject(auth, projectId);
   if (project.current_revision !== revision) throw new ApiError("conflict");
@@ -313,13 +320,13 @@ export async function buildStrategyRunInput(
   const turn = guidedOpenTurn(context.intake.guidedInterview);
   if (!turn || turn.inputRevision !== revision || guidedTurnOperation(turn) !== operation)
     throw new ApiError("conflict");
-  const policy = engineStrategyPolicy(operation);
+  const policy = engineStrategyPolicy(operation, model);
   const base = {
     version: 3 as const,
     context,
     policy,
     spendControl: "uncapped" as const,
-    policyIdentity: enginePolicyIdentity(operation),
+    policyIdentity: enginePolicyIdentity(operation, model),
   };
   const candidates = [
     ...(await legacyReplies(auth, projectId, revision)),
@@ -328,6 +335,7 @@ export async function buildStrategyRunInput(
   const briefFiles = await briefFilesForRun(auth, projectId);
   const input = strategyRunInputSchema.safeParse({
     revision,
+    ...(model ? { model } : {}),
     request: {
       ...base,
       assistantHistory: selectAssistantHistory(candidates, briefFiles ? { ...base, briefFiles } : base),

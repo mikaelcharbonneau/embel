@@ -207,6 +207,7 @@ export function WorkspaceReplyBox({
   textDisabled = false,
   notice,
   attach,
+  model,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -224,6 +225,8 @@ export function WorkspaceReplyBox({
   /** Files can be added to the brand from here. On Send they are added and read first; then the typed
    * text, if any, goes out as usual. Files alone never move a step forward. */
   attach?: ChatAttachments;
+  /** Which AI model answers, where a reply goes to Embel (not to a step that draws images). */
+  model?: ReactNode;
 }) {
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
@@ -350,6 +353,7 @@ export function WorkspaceReplyBox({
               size="sm"
             />
           )}
+          {model}
           {attach?.error && (
             <p className="home-input-note form-error" role="alert">
               {attach.error}

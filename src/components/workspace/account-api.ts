@@ -11,6 +11,7 @@ export type AccountErrorCode =
   | "billing_pending"
   | "checkout_opening"
   | "generation_unavailable"
+  | "model_unavailable"
   | "start_unconfirmed"
   | "workspace_unavailable"
   | "workspace_limit"
@@ -24,6 +25,7 @@ export type AccountErrorCode =
 const ACCOUNT_ERROR_CODES: Record<number, readonly AccountErrorCode[]> = {
   409: [
     "naming_history_capacity",
+    "model_unavailable",
     "project_busy",
     "billing_pending",
     "checkout_opening",

@@ -16,6 +16,7 @@ import {
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { AccountBriefEditor } from "./account-brief-editor";
+import { AiModelPicker } from "./ai-model-picker";
 import { BriefFiles } from "@/features/home-inputs/brief-files";
 import { useChatAttachments } from "@/features/home-inputs/use-chat-attachments";
 import { ProjectNamingWorkspace } from "@/components/naming/project-naming-workspace";
@@ -1767,6 +1768,8 @@ export function AccountGuidedInterview({
         textDisabled={namingOpen ? namingText : Boolean(blocked)}
         notice={saveNotice}
         attach={chatFiles}
+        // The Logo and Creative direction steps draw images, which the choice of model does not change.
+        model={stepAction ? undefined : <AiModelPicker account={account} />}
       />
     </section>
   );

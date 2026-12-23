@@ -17,6 +17,8 @@ import {
   NAMING_GENERATION_PROFILE,
   NAMING_GENERATION_REQUEST_BYTES,
 } from "@/domain/naming-generation-wire";
+import type { AiModelId } from "@/domain/ai-models";
+import { claudeCostMicrousd, CLAUDE_MODELS } from "../ai/claude-models";
 import type { ResponsesRequest } from "../ai/openai-transport";
 import { LUNA_PRICES } from "../ai/config";
 import {
@@ -26,6 +28,7 @@ import {
   namingReplyFormat,
 } from "../ai/naming-prompt";
 import { NAMING_KIND, namingEnginePolicy, namingRunInputSchema, type NamingRunInput } from "./naming";
+import { sendToClaude, type ClaudeRunDeps } from "./claude";
 import { runStopDecision, stopCode, type RunCheckState } from "./stop-check";
 import {
   EngineProviderError,
@@ -118,7 +121,7 @@ const record = (value: unknown): value is Record<string, unknown> =>
 export function readNamingRun(run: ClaimedNamingRun): { input: NamingRunInput } {
   const parsed = namingRunInputSchema.safeParse(run.input);
   if (run.kind !== NAMING_KIND || !parsed.success) throw new NamingRunError("invalid_run_input");
-  if (JSON.stringify(parsed.data.policy) !== JSON.stringify(namingEnginePolicy()))
+  if (JSON.stringify(parsed.data.policy) !== JSON.stringify(namingEnginePolicy(parsed.data.model)))
     throw new NamingRunError("policy_mismatch");
   return { input: parsed.data };
 }
@@ -171,7 +174,7 @@ export function planNamingRequests(input: NamingRunInput, state: NamingRunState,
     }));
 }
 
-/** The exact OpenAI request of one planned request: the shared Naming instructions, its
+/** The exact request of one planned request, whichever model answers it: the shared Naming instructions, its
  * approach plan and the names to avoid. The exclusion hint shrinks if the request gets too large. */
 export function namingResponseRequest(
   runId: string,
@@ -228,8 +231,9 @@ export function namingReplyNames(
   return { names, proposed: raw.length };
 }
 
-/** gpt-6-luna Standard prices, rounded up to a whole microdollar. Not shown to people. */
-export function namingCostMicrousd(usage: ResponseUsage): number {
+/** The model's own prices (gpt-6-luna Standard by default), rounded up to a whole microdollar. Not shown to people. */
+export function namingCostMicrousd(usage: ResponseUsage, model?: AiModelId): number {
+  if (model) return claudeCostMicrousd(CLAUDE_MODELS[model].prices, usage);
   const details = usage.input_tokens_details,
     ordinary = usage.input_tokens - details.cached_tokens - details.cache_write_tokens;
   const numerator =
@@ -288,7 +292,7 @@ export async function pollNamingAttempts(
 }
 
 async function recordFailure(
-  deps: NamingRunDeps,
+  deps: Pick<NamingRunDeps, "save">,
   runId: string,
   plan: NamingRequestPlan,
   state: NamingRunState,
@@ -310,7 +314,7 @@ async function recordFailure(
 /** Saves one finished reply: its checked names with the response id and cost, or the reason
  * it gave none. A stopped request that still finished keeps its names. */
 async function recordReply(
-  deps: NamingRunDeps,
+  deps: Pick<NamingRunDeps, "save" | "saveNames">,
   runId: string,
   input: NamingRunInput,
   plan: NamingRequestPlan,
@@ -320,7 +324,7 @@ async function recordReply(
 ): Promise<NamingSettleResult> {
   const observed = responseUsage(response.body);
   const usage = observed ? tokensOf(observed.usage) : null,
-    cost = observed ? namingCostMicrousd(observed.usage) : 0;
+    cost = observed ? namingCostMicrousd(observed.usage, input.model) : 0;
   if (response.status !== "completed")
     return recordFailure(deps, runId, plan, state, stopCode ?? "response_failed", response.id, usage, cost);
   const reply = namingReplyNames(response.body, input, plan, state);
@@ -407,9 +411,67 @@ export async function stopNamingAttempts(
   return current;
 }
 
-/** Records a request that never reached OpenAI, or whose create had an unknown outcome. */
+export type ClaudeNames =
+  | { state: "answered"; reply: BackgroundResponse }
+  | { state: "retry"; retryAfterMs: number | null }
+  /** Nothing to settle: `code` says why, and "stopped" also ends the run. */
+  | { state: "failed" | "stopped"; code: string };
+
+/** One paid Claude request of a round (docs/ai-models.md): sent once and read to its end. Its names
+ * are checked and saved by settleClaudeNames; a request without a reply is recorded here. */
+export async function askClaudeForNames(
+  deps: ClaudeRunDeps,
+  run: ClaimedNamingRun,
+  plan: NamingRequestPlan,
+  state: NamingRunState,
+  send: number,
+): Promise<ClaudeNames> {
+  const { input } = readNamingRun(run);
+  if (!input.model) throw new NamingRunError("invalid_run_input");
+  const sent = await sendToClaude(deps, run, {
+    model: input.model,
+    request: namingResponseRequest(run.id, input, plan, state),
+    key: plan.key,
+    send,
+  });
+  if (sent.state === "answered" || sent.state === "retry") return sent;
+  const partial = sent.state === "stopped" ? sent.partial : null,
+    used = partial && responseUsage(partial.body)?.usage;
+  const code =
+    sent.state === "failed"
+      ? sent.code === "rejected"
+        ? "provider_rejected"
+        : "send_interrupted"
+      : sent.code === "provider_timeout"
+        ? "response_timeout"
+        : sent.code;
+  await recordFailure(
+    deps,
+    run.id,
+    plan,
+    state,
+    code,
+    partial?.id ?? null,
+    used ? tokensOf(used) : null,
+    used ? namingCostMicrousd(used, input.model) : 0,
+  );
+  return { state: sent.state === "stopped" && sent.code !== "provider_timeout" ? "stopped" : "failed", code };
+}
+
+/** Checks Claude's finished reply and saves its names, or the reason it gave none, with its cost. */
+export async function settleClaudeNames(
+  deps: Pick<NamingRunDeps, "save" | "saveNames">,
+  run: ClaimedNamingRun,
+  plan: NamingRequestPlan,
+  state: NamingRunState,
+  reply: BackgroundResponse,
+): Promise<NamingSettleResult> {
+  return recordReply(deps, run.id, readNamingRun(run).input, plan, state, reply, null);
+}
+
+/** Records a request that never reached the provider, or whose create had an unknown outcome. */
 export async function recordNamingFailure(
-  deps: NamingRunDeps,
+  deps: Pick<NamingRunDeps, "save">,
   runId: string,
   plan: NamingRequestPlan,
   code: string,

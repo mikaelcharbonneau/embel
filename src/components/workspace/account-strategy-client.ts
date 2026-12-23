@@ -14,6 +14,7 @@ import {
 } from "@/domain/strategy-jobs";
 import { accountDraftChanged, type AccountWorkspace } from "./account-draft-memory";
 import { AccountRequestError } from "./account-api";
+import { AI_MODEL_UNAVAILABLE } from "./ai-model-choice";
 import { creditsMessage } from "./credits-message";
 type BoundedAPIAllowance = { billingMode: "openai_api"; spendControl?: undefined; maximumCostMicrousd: number };
 type UncappedAPIAllowance = { billingMode: "openai_api"; spendControl: "uncapped"; policyIdentity: string };
@@ -189,10 +190,11 @@ export function strategyCreditsMessage(periodEnd: string | null) {
 export function strategyErrorMessage(error: unknown) {
   if (error instanceof AccountRequestError) {
     if (error.status === 402) return strategyCreditsMessage(null);
+    if (error.code === "model_unavailable") return `${AI_MODEL_UNAVAILABLE} Your conversation is saved. Try again.`;
     if (error.status === 409)
       return "The saved version or request changed. Your edits are still here. Load the latest version before requesting a new proposal.";
     if (error.status === 503)
-      return "OpenAI is unavailable right now. Your draft is kept here; no new job was confirmed. You can continue editing.";
+      return "AI is unavailable right now. Your draft is kept here; no new job was confirmed. You can continue editing.";
     if (error.status === 422)
       return "This request could not be accepted. Review the current request limits and your project details.";
     if (error.status === 429)

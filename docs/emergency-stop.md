@@ -13,7 +13,7 @@ update fluid_private.engine_settings set paused = true;
 ```
 
 New requests are refused, and running ones stop before their next paid call. A call already sent to
-OpenAI may still finish and be billed.
+OpenAI may still finish and be billed. A call to Claude is ended within seconds; what it used so far is billed.
 
 ## Start again
 
@@ -33,11 +33,21 @@ Set `enabled = true` to turn it back on. With a kind off, its step shows as unav
 saved results stay. The kinds are `strategy.*`, `naming.generate`, `logo.concepts`, `logo.refine`,
 `logo.style_note` and `identity.directions`.
 
+## Stop one AI model only
+
+Claude models have their own switch ([ai-models.md](ai-models.md)). With a model off, new requests that name it are
+refused without a charge and the app goes back to Embel's default. To switch all of them off:
+
+```sql
+update fluid_private.generation_models set enabled = false;
+```
+
 ## Check
 
 ```sql
 select paused from fluid_private.engine_settings;
 select kind, enabled from fluid_private.generation_kinds order by kind;
+select id, enabled from fluid_private.generation_models order by id;
 select kind, status, count(*) from public.generation_runs
 where status in ('queued', 'running') group by 1, 2;
 ```
@@ -51,7 +61,8 @@ starts work.
 ## Money backstop
 
 In the OpenAI dashboard, set a monthly budget and email alerts for the project that holds the
-production key. It caps spending even if nobody runs the stop above.
+production key. It caps spending even if nobody runs the stop above. Claude is paid from the Vercel team's prepaid AI
+Gateway credit: with automatic top-up off, spending can't go past what was added.
 
 The engine also has two daily cost caps inside `start_generation`, both counted over the past 24 hours:
 

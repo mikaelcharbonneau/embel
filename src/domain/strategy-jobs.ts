@@ -2,6 +2,7 @@ import { z } from "zod";
 import { jobStatusSchema, moneySchema } from "./jobs";
 import { audienceSegmentSchema, competitorSchema, contextSnapshotSchema, personalitySchema } from "./projects";
 import { guidedReplySchema } from "./guided-interview";
+import { aiModelIdSchema } from "./ai-models";
 
 export const strategyOperationSchema = z.enum([
   "strategy.reformulate",
@@ -42,6 +43,22 @@ export const strategyJobPolicySchema = z
       pricingVersion: z.enum(["2026-10-14", "2026-10-18"]),
       handlerVersion: z.literal("strategy-openai-guided-v1"),
       maxInputTokens: z.number().int().positive().max(3_150_000),
+    }),
+    // A model the person chose (docs/ai-models.md): the same guided conversation, answered by Claude.
+    z.strictObject({
+      ...strategyPolicyFields,
+      version: z.literal(3),
+      model: aiModelIdSchema,
+      pricingVersion: z.literal("2026-12-23"),
+      handlerVersion: z.literal("strategy-claude-guided-v1"),
+      maxInputTokens: z.number().int().positive().max(3_150_000),
+      /** Prompts above this many tokens cost `multiplier` times every token rate; null when the price is flat. */
+      longPrompt: z
+        .strictObject({
+          aboveInputTokens: z.number().int().positive().max(1_000_000),
+          multiplier: z.number().int().min(2).max(20),
+        })
+        .nullable(),
     }),
   ])
   .superRefine((policy, ctx) => {
@@ -125,7 +142,7 @@ const sloganProposalSchema = z.strictObject({
 
 const resultCommon = {
   version: z.literal(1),
-  provider: z.literal("openai"),
+  provider: z.enum(["openai", "anthropic"]),
   model: z.string().min(1).max(150),
   responseId: z.string().min(1).max(300),
   requestId: z.string().min(1).max(300).nullable(),
@@ -240,7 +257,7 @@ export const strategyJobInputSchema = z
         path: ["acceptedMaxCostMicrousd"],
         message: "Accepted cost must cover the approved reservation",
       });
-    if ((input.policy.version === 2) !== input.version >= 2)
+    if (input.policy.version >= 2 !== input.version >= 2)
       ctx.addIssue({
         code: "custom",
         path: ["version"],

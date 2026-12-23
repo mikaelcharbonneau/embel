@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { z } from "zod";
 import { AccountRequestError } from "@/components/workspace/account-api";
+import { chooseAiModel } from "@/components/workspace/ai-model-choice";
 import { createNamingBrainMemory, type NamingFeedState } from "@/components/naming/naming-brain-memory";
 import {
   createNamingFeedController,
@@ -265,6 +266,25 @@ describe("start, More names, steer and Stop", () => {
     expect(namingStatus(state())).toEqual({ kind: "active", message: "Generating names… 0 of 100", savedCount: 0 });
     expect(await feedController.start()).toBe(true);
     expect(writes("/feed/ensure")).toHaveLength(1);
+  });
+  it("names the AI model the person chose, and goes back to the default when the server refuses it", async () => {
+    // Node has no browser storage; the choice then holds for as long as the page does.
+    chooseAiModel("claude-sonnet-5-6");
+    const feedController = controller(),
+      answer = reply;
+    await feedController.load();
+    reply = (call) => {
+      if (call.method === "POST") throw new AccountRequestError(409, "model_unavailable");
+      return answer(call);
+    };
+    expect(await feedController.start()).toBe(false);
+    expect(writes("/feed/ensure")[0]!.body).toMatchObject({ kind: "initial", model: "claude-sonnet-5-6" });
+    expect(state().error).toBe(
+      "That AI model isn’t available right now, so Embel is back on its default. No credits were used. Your saved names are kept. Try again.",
+    );
+    reply = answer;
+    expect(await feedController.start()).toBe(true);
+    expect(writes("/feed/ensure").at(-1)!.body).not.toHaveProperty("model");
   });
   it("asks for More names once names exist, and never without saved choices", async () => {
     server = feed({ run: run("succeeded", { savedCount: 60 }), entries: [entry(1)] });

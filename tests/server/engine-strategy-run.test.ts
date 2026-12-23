@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { FatalError, RetryableError } from "workflow";
 import { initializeGuidedInterview } from "../../src/domain/guided-interview";
+import type { AiModelId } from "../../src/domain/ai-models";
 import { contextSnapshotSchema, type GuidedStage } from "../../src/domain/projects";
 import { strategyJobResultSchema, type StrategyOperation } from "../../src/domain/strategy-jobs";
 import {
@@ -11,12 +12,15 @@ import {
   type EngineOpenAI,
 } from "../../src/server/engine/openai";
 import { enginePolicyIdentity, engineStrategyPolicy, strategyRunInputSchema } from "../../src/server/engine/strategy";
+import type { EngineClaude } from "../../src/server/engine/claude";
 import {
+  askClaudeForStrategy,
   attemptRequest,
   createStrategyAttempt,
   pollStrategyAttempt,
   prepareStrategyAttempt,
   readStrategyRun,
+  recordStrategyReply,
   settleStrategyAttempt,
   stopStrategyAttempt,
   StrategyRunError,
@@ -34,7 +38,7 @@ const now = "2026-11-09T20:00:00.000Z";
 function claimed(
   stage: GuidedStage = "competitors",
   revision = 2,
-  overrides: { policy?: unknown } = {},
+  overrides: { policy?: unknown; model?: AiModelId } = {},
 ): ClaimedStrategyRun {
   const operation: StrategyOperation = `strategy.${stage}`;
   const context = initializeGuidedInterview(
@@ -54,16 +58,17 @@ function claimed(
       inputRevision: revision,
     },
   );
-  const policy = overrides.policy ?? engineStrategyPolicy(operation);
+  const policy = overrides.policy ?? engineStrategyPolicy(operation, overrides.model);
   const input = {
     revision,
+    ...(overrides.model ? { model: overrides.model } : {}),
     request: {
       version: 3,
       context,
       policy,
       assistantHistory: { entries: [], truncated: false },
       spendControl: "uncapped",
-      policyIdentity: enginePolicyIdentity(operation),
+      policyIdentity: enginePolicyIdentity(operation, overrides.model),
     },
   };
   return { id: runId, ownerId: owner, projectId: project, kind: operation, input };
@@ -565,5 +570,101 @@ describe("workflow step decisions", () => {
     thrown.error = new EngineProviderError("rejected", 400);
     await expect(createStrategyResponse(prepared, 1, null)).rejects.toThrow("provider_request_rejected");
     vi.doUnmock("../../src/server/engine/openai");
+  });
+});
+
+describe("a Strategy run on a Claude model", () => {
+  const model: AiModelId = "claude-opus-5-6";
+  const run = () => claimed("competitors", 2, { model });
+  const answer = (text = JSON.stringify(choices())) =>
+    background({ ...response(text), id: "msg_synthetic_engine", model } as { id: string; status: string });
+  const claude = (ask: EngineClaude["ask"]) => ({ ask: vi.fn(ask) });
+  const claudeDeps = (ask: EngineClaude["ask"], check?: Parameters<typeof deps>[1]) => ({
+    ...deps(openai(), check),
+    claude: claude(ask),
+  });
+
+  it("prepares the same request for the chosen model without asking OpenAI anything", async () => {
+    const prepared = await prepareStrategyAttempt(run(), null);
+    expect(prepared.request).toMatchObject({ model, tool_choice: "required", max_tool_calls: 2 });
+    expect(prepared.requestKey).not.toBe((await prepareStrategyAttempt(claimed(), openai())).requestKey);
+  });
+  it("sends it once, then saves the checked answer with Claude's name and price", async () => {
+    const run_ = run(),
+      prepared = await prepareStrategyAttempt(run_, null);
+    const work = claudeDeps(async () => answer());
+    const asked = await askClaudeForStrategy(work, run_, prepared, 1, 1, null);
+    expect(asked).toMatchObject({ state: "answered", reply: { id: "msg_synthetic_engine" } });
+    expect(work.claude.ask).toHaveBeenCalledOnce();
+    expect(work.claude.ask.mock.calls[0]![0]).toBe(model);
+    expect(work.save.mock.calls).toEqual([[runId, "sent.attempt.1.1", { sentAt: expect.any(String) }, null, 0]]);
+    expect(await recordStrategyReply(work, run_, answer(), 1)).toEqual({ state: "succeeded" });
+    const [, key, output, responseId, cost] = work.save.mock.calls[1]!;
+    expect([key, responseId]).toEqual(["result", "msg_synthetic_engine"]);
+    expect(strategyJobResultSchema.parse(output)).toMatchObject({ provider: "anthropic", model });
+    // 20,000 input tokens at $4/M plus 800 output at $20/M plus one search at $0.01.
+    expect(cost).toBe(80_000 + 16_000 + 10_000);
+  });
+  it("asks once more after an unusable answer, as for OpenAI", async () => {
+    const work = claudeDeps(async () => answer());
+    expect(await recordStrategyReply(work, run(), answer("{not json"), 1)).toMatchObject({
+      state: "failed",
+      code: "provider_invalid_output",
+      correctable: true,
+    });
+    const run_ = run(),
+      prepared = await prepareStrategyAttempt(run_, null);
+    await askClaudeForStrategy(work, run_, prepared, 2, 1, {
+      code: "provider_invalid_output",
+      previousText: "{not json",
+    });
+    expect(work.claude.ask.mock.calls[0]![1].input).toHaveLength((prepared.request.input as unknown[]).length + 2);
+  });
+  it("refuses an answer from another model than the one that was chosen", async () => {
+    const work = claudeDeps(async () => answer());
+    const other = background({ ...response(JSON.stringify(choices())), id: "msg_other", model: "claude-haiku-5-5" } as {
+      id: string;
+      status: string;
+    });
+    expect(await recordStrategyReply(work, run(), other, 1)).toMatchObject({ state: "failed", correctable: false });
+    expect(work.save.mock.calls.every(([, key]) => key !== "result")).toBe(true);
+  });
+  it("says why a request that got no answer ended, and never sends a lost one again", async () => {
+    const run_ = run(),
+      prepared = await prepareStrategyAttempt(run_, null);
+    const failing = (error: Error) => claudeDeps(async () => Promise.reject(error));
+    const ended = (code: string) => ({ state: "ended", result: { state: "failed", code, correctable: false } });
+    expect(
+      await askClaudeForStrategy(failing(new EngineProviderError("rejected", 400)), run_, prepared, 1, 1, null),
+    ).toMatchObject(ended("provider_request_rejected"));
+    expect(
+      await askClaudeForStrategy(failing(new EngineProviderError("uncertain", null)), run_, prepared, 1, 1, null),
+    ).toMatchObject(ended("provider_outcome_unknown"));
+    expect(
+      await askClaudeForStrategy(failing(new EngineProviderError("retry", 529, 3_000)), run_, prepared, 1, 1, null),
+    ).toEqual({ state: "retry", retryAfterMs: 3_000 });
+    const crashed = claudeDeps(async () => answer());
+    crashed.save.mockResolvedValue(false);
+    expect(await askClaudeForStrategy(crashed, run_, prepared, 1, 1, null)).toMatchObject(
+      ended("provider_outcome_unknown"),
+    );
+    expect(crashed.claude.ask).not.toHaveBeenCalled();
+  });
+  it("sends nothing once the person pressed Stop", async () => {
+    const run_ = run(),
+      prepared = await prepareStrategyAttempt(run_, null);
+    const work = claudeDeps(async () => answer(), { status: "running", cancelRequested: true, paused: false });
+    expect(await askClaudeForStrategy(work, run_, prepared, 1, 1, null)).toEqual({
+      state: "ended",
+      result: { state: "stopped", code: "cancelled" },
+    });
+    expect(work.claude.ask).not.toHaveBeenCalled();
+  });
+  it("refuses a run whose policy belongs to another model than the one it was priced for", () => {
+    expect(readStrategyRun(run()).model).toBe(model);
+    expect(readStrategyRun(claimed()).model).toBeNull();
+    expect(() =>
+      readStrategyRun(claimed("competitors", 2, { model, policy: engineStrategyPolicy("strategy.competitors") })),
+    ).toThrow("policy_mismatch");
   });
 });

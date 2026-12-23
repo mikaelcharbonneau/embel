@@ -9,11 +9,20 @@ export const metadata: Metadata = {
 
 const providers: { name: string; purpose: string }[] = [
   { name: "Supabase", purpose: "Account sign-in, the database and private file storage." },
-  { name: "Vercel", purpose: "Hosting the app, running generation work, server logs and bot protection." },
+  {
+    name: "Vercel",
+    purpose:
+      "Hosting the app, running generation work, server logs and bot protection. When you choose a Claude model, its AI Gateway passes the request on to Anthropic.",
+  },
   {
     name: "OpenAI",
     purpose:
       "Producing AI results, including web research for competitors. It receives the content each step needs. Under its API terms it does not use that content to train its models.",
+  },
+  {
+    name: "Anthropic",
+    purpose:
+      "Producing AI results when you choose a Claude model for the brand conversation or name ideas, including web research for competitors. It receives the content each step needs. Under its commercial terms it does not use that content to train its models.",
   },
   {
     name: "Stripe (Link)",

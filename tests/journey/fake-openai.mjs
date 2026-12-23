@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A local stand-in for the OpenAI endpoints the generation engine calls, for the
+// A local stand-in for the OpenAI and Claude endpoints the generation engine calls, for the
 // browser journey test (tests/journey). It answers every engine kind with valid,
 // schema-correct output so each step of the journey completes, for free:
 // - POST /v1/responses/input_tokens            token count
@@ -10,14 +10,18 @@
 //                                              two thought summaries, then its final event
 // - POST /v1/responses/:id/cancel              cancelled
 // - POST /v1/images/generations | /edits       one 1024 x 1024 PNG
+// - POST /v1/messages                          a Claude reply (Vercel AI Gateway's Anthropic API) as
+//                                              server-sent events: a thought, a search for competitor
+//                                              research, then the JSON. Kinds are "claude.<OpenAI kind>";
+//                                              "failed" drops the connection after the first event
 // - GET  /__health, GET /__stats               readiness and what was served
 // - POST /__script {kind, outcomes}             the next requests of one kind fail on purpose, in order:
 //   "failed" (a background response that ends failed), "http500" (a transient server error the
 //   engine retries) or "http400" (a request the provider refuses). Kinds are those counted in
 //   /__stats ("strategy.competitors", "naming", ...) and "image.logo" / "image.board".
 // - POST /__reset                               forgets every scripted outcome
-// The engine reaches it only through EMBEL_OPENAI_BASE_URL, which production ignores
-// (src/server/engine/provider-origin.ts). Listens on loopback only.
+// The engine reaches it only through EMBEL_OPENAI_BASE_URL and EMBEL_AI_GATEWAY_BASE_URL, which
+// production ignores (src/server/engine/provider-origin.ts). Listens on loopback only.
 import { createServer } from "node:http";
 import sharp from "sharp";
 
@@ -382,6 +386,96 @@ function current(entry) {
   return entry.final;
 }
 
+// Claude ------------------------------------------------------------------------------
+/** The same request in the shape the replies above read, and its kind. */
+function claudeWork(request) {
+  const input = request.messages.map(({ role, content }) => ({ role, content }));
+  if (request.output_config?.format?.schema?.properties?.candidates)
+    return { kind: "claude.naming", value: () => namingReply({ input: input[0].content }) };
+  const { purpose, stage } = JSON.parse(input[0].content).currentTurn;
+  return {
+    kind: `claude.strategy.${purpose === "message" ? "message" : stage}`,
+    value: () => strategyReply({ input }),
+  };
+}
+/** The content blocks of a reply, each with the deltas that write it. */
+function claudeBlocks(request, value) {
+  const blocks = [];
+  if (request.thinking?.display === "summarized")
+    blocks.push([
+      { type: "thinking", thinking: "", signature: "" },
+      { type: "thinking_delta", thinking: "**Weighing the brief**\n\nFake Claude thought." },
+      { type: "signature_delta", signature: "ZmFrZQ==" },
+    ]);
+  if (request.tools?.some((tool) => tool.name === "web_search"))
+    blocks.push(
+      [
+        { type: "server_tool_use", id: "srvtoolu_fake", name: "web_search", input: {} },
+        { type: "input_json_delta", partial_json: '{"query":"office bread delivery"}' },
+      ],
+      [
+        {
+          type: "web_search_tool_result",
+          tool_use_id: "srvtoolu_fake",
+          content: COMPETITORS.map((item) => ({
+            type: "web_search_result",
+            url: item.url,
+            title: item.name,
+            encrypted_content: "ZmFrZQ==",
+            page_age: null,
+          })),
+        },
+      ],
+    );
+  blocks.push([
+    { type: "text", text: "" },
+    { type: "text_delta", text: JSON.stringify(value) },
+  ]);
+  return blocks;
+}
+async function claudeMessage(res, request) {
+  const { kind, value } = claudeWork(request);
+  const outcome = nextOutcome(kind);
+  if (outcome === "http500" || outcome === "http400") return providerError(res, outcome);
+  count(kind);
+  const searches = request.tools ? 1 : 0;
+  const send = (event) => res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+  res.writeHead(200, { "content-type": "text/event-stream", "request-id": `req_fake_${++sequence}` });
+  send({
+    type: "message_start",
+    message: {
+      id: `msg_fake${Date.now().toString(36)}${(++sequence).toString(36)}`,
+      type: "message",
+      role: "assistant",
+      model: request.model,
+      content: [],
+      stop_reason: null,
+      stop_sequence: null,
+      usage: {
+        input_tokens: 1200,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
+        output_tokens: 1,
+      },
+    },
+  });
+  if (outcome === "failed") return res.destroy();
+  for (const [index, [content_block, ...deltas]] of claudeBlocks(request, value()).entries()) {
+    if (content_block.type === "text") await pause(WORK_MS);
+    if (res.destroyed) return void stats.cancelled++;
+    send({ type: "content_block_start", index, content_block });
+    for (const delta of deltas) send({ type: "content_block_delta", index, delta });
+    send({ type: "content_block_stop", index });
+  }
+  send({
+    type: "message_delta",
+    delta: { stop_reason: "end_turn", stop_sequence: null },
+    usage: { output_tokens: 400, server_tool_use: { web_search_requests: searches, web_fetch_requests: 0 } },
+  });
+  send({ type: "message_stop" });
+  res.end();
+}
+
 // Images ------------------------------------------------------------------------------
 /** A black mark on a transparent square: it passes the Logo raster checks (1024 x 1024, no color). */
 async function logoPng(n) {
@@ -437,6 +531,8 @@ const server = createServer(async (req, res) => {
       scripts.set(kind, [...(scripts.get(kind) ?? []), ...outcomes]);
       return json(res, 200, { ok: true });
     }
+    if (req.method === "POST" && path === "/v1/messages")
+      return await claudeMessage(res, JSON.parse(body.toString("utf8")));
     if (req.method === "POST" && path === "/v1/responses/input_tokens")
       return json(res, 200, { object: "response.input_tokens", input_tokens: 1200 });
     if (req.method === "POST" && path === "/v1/responses") {

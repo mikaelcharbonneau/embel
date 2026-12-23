@@ -1,11 +1,13 @@
 import "server-only";
 import { z } from "zod";
+import type { AiModelId } from "../../domain/ai-models";
 import {
   strategyJobPolicySchema,
   strategyOperationSchema,
   type StrategyJobPolicy,
   type StrategyOperation,
 } from "../../domain/strategy-jobs";
+import { CLAUDE_MODELS, CLAUDE_PRICING_VERSION, CLAUDE_WEB_SEARCH_MICROUSD } from "./claude-models";
 
 // Model and policy settings of the generation engine's text requests. Official model and
 // pricing docs checked 2026-10-03. The engine's kinds and stop switch control access.
@@ -14,6 +16,7 @@ const STRATEGY_HANDLER_VERSION = "strategy-openai-v1";
 const STRATEGY_PRICING_VERSION = "2026-10-03";
 export const MAX_INITIAL_INPUT_TOKENS = 32_768;
 const GUIDED_STRATEGY_HANDLER_VERSION = "strategy-openai-guided-v1";
+const CLAUDE_STRATEGY_HANDLER_VERSION = "strategy-claude-guided-v1";
 const GUIDED_STRATEGY_PRICING_VERSION = "2026-10-14";
 const GUIDED_RESEARCH_MAX_INPUT_TOKENS = 3_150_000;
 const GUIDED_RESEARCH_MAX_COST_MICROUSD = 15_892_880;
@@ -58,6 +61,40 @@ export function guidedStrategyPolicy(
     // https://developers.openai.com/api/docs/models/gpt-6-luna
     // Long-context research reserves cache writes at $0.25/M and output at $0.75/M.
     ...(luna ? { model, ...LUNA_PRICES } : {}),
+  });
+}
+
+/** The guided conversation answered by a Claude model the person chose (docs/ai-models.md). Claude thinks
+ * inside its output limit, so the limit is higher than OpenAI's; the input is bounded by the run's own
+ * 64 KiB, and research may read its search results at each of three turns. The highest cost is the same
+ * kind of ceiling as above, for the record: admission meters credits, not this amount. */
+export function claudeStrategyPolicy(operation: StrategyOperation, model: AiModelId): StrategyJobPolicy {
+  strategyOperationSchema.parse(operation);
+  const research = operation === "strategy.competitors";
+  const { longPrompt, ...prices } = CLAUDE_MODELS[model].prices;
+  const maxInputTokens = research ? 3_000_000 : 100_000,
+    maxOutputTokens = research ? 24_000 : 16_000,
+    maxWebSearchCalls = research ? 2 : 0;
+  const highest = longPrompt && maxInputTokens > longPrompt.aboveInputTokens ? longPrompt.multiplier : 1;
+  return strategyJobPolicySchema.parse({
+    version: 3,
+    pricingVersion: CLAUDE_PRICING_VERSION,
+    handlerVersion: CLAUDE_STRATEGY_HANDLER_VERSION,
+    model,
+    maxInputTokens,
+    maxOutputTokens,
+    maxWebSearchCalls,
+    ...prices,
+    longPrompt,
+    webSearchMicrousdPerCall: CLAUDE_WEB_SEARCH_MICROUSD,
+    maximumCostMicrousd:
+      Math.ceil(
+        ((maxInputTokens * prices.cacheWriteMicrousdPerMillionTokens +
+          maxOutputTokens * prices.outputMicrousdPerMillionTokens) *
+          highest) /
+          1_000_000,
+      ) +
+      maxWebSearchCalls * CLAUDE_WEB_SEARCH_MICROUSD,
   });
 }
 

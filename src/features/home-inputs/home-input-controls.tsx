@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Icon } from "@/components/ui/icon";
 import type { VerifiedAccount } from "@/components/workspace/account-session";
 import { attachmentMimeTypeSchema, type AttachmentPolicy, type DraftAttachment } from "@/domain/attachments";
@@ -19,6 +19,8 @@ type HomeInputControlsProps = {
   policy: AttachmentPolicy | null;
   availability: HomeAttachmentAvailability;
   disabled: boolean;
+  /** Which AI model answers this prompt. */
+  model?: ReactNode;
   /** Offered when someone signed out asks to add files. */
   onSignIn?: () => void;
 };
@@ -128,6 +130,7 @@ export function HomeInputControls({
   policy,
   availability,
   disabled,
+  model,
   onSignIn,
 }: HomeInputControlsProps) {
   const [pickerRevision, setPickerRevision] = useState(0);
@@ -179,6 +182,7 @@ export function HomeInputControls({
         account={account}
         onSignIn={account ? undefined : onSignIn}
       />
+      {model}
       <HomeVoiceControl
         key={sessionFence}
         value={value}

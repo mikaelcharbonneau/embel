@@ -25,6 +25,7 @@ export type ApiErrorCode =
   | "same_password"
   | "recovery_required"
   | "generation_unavailable"
+  | "model_unavailable"
   | "start_unconfirmed"
   | "generation_active"
   | "daily_limit"
@@ -104,6 +105,8 @@ const failures = {
   same_password: [422, "Choose a password you haven’t used for this account."],
   recovery_required: [403, "Open the newest password reset link from your email to set a new password."],
   generation_unavailable: [503, "Generation is unavailable right now. Please try again shortly."],
+  // The chosen AI model is switched off (docs/ai-models.md). Nothing was admitted.
+  model_unavailable: [409, "That AI model isn’t available right now. Choose another model and try again."],
   // A run was admitted (and charged) but its workflow did not start. Never answered when
   // nothing was admitted: that is generation_unavailable (switched off or paused).
   start_unconfirmed: [503, "This request couldn’t be confirmed. Check again before starting it once more."],

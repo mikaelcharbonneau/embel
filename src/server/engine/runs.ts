@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { aiModelOptions, type AiModelOption } from "@/domain/ai-models";
 import { generationRunStatusSchema } from "@/domain/generation-run";
 import { creditSummarySchema, type GenerationRun } from "@/domain/generations";
 import type { AuthenticatedContext } from "../auth/context";
@@ -80,6 +81,7 @@ const failures: Record<string, ApiError["code"]> = {
   insufficient_credits: "insufficient_credits",
   generation_unavailable: "generation_unavailable",
   generation_paused: "generation_unavailable",
+  model_unavailable: "model_unavailable",
   // The brand's files are being copied to another workspace (docs/workspaces.md, part 6).
   brand_moving: "brand_moving",
 };
@@ -207,12 +209,26 @@ export async function getCreditSummary(auth: AuthenticatedContext) {
   return summary.data;
 }
 
-const catalogSchema = z.object({ kinds: z.array(z.object({ kind: generationKindSchema, enabled: z.boolean() })) });
-/** Kinds the engine currently accepts. Credits and plans stay in the catalog. */
-export async function enabledGenerationKinds(auth: AuthenticatedContext): Promise<ReadonlySet<string>> {
+const catalogSchema = z.object({
+  kinds: z.array(z.object({ kind: generationKindSchema, enabled: z.boolean() })),
+  /** Absent before the migration that added the choice of model: only Embel's default then. */
+  models: z
+    .array(z.object({ id: z.string(), creditMultiplier: z.number().int().positive(), enabled: z.boolean() }))
+    .default([]),
+});
+async function generationCatalog(auth: AuthenticatedContext) {
   const { data, error } = await auth.client.rpc("get_generation_catalog");
   databaseFailure(error);
   const catalog = catalogSchema.safeParse(data);
   if (!catalog.success) throw new ApiError("integration_unavailable");
-  return new Set(catalog.data.kinds.filter((kind) => kind.enabled).map((kind) => kind.kind));
+  return catalog.data;
+}
+/** Kinds the engine currently accepts. Credits and plans stay in the catalog. */
+export async function enabledGenerationKinds(auth: AuthenticatedContext): Promise<ReadonlySet<string>> {
+  const { kinds } = await generationCatalog(auth);
+  return new Set(kinds.filter((kind) => kind.enabled).map((kind) => kind.kind));
+}
+/** The models a person can choose now, Embel's default first (docs/ai-models.md). */
+export async function listAiModels(auth: AuthenticatedContext): Promise<AiModelOption[]> {
+  return aiModelOptions((await generationCatalog(auth)).models);
 }

@@ -10,8 +10,10 @@ import {
   type RunThoughts,
 } from "@/domain/thoughts";
 import type { OpenAIResponsesTransport, ResponsesRequest } from "../ai/openai-transport";
+import type { AiModelId } from "@/domain/ai-models";
 import { calculateStrategyCost, evaluateStrategyResponse, prepareStrategyResponse } from "../ai/strategy-response";
-import { EngineProviderError, isTerminal, responseUsage, type EngineOpenAI } from "./openai";
+import { sendToClaude, type ClaudeRunDeps } from "./claude";
+import { EngineProviderError, isTerminal, responseUsage, type BackgroundResponse, type EngineOpenAI } from "./openai";
 import { runStopDecision, stopCode, type RunCheckState } from "./stop-check";
 import { enginePolicyIdentity, engineStrategyPolicy, strategyRunInputSchema } from "./strategy";
 
@@ -61,6 +63,8 @@ const CORRECTABLE = new Set(["provider_invalid_output", "provider_research_unusa
 /** Validates the frozen input against this deployment's policy and the run's own turn. */
 export function readStrategyRun(run: ClaimedStrategyRun): {
   operation: StrategyOperation;
+  /** The Claude model the person chose, or null for Embel's default. */
+  model: AiModelId | null;
   input: StrategyJobInput;
   job: ClaimedJob;
 } {
@@ -68,10 +72,10 @@ export function readStrategyRun(run: ClaimedStrategyRun): {
   const parsed = strategyRunInputSchema.safeParse(run.input);
   if (!operation.success || !parsed.success || parsed.data.request.version !== 3)
     throw new StrategyRunError("invalid_run_input");
-  const { revision, request } = parsed.data;
+  const { revision, model, request } = parsed.data;
   if (
-    JSON.stringify(request.policy) !== JSON.stringify(engineStrategyPolicy(operation.data)) ||
-    request.policyIdentity !== enginePolicyIdentity(operation.data)
+    JSON.stringify(request.policy) !== JSON.stringify(engineStrategyPolicy(operation.data, model)) ||
+    request.policyIdentity !== enginePolicyIdentity(operation.data, model)
   ) {
     throw new StrategyRunError("policy_mismatch");
   }
@@ -79,6 +83,7 @@ export function readStrategyRun(run: ClaimedStrategyRun): {
     throw new StrategyRunError("invalid_run_input");
   return {
     operation: operation.data,
+    model: model ?? null,
     input: request,
     job: {
       id: run.id,
@@ -97,15 +102,17 @@ export function readStrategyRun(run: ClaimedStrategyRun): {
 }
 
 /** Builds the exact request once; the workflow keeps it, so every retry sends the same one.
- * Counting input tokens is free and has no side effect. */
+ * Counting input tokens is free and has no side effect. A Claude request has no such count: its
+ * input is already bounded by the 64 KiB start_generation accepts, so its size is estimated. */
 export async function prepareStrategyAttempt(
   run: ClaimedStrategyRun,
-  openai: EngineOpenAI,
+  openai: EngineOpenAI | null,
   fileNotes: BriefFileNotes | null = null,
 ): Promise<PreparedStrategy> {
   const { operation, input, job } = readStrategyRun(run);
   const transport: OpenAIResponsesTransport = {
-    countInputTokens: (request) => openai.countInputTokens(request),
+    countInputTokens: async (request) =>
+      openai ? openai.countInputTokens(request) : Math.ceil(Buffer.byteLength(JSON.stringify(request), "utf8") / 4),
     createResponse: () => Promise.reject(new Error("Not used while preparing")),
   };
   const prepared = await prepareStrategyResponse({
@@ -201,9 +208,19 @@ export async function settleStrategyAttempt(
   responseId: string,
   attempt: number,
 ): Promise<AttemptResult> {
-  const { operation, input, job } = readStrategyRun(run);
   const response = await deps.openai.retrieve(responseId);
   if (!isTerminal(response.status)) throw new EngineProviderError("retry", null);
+  return recordStrategyReply(deps, run, response, attempt);
+}
+
+/** The same checks and records for a reply from either provider. */
+export async function recordStrategyReply(
+  deps: Pick<StrategyRunDeps, "save" | "saveThoughts">,
+  run: ClaimedStrategyRun,
+  response: BackgroundResponse,
+  attempt: number,
+): Promise<AttemptResult> {
+  const { operation, input, job } = readStrategyRun(run);
   // Embel's thoughts for this attempt, shown in the conversation's thinking panel. Their tokens are
   // part of the reply's usage, recorded with the result or attempt below, so they are saved at no cost.
   const thoughts = thoughtsFromResponse(response.body);
@@ -232,6 +249,49 @@ export async function settleStrategyAttempt(
     correctable,
     previousText: correctable && typeof partial === "string" && partial ? partial.slice(0, 16_000) : null,
   };
+}
+
+export type ClaudeAttempt =
+  | { state: "answered"; reply: BackgroundResponse }
+  | { state: "retry"; retryAfterMs: number | null }
+  | { state: "ended"; result: AttemptResult };
+
+/** One paid Claude request (docs/ai-models.md): sent once, read while it works, and returned for
+ * recordStrategyReply to check in its own step. A stopped one is recorded with its cost so far. */
+export async function askClaudeForStrategy(
+  deps: ClaudeRunDeps & Pick<StrategyRunDeps, "saveThoughts">,
+  run: ClaimedStrategyRun,
+  prepared: PreparedStrategy,
+  attempt: number,
+  send: number,
+  correction: Correction | null,
+): Promise<ClaudeAttempt> {
+  const { model, input } = readStrategyRun(run);
+  if (!model) throw new StrategyRunError("invalid_run_input");
+  const sent = await sendToClaude(
+    deps,
+    run,
+    { model, request: attemptRequest(prepared, correction), key: `attempt.${attempt}`, send },
+    { saveThoughts: (thoughts) => deps.saveThoughts(run.id, `thoughts.${attempt}`, thoughts) },
+  );
+  if (sent.state === "answered" || sent.state === "retry") return sent;
+  const failed = (code: string): ClaudeAttempt => ({
+    state: "ended",
+    result: { state: "failed", code, correctable: false, previousText: null },
+  });
+  if (sent.state === "failed")
+    return failed(sent.code === "rejected" ? "provider_request_rejected" : "provider_outcome_unknown");
+  if (sent.partial)
+    await deps.save(
+      run.id,
+      `attempt.${attempt}`,
+      { code: sent.code },
+      sent.partial.id,
+      costOf(sent.partial.body, input),
+    );
+  return sent.code === "provider_timeout"
+    ? failed(sent.code)
+    : { state: "ended", result: { state: "stopped", code: sent.code } };
 }
 
 /** Cancels the open response at OpenAI (idempotent) and records what it cost so far. */

@@ -9,6 +9,7 @@ import type { StrategyOverview } from "@/domain/strategy-jobs";
 import { createAccountDraftMemory } from "@/components/workspace/account-draft-memory";
 import { engineStrategyJob, strategyCreditsMessage } from "@/components/workspace/account-strategy-client";
 import { accountProjectDraft } from "@/components/workspace/project-draft-adapter";
+import { chooseAiModel } from "@/components/workspace/ai-model-choice";
 import { useStrategyJobs } from "@/components/workspace/use-strategy-jobs";
 import type { VerifiedAccount } from "@/components/workspace/account-session";
 
@@ -186,6 +187,29 @@ describe("Strategy on the generation engine", () => {
     expect(calls("POST", `/api/projects/${projectId}/strategy`)).toHaveLength(0);
     expect(api.actionError).toBeNull();
     expect(api.overview?.jobs[0]).toMatchObject({ id: runId, state: "queued" });
+  });
+
+  it("names the AI model the person chose, and goes back to the default when the server refuses it", async () => {
+    chooseAiModel("claude-opus-5-6");
+    await render();
+    fetcher.mockImplementation(async (path: string, init: RequestInit) =>
+      init.method === "POST"
+        ? Response.json({ error: { code: "model_unavailable" } }, { status: 409 })
+        : path.includes("/generations")
+          ? Response.json({ runs })
+          : Response.json(overview),
+    );
+    await act(async () => {
+      await api.enqueue("strategy.competitors", 1, allowance);
+    });
+    expect(JSON.parse(calls("POST")[0]![1].body).input).toEqual({ expectedRevision: 1, model: "claude-opus-5-6" });
+    expect(api.actionError).toBe(
+      "That AI model isn’t available right now, so Embel is back on its default. No credits were used. Your conversation is saved. Try again.",
+    );
+    await act(async () => {
+      await api.enqueue("strategy.competitors", 1, allowance);
+    });
+    expect(JSON.parse(calls("POST").at(-1)![1].body).input).toEqual({ expectedRevision: 1 });
   });
 
   it("cancels an engine run through its own route", async () => {

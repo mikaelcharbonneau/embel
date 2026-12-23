@@ -42,6 +42,7 @@ import { homeStartFormReducer, initialHomeStartForm } from "./home-start-form-st
 import { homeStartView, type HomeStartSituation } from "./home-start-permissions";
 import { HomeAttachmentChips, HomeInputControls } from "@/features/home-inputs/home-input-controls";
 import { useBrowserVoice } from "@/features/home-inputs/use-browser-voice";
+import { AiModelPicker } from "./ai-model-picker";
 import { saveAttachedHomeDraft } from "@/features/home-inputs/home-input-session";
 import type { AttachmentPolicy } from "@/domain/attachments";
 import { NameOrigin } from "./name-origin";
@@ -618,6 +619,7 @@ export function NewProjectForm({ exampleId, home = false }: { exampleId?: string
                   }
             }
             disabled={inputControlsHeld}
+            model={<AiModelPicker account={account} />}
             onSignIn={() => {
               if (beforeSignIn(strategy.locked)) router.push("/sign-in");
             }}

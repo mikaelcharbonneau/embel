@@ -251,6 +251,18 @@ describe("saving an engine run's names", () => {
     await expect(x.engine.save(run.id, "round.2.1", output([name("Late")]))).rejects.toThrow(/run_not_running/u);
   });
 
+  it("accepts the reply id of any provider, and nothing that isn't an id", async () => {
+    const p = await x.project();
+    const run = await x.startEngine(p);
+    await x.engine.claim(run.id);
+    expect(
+      await x.engine.save(run.id, "round.1.1", output([name("Alba")]), "msg_01SyntheticClaudeReply"),
+    ).toMatchObject({ saved: true, inserted: ["alba"] });
+    for (const id of ["", "a b", "msg_'; --", "x".repeat(201)])
+      await expect(x.engine.save(run.id, "round.1.2", output([name("Late")]), id)).rejects.toThrow(/invalid_input/u);
+    await x.engine.finish(run.id, "succeeded");
+  });
+
   it("keeps at most 100 names per run and refuses malformed names whole", async () => {
     const p = await x.project();
     const run = await x.startEngine(p);
