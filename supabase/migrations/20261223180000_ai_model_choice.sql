@@ -147,6 +147,8 @@ begin
     'models', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'creditMultiplier', m.credit_multiplier, 'enabled', m.enabled) order by m.id)
                          from fluid_private.generation_models m), '[]'::jsonb));
 end $$;
+revoke all on function public.get_generation_catalog() from public, anon, authenticated, service_role;
+grant execute on function public.get_generation_catalog() to authenticated;
 
 -- 5. Name saves accept any provider's reply id: the body of 20261110190000_baseline.sql with a
 --    wider id check ("resp_..." from OpenAI, "msg_..." from Anthropic).
@@ -206,5 +208,7 @@ begin
   end loop;
   return jsonb_build_object('saved', true, 'inserted', inserted, 'savedCount', total);
 end $_$;
+revoke all on function fluid_private.engine_save_names(uuid, text, jsonb, text, bigint) from public, anon, authenticated, service_role;
+grant execute on function fluid_private.engine_save_names(uuid, text, jsonb, text, bigint) to embel_engine;
 
 commit;
