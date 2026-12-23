@@ -11,8 +11,7 @@ const providers: { name: string; purpose: string }[] = [
   { name: "Supabase", purpose: "Account sign-in, the database and private file storage." },
   {
     name: "Vercel",
-    purpose:
-      "Hosting the app, running generation work, server logs and bot protection. When you choose a Claude model, its AI Gateway passes the request on to Anthropic.",
+    purpose: "Hosting the app, running generation work, server logs and bot protection.",
   },
   {
     name: "OpenAI",

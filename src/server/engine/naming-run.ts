@@ -18,7 +18,7 @@ import {
   NAMING_GENERATION_REQUEST_BYTES,
 } from "@/domain/naming-generation-wire";
 import type { AiModelId } from "@/domain/ai-models";
-import { claudeCostMicrousd, CLAUDE_MODELS } from "../ai/claude-models";
+import { claudeCostMicrousd, CLAUDE_PRICES } from "../ai/claude-models";
 import type { ResponsesRequest } from "../ai/openai-transport";
 import { LUNA_PRICES } from "../ai/config";
 import {
@@ -233,7 +233,7 @@ export function namingReplyNames(
 
 /** The model's own prices (gpt-6-luna Standard by default), rounded up to a whole microdollar. Not shown to people. */
 export function namingCostMicrousd(usage: ResponseUsage, model?: AiModelId): number {
-  if (model) return claudeCostMicrousd(CLAUDE_MODELS[model].prices, usage);
+  if (model) return claudeCostMicrousd(CLAUDE_PRICES[model], usage);
   const details = usage.input_tokens_details,
     ordinary = usage.input_tokens - details.cached_tokens - details.cache_write_tokens;
   const numerator =

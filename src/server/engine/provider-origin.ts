@@ -2,8 +2,8 @@ import "server-only";
 
 /** The official OpenAI API origin. Production always uses exactly this. */
 export const OPENAI_ORIGIN = "https://api.openai.com";
-/** Vercel AI Gateway, which the Claude models are reached through. Production always uses exactly this. */
-export const AI_GATEWAY_ORIGIN = "https://ai-gateway.vercel.sh";
+/** The official Anthropic API origin. Production always uses exactly this. */
+export const ANTHROPIC_ORIGIN = "https://api.anthropic.com";
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -11,7 +11,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 /**
  * The origins the generation engine sends its paid requests to.
  *
- * `EMBEL_OPENAI_BASE_URL` and `EMBEL_AI_GATEWAY_BASE_URL` point the engine at a local
+ * `EMBEL_OPENAI_BASE_URL` and `EMBEL_ANTHROPIC_BASE_URL` point the engine at a local
  * stand-in provider for the browser journey test (tests/journey). They are read on the
  * server only and:
  * - are ignored in production (`VERCEL_ENV=production`): production can never be redirected;
@@ -42,5 +42,5 @@ function providerOrigin(env: Env, override: string | undefined, official: string
 
 export const engineOpenAIOrigin = (env: Env = process.env): string =>
   providerOrigin(env, env.EMBEL_OPENAI_BASE_URL, OPENAI_ORIGIN);
-export const engineAiGatewayOrigin = (env: Env = process.env): string =>
-  providerOrigin(env, env.EMBEL_AI_GATEWAY_BASE_URL, AI_GATEWAY_ORIGIN);
+export const engineAnthropicOrigin = (env: Env = process.env): string =>
+  providerOrigin(env, env.EMBEL_ANTHROPIC_BASE_URL, ANTHROPIC_ORIGIN);

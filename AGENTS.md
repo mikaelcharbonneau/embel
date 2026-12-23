@@ -32,8 +32,8 @@ technical dependencies when changing them.
   Current logo images: `gpt-image-2.6-sunburst` at low quality and low complexity
   on a transparent background (Creative direction boards: medium quality, opaque).
 - People choose the AI model for the conversation and name ideas (December 23): Embel's
-  default or Anthropic's Claude Haiku 5.5, Sonnet 5.6 and Opus 5.6, through Vercel AI
-  Gateway (`docs/ai-models.md`). Images stay on OpenAI.
+  default or Anthropic's Claude Haiku 5.5, Sonnet 5.6 and Opus 5.6, called directly with
+  Embel's own Anthropic API key (`docs/ai-models.md`). Images stay on OpenAI.
 - Follow the December 1 design: a full-height left sidebar with no top bar,
   sharp corners (6 px controls, 8 px cards and panels, no pill shapes), flat
   depth (borders, not soft shadows), a plain canvas with no dot grid (December 8:
