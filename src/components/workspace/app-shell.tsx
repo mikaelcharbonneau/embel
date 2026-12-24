@@ -57,6 +57,9 @@ const primary: NavItem[] = [
 ];
 
 export function AppShell({ children, auth }: { children: React.ReactNode; auth: React.ReactNode }) {
+  // Landing pages stand alone: no sidebar, no account session. They leave with full page loads (docs/landing-posters.md).
+  const landing = usePathname().startsWith("/landing/");
+  if (landing) return children;
   return (
     <AccountSessionProvider>
       <AccountProfileProvider>

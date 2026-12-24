@@ -59,6 +59,8 @@ the document.
 - [worst-case-text.md](worst-case-text.md): what the app does with the longest and oddest text it accepts (160-character
   names, one 50-letter word, counts of one): the limits, the seven rules, what broke and was fixed, how to check again.
 - [custom-styles.md](custom-styles.md): saving custom styles (tables, access, routes, saving as you go) and the Unsplash stock search.
+- [landing-posters.md](landing-posters.md): the Posters landing page, one of five being compared: its picks, what on it is
+  real Embel output, and how to measure a new headline.
 
 ## Accounts and data
 

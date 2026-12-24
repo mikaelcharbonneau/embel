@@ -1,0 +1,287 @@
+import type { Line } from "./poster-line";
+
+// The example brand on this page, The Third Wheel, was made with Embel from one sentence: "Socks that come in threes.
+// One always goes missing in the wash, so every set has a spare that matches. Bright, thick everyday socks for adults,
+// sold online, a little funny." Its names, slogan, positions, logos and boards are what came back.
+
+const line = (text: string, width: number, ink: number, left: number, fill?: number): Line => ({
+  text,
+  width,
+  ink,
+  left,
+  fill,
+});
+
+export const lines = {
+  bring: line("BRING AN IDEA.", 62, 5.245, 0.04),
+  leave: line("LEAVE WITH", 88, 5.692, 0.063, 0.505),
+  brand: line("A BRAND.", 112, 5.563, 0.009, 0.505),
+  bringNarrow: line("BRING AN", 70, 3.653, 0.047),
+  ideaNarrow: line("IDEA.", 100, 2.766, 0.074),
+  leaveNarrow: line("LEAVE WITH", 62, 4.176, 0.04),
+  brandNarrow: line("A BRAND.", 80, 4.07, 0.005),
+  skip: line("SKIP THE", 80, 3.891, 0.033),
+  homework: line("HOMEWORK.", 62, 4.515, 0.04),
+  skipNarrow: line("SKIP THE", 62, 3.049, 0.025),
+  look: line("LOOK WHO", 62, 3.717, 0.04),
+  got: line("GOT THERE", 62, 3.851, 0.03),
+  first: line("FIRST.", 112, 3.641, 0.074),
+  take: line("TAKE", 62, 1.819, 0.015, 0.62),
+  stand: line("A STAND.", 62, 3.102, 0),
+  call: line("CALL IT", 100, 3.949, 0.045),
+  make: line("MAKE YOUR MARK.", 62, 6.566, 0.04),
+  makeNarrow: line("MAKE YOUR", 62, 4.137, 0.04),
+  markNarrow: line("MARK.", 100, 3.48, 0.074),
+  // One size across three posters, so they read as one sentence.
+  try: line("TRY", 90, 1.985, 0.021),
+  it: line("IT", 90, 1.985, 0.065),
+  on: line("ON.", 90, 1.985, 0.041),
+  home1: line("TAKE IT", 62, 2.614, 0.015, 0.56),
+  home2: line("HOME.", 80, 2.855, 0.056, 0.56),
+  home1Narrow: line("TAKE IT", 90, 3.692, 0.021),
+  home2Narrow: line("HOME.", 112, 3.836, 0.074),
+  not: line("NOT JUST SOCKS.", 62, 6.002, 0.04),
+  notNarrow: line("NOT JUST", 62, 3.322, 0.04),
+  socksNarrow: line("SOCKS.", 100, 4.018, 0.043),
+  start: line("START AT", 62, 3.268, 0.025),
+  zero: line("$0.", 100, 1.477, 0.034),
+  goOn: line("GO ON,", 70, 2.607, 0.033, 0.82),
+  ask: line("ASK.", 100, 2.536, 0.01, 0.82),
+  your: line("YOUR TURN.", 62, 4.154, -0.014, 0.8),
+  yourNarrow: line("YOUR", 90, 2.806, 0.001, 0.72),
+  turnNarrow: line("TURN.", 90, 3.009, 0.021, 0.72),
+  go: line("START", 125, 4.237, 0.043),
+  embel: line("EMBEL", 125, 4.441, 0.074),
+};
+
+/** Ideas on the tear-off strip. `null` is a tab somebody already took. */
+export const tabs: ({ idea: string; phone?: true } | null)[] = [
+  { idea: "A bakery for dogs", phone: true },
+  { idea: "A gym for people who hate gyms", phone: true },
+  { idea: "Raincoats for tall people" },
+  { idea: "Honey from city roofs" },
+  null,
+  { idea: "A choir for bad singers" },
+  { idea: "Hot sauce for breakfast", phone: true },
+  { idea: "A bike shop on a boat", phone: true },
+  null,
+  { idea: "A museum of smells" },
+];
+
+export const homework = [
+  "Read a book on branding",
+  "Find an agency",
+  "Write a brief",
+  "Learn a design tool",
+  "Save 200 logos you like",
+  "Ask a cousin who draws",
+];
+
+/** Names from the list, each at the letter width that fills the same line at the same height. */
+export const nameCuts: { wide: { text: string; width: number }[]; narrow: { text: string; width: number }[][] } = {
+  wide: [
+    { text: "SOCKSTOCK.", width: 90.2 },
+    { text: "GOOD MEASURE.", width: 69.1 },
+    { text: "PARACHUTE.", width: 92.5 },
+    { text: "SOCK POTLUCK.", width: 73.3 },
+    { text: "SIDEKICK.", width: 122.8 },
+    { text: "THE HAPPY THIRD.", width: 63.6 },
+    { text: "UNDERSTUDY.", width: 84.5 },
+    { text: "LOSE ONE, LAUGH.", width: 64.1 },
+    { text: "VANISHING ACT.", width: 72.5 },
+    { text: "THE THIRD WHEEL.", width: 62.1 },
+  ],
+  narrow: [
+    [
+      { text: "TRIPLET", width: 81.2 },
+      { text: "TUCK.", width: 91.3 },
+    ],
+    [
+      { text: "COLOR", width: 101.2 },
+      { text: "CADDY.", width: 79 },
+    ],
+    [
+      { text: "BRIGHT", width: 90.6 },
+      { text: "SIDE UP.", width: 69.7 },
+    ],
+    [
+      { text: "TRIPLE", width: 98.2 },
+      { text: "KNIT.", width: 110 },
+    ],
+    [
+      { text: "LOSE ONE,", width: 66.5 },
+      { text: "LAUGH.", width: 74.8 },
+    ],
+    [
+      { text: "ROOM FOR", width: 62.7 },
+      { text: "ONE.", width: 123.1 },
+    ],
+    [
+      { text: "THE THIRD", width: 64.3 },
+      { text: "WHEEL.", width: 71.9 },
+    ],
+  ],
+};
+
+/** All 100 names of that round, in the order and spelling Embel gave them. */
+export const names = [
+  "Encore",
+  "Brightside Backup",
+  "One for the Road",
+  "Tandem",
+  "Cushion",
+  "laundry lifeline",
+  "A Spare to Spare",
+  "Wanderproof Pair",
+  "ODD ONE COVERED",
+  "Confetti",
+  "Anchor",
+  "Pair and a Prayer",
+  "color cushion",
+  "Triplet Tuck",
+  "THE HAPPY BACKUP",
+  "Keep the Pair",
+  "Beacon",
+  "Mittens",
+  "Washday Wingmate",
+  "Lucky Laundry",
+  "The Third Wheel",
+  "Patchwork",
+  "Pair Keeper",
+  "LOSE ONE, LAUGH",
+  "marigold",
+  "EXTRAORDINARY PAIR",
+  "threefold comfort",
+  "One Goes Missing",
+  "HARBOR",
+  "A Little in Reserve",
+  "NO PAIR LEFT BEHIND",
+  "Jubilee",
+  "MOSAIC",
+  "Meet Your Match",
+  "Resilience",
+  "backup",
+  "TRIO",
+  "Hearth",
+  "Merry",
+  "Juggle",
+  "Sockfort",
+  "Kindred",
+  "tripletide",
+  "Sparelight",
+  "Laundryluck",
+  "PAIRCRAFT",
+  "brightbuffer",
+  "Cozyreserve",
+  "Mirthmitts",
+  "Oddsockorbit",
+  "WASHDAYWINGMAN",
+  "Bright side up",
+  "Three is company",
+  "Keep your pair",
+  "Ready when one goes",
+  "The happy third",
+  "comfort in threes",
+  "A sock to spare",
+  "Mending",
+  "ONE FOR THE WASH",
+  "Triple Knit",
+  "Merry Mismatch",
+  "A little extra sock",
+  "Sidekick",
+  "KEEP THE PAIR TOGETHER",
+  "Vanishing Act",
+  "No lone sock today",
+  "FLANNEL",
+  "sock shelter",
+  "Made for the missing one",
+  "When one wanders off",
+  "Colorful Contingency",
+  "trio tread",
+  "Comfort Reserve",
+  "A Little Cushion",
+  "Mulligan",
+  "LIGHTHOUSE",
+  "Bright by Nature",
+  "Patch",
+  "sock potluck",
+  "Spare Change",
+  "Taffy",
+  "GOOD MEASURE",
+  "trestle",
+  "Dayglow",
+  "Understudy",
+  "Color Caddy",
+  "a pair ahead",
+  "The Spare Pair",
+  "Sidecar",
+  "PARACHUTE",
+  "one more morning",
+  "SOCKSTOCK",
+  "Failsafe",
+  "margin",
+  "Room for One",
+  "Pair Supply",
+  "LIFEBOAT",
+  "Ready by Morning",
+  "Dividend",
+];
+
+/** What the download holds, in plain words (the kit's README.txt lists the files). */
+export const kit = [
+  "Your logo, with and without a background",
+  "A one-color logo for dark backgrounds",
+  "A brand board, everything on one page",
+  "Your colors, with their codes",
+  "Your typefaces, with links to get them",
+  "A profile picture, two posts and two banners",
+  "Brand guidelines anyone can follow",
+  "Design tokens for whoever builds your site",
+];
+
+export const questions = [
+  {
+    ask: "Is it really mine?",
+    answer: "Yes. What Embel makes for you is yours to use, for business too, on every plan including Free.",
+  },
+  {
+    ask: "Who can see my idea?",
+    answer:
+      "You, and anyone you invite to your workspace. We don’t use your content to train AI models, and you can download or delete everything from Settings.",
+  },
+  {
+    ask: "Is the name safe to use?",
+    answer:
+      "Embel runs quick checks on names and domains. They can miss things and they aren’t legal clearance, so search the trademark registers before you print anything.",
+  },
+  {
+    ask: "What if I don’t like any of it?",
+    answer:
+      "Say so, in your own words, and ask for another round. You can go back to any step and change your answer at any time.",
+  },
+  {
+    ask: "What files do I get?",
+    answer:
+      "Logos as large PNG images, post templates and banners as PNG and editable SVG, your colors as code, and guidelines that open in any browser.",
+  },
+  {
+    ask: "What if I run out of credits?",
+    answer: "New ones arrive every month, and everything you made stays yours. Unused credits don’t carry over.",
+  },
+];
+
+/** The posters in order, for the bar at the bottom of the page. */
+export const index = [
+  { id: "idea", label: "Bring an idea", color: "yellow" },
+  { id: "homework", label: "Skip the homework", color: "red" },
+  { id: "first", label: "Look who got there first", color: "blue" },
+  { id: "stand", label: "Take a stand", color: "green" },
+  { id: "name", label: "Call it The Third Wheel", color: "white" },
+  { id: "mark", label: "Make your mark", color: "red" },
+  { id: "try", label: "Try it on", color: "cobalt" },
+  { id: "home", label: "Take it home", color: "yellow" },
+  { id: "more", label: "Not just socks", color: "black" },
+  { id: "price", label: "Start at $0", color: "blue" },
+  { id: "ask", label: "Go on, ask", color: "white" },
+  { id: "turn", label: "Your turn", color: "green" },
+] as const;
