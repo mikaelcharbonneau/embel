@@ -1,0 +1,156 @@
+.closing {
+  border-block: 1px solid var(--ink);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: var(--u) var(--u);
+  background-position: 50% 0;
+}
+
+.sentence {
+  position: relative;
+  display: grid;
+  gap: 32px;
+  justify-items: start;
+  width: calc(var(--u) * 16);
+  margin: 64px auto;
+  padding: 24px 18px;
+  border: 2px solid var(--signal);
+  background: #fff;
+}
+
+/* The line keeps going, down to where the next brand starts */
+.sentence::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  height: 66px;
+  border-left: 2px solid var(--signal);
+}
+
+.footer {
+  width: calc(var(--u) * 16);
+  margin-inline: auto;
+  padding-top: 28px;
+}
+
+.footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  font-weight: 550;
+}
+
+.footer nav a {
+  padding-block: 6px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .footer nav a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+.name {
+  margin: calc(var(--u) * 2.2) 0 0;
+  padding-bottom: 28px;
+}
+
+.name svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.name path {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.guides path {
+  stroke-width: 1px;
+  opacity: 0.32;
+}
+
+/* The width of the page, counted in its own squares */
+.across {
+  display: grid;
+  place-items: center;
+  height: 11px;
+  margin-top: calc(var(--u) * 0.9);
+  border-inline: 1px solid var(--ink);
+  background: linear-gradient(var(--ink), var(--ink)) 50% 50% / 100% 1px no-repeat;
+}
+
+.across::after {
+  content: "16 squares wide";
+  padding-inline: 8px;
+  background: var(--paper);
+  font: 400 13px/1 var(--notes);
+}
+
+.caret {
+  display: inline-block;
+  width: 0.09em;
+  height: 0.78em;
+  margin-left: 0.1em;
+  background: var(--signal);
+  vertical-align: -0.05em;
+}
+
+@container (min-width: 640px) {
+  .sentence,
+  .footer {
+    width: calc(var(--u) * 28);
+  }
+
+  .sentence {
+    padding: calc(var(--u) * 1.5);
+  }
+
+  .across::after {
+    content: "28 squares wide";
+  }
+}
+
+@container (min-width: 960px) {
+  .sentence {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    width: calc(var(--u) * 48);
+    min-height: calc(var(--u) * 13);
+    margin: calc(var(--u) * 4) auto;
+    padding: calc(var(--u) * 1.5);
+  }
+
+  .sentence::before {
+    height: calc(var(--u) * 4 + 2px);
+  }
+
+  .sentence h2 {
+    align-self: start;
+    font-size: calc(var(--u) * 4.2);
+  }
+
+  .footer {
+    width: calc(var(--u) * 48);
+    padding-top: calc(var(--u) * 1.5);
+  }
+
+  .sentence a {
+    min-height: 68px;
+    padding-inline: 38px;
+    font-size: 21px;
+  }
+
+  .name {
+    margin-top: calc(var(--u) * 3);
+  }
+
+  .across::after {
+    content: "48 squares wide";
+  }
+}

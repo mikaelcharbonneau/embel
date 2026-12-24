@@ -1,0 +1,110 @@
+.list {
+  border-top: 1px solid var(--ink);
+}
+
+.group {
+  display: grid;
+  gap: 4px;
+  padding-block: 18px 20px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.group h3 {
+  margin: 0;
+  color: var(--quiet);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+.group ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  padding-block: 11px;
+}
+
+.group li > :last-child {
+  grid-column: 2;
+}
+
+.number {
+  padding-top: 5px;
+  color: var(--quiet);
+  font: 400 13px/1.35 var(--notes);
+}
+
+.group strong {
+  font-size: 22px;
+  font-weight: 700;
+  font-stretch: 108%;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.you {
+  position: relative;
+  margin-top: 16px;
+  padding-inline: 16px;
+  border: 2px solid var(--signal);
+  background: #fff;
+}
+
+/* The same handles as on the picked logo */
+.you::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  background:
+    linear-gradient(var(--signal), var(--signal)) 0 0,
+    linear-gradient(var(--signal), var(--signal)) 100% 0,
+    linear-gradient(var(--signal), var(--signal)) 0 100%,
+    linear-gradient(var(--signal), var(--signal)) 100% 100%;
+  background-size: 9px 9px;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.you .number,
+.you h3 {
+  color: var(--ink);
+}
+
+@container (min-width: 960px) {
+  .group {
+    grid-template-columns: calc(var(--u) * 10) minmax(0, 1fr);
+    gap: 0;
+    padding-block: calc(var(--u) * 0.45);
+  }
+
+  .group h3 {
+    padding-top: calc(var(--u) * 0.6);
+    font-size: 17px;
+  }
+
+  .group li {
+    grid-template-columns: calc(var(--u) * 2) calc(var(--u) * 14) minmax(0, 1fr);
+    align-items: baseline;
+    padding-block: calc(var(--u) * 0.4);
+  }
+
+  .group li > :last-child {
+    grid-column: auto;
+  }
+
+  .group strong {
+    font-size: calc(var(--u) * 1.16);
+  }
+
+  .you {
+    margin-top: var(--u);
+    margin-inline: calc(var(--u) * -1);
+    padding-inline: var(--u);
+  }
+}

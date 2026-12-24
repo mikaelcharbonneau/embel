@@ -1,0 +1,125 @@
+/* A ruler down the left side, as long as the window. The whole page fits on it, so every name sits where its section
+   starts and the orange window shows the part on screen. */
+.rail {
+  display: none;
+}
+
+@media (min-width: 1180px) {
+  .rail {
+    --at: 0;
+    --seen: 0.1;
+    position: sticky;
+    top: var(--strip);
+    display: block;
+    height: calc(100dvh - var(--strip));
+    border-right: 1px solid var(--ink);
+    background:
+      repeating-linear-gradient(var(--ink) 0 1px, transparent 1px 10%) 100% 0 / 18px 100% no-repeat,
+      repeating-linear-gradient(var(--hair) 0 1px, transparent 1px 2%) 100% 0 / 9px 100% no-repeat;
+    font-size: 15px;
+    line-height: 20px;
+  }
+
+  .rail ol {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+    margin: 0;
+    padding: 0 0 8%;
+  }
+
+  .rail ol[data-placed] {
+    display: block;
+    padding: 0;
+  }
+
+  .rail ol[data-placed] li {
+    position: absolute;
+    top: calc(var(--place) * 100%);
+    left: 0;
+  }
+
+  .rail a {
+    display: block;
+    padding: 8px 24px 8px 20px;
+    color: var(--quiet);
+  }
+
+  .rail a[aria-current] {
+    color: var(--ink);
+    font-weight: 650;
+  }
+
+  .rail a:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .window {
+    position: absolute;
+    top: calc(var(--at) * 100%);
+    right: -3px;
+    width: 5px;
+    height: calc(var(--seen) * 100%);
+    background: var(--signal);
+  }
+}
+
+.menuButton {
+  padding: 0 20px;
+  border: 0;
+  border-left: 1px solid var(--ink);
+  border-radius: 0;
+  background: none;
+  font: inherit;
+}
+
+.menuButton:active,
+.menu a:active {
+  background: var(--panel);
+}
+
+.menu {
+  position: fixed;
+  inset: var(--strip) 0 auto;
+  width: 100%;
+  max-width: none;
+  max-height: calc(100dvh - var(--strip));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.menu li + li {
+  border-top: 1px solid var(--hair);
+}
+
+.menu a {
+  display: block;
+  padding: 15px 20px;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+@media (min-width: 1180px) {
+  .menuButton,
+  .menu {
+    display: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menuButton:hover,
+  .menu a:hover {
+    background: var(--panel);
+  }
+
+  .rail a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}

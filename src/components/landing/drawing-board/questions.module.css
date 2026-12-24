@@ -1,0 +1,79 @@
+.section {
+  display: grid;
+  gap: 36px;
+}
+
+.ask {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  justify-items: start;
+}
+
+.section a:not([class]) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.list {
+  border-top: 1px solid var(--ink);
+}
+
+.list details {
+  border-bottom: 1px solid var(--ink);
+}
+
+.list summary {
+  position: relative;
+  padding: 18px 48px 18px 0;
+  cursor: pointer;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  list-style: none;
+}
+
+.list summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A registration cross that loses its upright when the answer is open */
+.list summary::after {
+  content: "";
+  position: absolute;
+  top: 20px;
+  right: 2px;
+  width: 21px;
+  height: 21px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 50% 50% / 100% 1.5px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 50% 50% / 1.5px 100% no-repeat;
+}
+
+.list details[open] summary::after {
+  background: linear-gradient(var(--ink), var(--ink)) 50% 50% / 100% 1.5px no-repeat;
+}
+
+.list details p {
+  max-width: 36em;
+  padding: 0 48px 22px 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .section a:not([class]):hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .list summary:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+@container (min-width: 960px) {
+  .section {
+    grid-template-columns: calc(var(--u) * 18) calc(var(--u) * 28);
+    gap: calc(var(--u) * 2);
+  }
+}

@@ -1,0 +1,436 @@
+/* The sheet of the first screen. Everything on it is placed in grid squares (--u). */
+.sheet {
+  position: relative;
+  width: calc(var(--u) * 16);
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--ink);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: var(--u) var(--u);
+  background-position: -1px -1px;
+}
+
+.note,
+.requestNote,
+.tries legend,
+.titleBlock,
+.chosen {
+  font: 400 13px/1.35 var(--notes);
+  letter-spacing: -0.01em;
+}
+
+/* The sentence: the first decision, so its frame is orange and the line starts from it. */
+.request {
+  position: relative;
+  margin: calc(var(--u) * 0.7) calc(var(--u) * 0.6) 0;
+  padding: 14px 14px 16px;
+  border: 2px solid var(--signal);
+  background: var(--paper);
+}
+
+.request p {
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.requestNote {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--quiet);
+}
+
+.tree {
+  position: relative;
+  height: calc(var(--u) * 19.2);
+}
+
+.wideLines,
+.narrowLines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  pointer-events: none;
+}
+
+.wideLines {
+  display: none;
+}
+
+.work {
+  stroke: var(--ink);
+  stroke-width: 0.045;
+}
+
+.decision {
+  stroke: var(--signal);
+  stroke-width: 0.09;
+  stroke-dasharray: 1;
+}
+
+/* The six logos */
+.tries {
+  position: absolute;
+  top: calc(var(--u) * 2.9);
+  left: calc(var(--u) * 0.7);
+  display: flex;
+  gap: calc(var(--u) * 0.28);
+}
+
+.tries legend {
+  position: absolute;
+  top: calc(var(--u) * -2.6);
+  left: calc(var(--u) * 7.8);
+  width: max-content;
+  padding: 0;
+  font-size: min(12px, calc(var(--u) * 0.56));
+}
+
+.tries legend span {
+  display: block;
+}
+
+.try {
+  position: relative;
+  display: block;
+  width: calc(var(--u) * 2.2);
+  height: calc(var(--u) * 2.2);
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.try input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.try img {
+  width: 100%;
+  height: 100%;
+  padding: 7%;
+  object-fit: contain;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .try:hover {
+    background: var(--panel);
+  }
+}
+
+.try:has(input:checked) {
+  outline: 2px solid var(--signal);
+  outline-offset: 0;
+  background: #fff;
+}
+
+.try:has(input:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* The picked logo */
+.logo {
+  position: absolute;
+  top: calc(var(--u) * (12.9 - var(--narrow-height) / 2));
+  left: calc(var(--u) * (8 - var(--narrow-width) / 2));
+  width: calc(var(--u) * var(--narrow-width));
+  height: calc(var(--u) * var(--narrow-height));
+}
+
+.guides,
+.outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+}
+
+.guides {
+  stroke: var(--ink);
+  stroke-width: calc(var(--line) * 0.9);
+  stroke-dasharray: 1;
+  opacity: 0.42;
+}
+
+.outline {
+  stroke: var(--ink);
+  stroke-width: calc(var(--line) * 1.4);
+  stroke-dasharray: 1;
+  opacity: 0;
+}
+
+.picture {
+  position: absolute;
+  max-width: none;
+  height: auto;
+}
+
+.frame {
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--signal);
+}
+
+/* Eight handles, drawn as one background */
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  background:
+    linear-gradient(var(--signal), var(--signal)) 0 0,
+    linear-gradient(var(--signal), var(--signal)) 50% 0,
+    linear-gradient(var(--signal), var(--signal)) 100% 0,
+    linear-gradient(var(--signal), var(--signal)) 0 50%,
+    linear-gradient(var(--signal), var(--signal)) 100% 50%,
+    linear-gradient(var(--signal), var(--signal)) 0 100%,
+    linear-gradient(var(--signal), var(--signal)) 50% 100%,
+    linear-gradient(var(--signal), var(--signal)) 100% 100%;
+  background-size: 9px 9px;
+  background-repeat: no-repeat;
+}
+
+.chosen {
+  position: absolute;
+  bottom: calc(100% + 1px);
+  left: -1px;
+  padding: 3px 8px;
+  background: var(--signal);
+  white-space: nowrap;
+}
+
+.clearSpace {
+  position: absolute;
+  inset: -25% var(--clear-x);
+  border: 1px dashed var(--ink);
+}
+
+.clearSpace .note {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  padding-top: 5px;
+  white-space: nowrap;
+}
+
+.size {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 100%;
+  place-items: center;
+}
+
+.size .note,
+.guideNote {
+  padding: 0 5px;
+  background: var(--paper);
+  white-space: nowrap;
+}
+
+.sizeAcross {
+  right: 0;
+  bottom: -12%;
+  left: 0;
+  height: 11px;
+  border-inline: 1px solid var(--ink);
+  background: linear-gradient(var(--ink), var(--ink)) 50% 50% / 100% 1px no-repeat;
+}
+
+.sizeDown {
+  top: 0;
+  right: calc(var(--clear-x) / 2);
+  bottom: 0;
+  width: 11px;
+  border-block: 1px solid var(--ink);
+  background: linear-gradient(var(--ink), var(--ink)) 50% 50% / 1px 100% no-repeat;
+}
+
+.sizeDown .note {
+  padding: 5px 0;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.guideNote {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+/* On a phone the radius notes would cover the logo, so only the circles stay. */
+.guideNote[data-kind="circle"] {
+  display: none;
+}
+
+.titleBlock {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--ink);
+  background: var(--paper);
+}
+
+.titleBlock span {
+  flex: 1 1 auto;
+  padding: 9px 12px;
+}
+
+.titleBlock span:first-child {
+  flex-basis: 100%;
+  border-bottom: 1px solid var(--hair);
+}
+
+.titleBlock span:last-child {
+  flex-grow: 0;
+  border-left: 1px solid var(--hair);
+}
+
+@container (min-width: 640px) {
+  .sheet {
+    width: calc(var(--u) * 28);
+  }
+
+  .request {
+    margin: var(--u) var(--u) 0;
+    padding: 12px 18px 14px;
+  }
+
+  .request p {
+    font-size: max(15px, calc(var(--u) * 0.68));
+  }
+
+  .tree {
+    height: calc(var(--u) * 21);
+  }
+
+  /* One pixel over, onto the middle of the sentence's frame */
+  .wideLines {
+    left: 1px;
+    display: block;
+  }
+
+  .narrowLines {
+    display: none;
+  }
+
+  .tries {
+    top: calc(var(--u) * 0.8);
+    left: calc(var(--u) * 1.8);
+    flex-direction: column;
+    gap: calc(var(--u) * 0.36);
+  }
+
+  .tries legend {
+    top: 0;
+    left: calc(var(--u) * 3.6);
+    font-size: 13px;
+  }
+
+  .guideNote[data-kind="circle"] {
+    display: block;
+  }
+
+  .try {
+    width: calc(var(--u) * 3);
+    height: calc(var(--u) * 3);
+  }
+
+  .logo {
+    top: calc(var(--u) * (10.9 - var(--wide-height) / 2));
+    left: calc(var(--u) * (16.2 - var(--wide-width) / 2));
+    width: calc(var(--u) * var(--wide-width));
+    height: calc(var(--u) * var(--wide-height));
+  }
+
+  .titleBlock {
+    flex-wrap: nowrap;
+  }
+
+  .titleBlock span:first-child {
+    flex-basis: auto;
+    border-bottom: 0;
+  }
+
+  .titleBlock span + span {
+    flex-grow: 0;
+    border-left: 1px solid var(--hair);
+  }
+}
+
+/* The sheet draws itself once, lines first and the picture last. Picking another logo draws it again, faster. */
+@media (prefers-reduced-motion: no-preference) {
+  .sheet {
+    --pace: 1;
+  }
+
+  .sheet[data-again] {
+    --pace: 0.6;
+  }
+
+  .decision {
+    animation: draw calc(var(--pace) * 420ms) cubic-bezier(0.65, 0, 0.35, 1) calc(var(--pace) * 150ms) backwards;
+  }
+
+  .decisionNext {
+    animation-delay: calc(var(--pace) * 520ms);
+  }
+
+  .outline path {
+    animation: draw calc(var(--pace) * 800ms) cubic-bezier(0.5, 0, 0.3, 1) calc(var(--pace) * 760ms) backwards;
+  }
+
+  .outline {
+    animation: hold calc(var(--pace) * 1700ms) linear;
+  }
+
+  .picture {
+    animation: arrive calc(var(--pace) * 260ms) ease-out calc(var(--pace) * 1440ms) backwards;
+  }
+
+  .guides > * {
+    animation: draw calc(var(--pace) * 700ms) cubic-bezier(0.65, 0, 0.35, 1) calc(var(--pace) * 700ms) backwards;
+  }
+
+  .frame,
+  .chosen {
+    animation: arrive calc(var(--pace) * 160ms) ease-out calc(var(--pace) * 900ms) backwards;
+  }
+
+  .clearSpace,
+  .size,
+  .guideNote {
+    animation: arrive calc(var(--pace) * 240ms) ease-out calc(var(--pace) * 1500ms) backwards;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes hold {
+  0%,
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}

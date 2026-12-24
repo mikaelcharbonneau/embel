@@ -57,11 +57,14 @@ const primary: NavItem[] = [
 ];
 
 export function AppShell({ children, auth }: { children: React.ReactNode; auth: React.ReactNode }) {
+  // Landing pages stand alone, without the sidebar. The segment stays "landing" while a sign-in dialog is open over
+  // one, when the address already says /sign-in.
+  const landing = useSelectedLayoutSegments()[0] === "landing";
   return (
     <AccountSessionProvider>
       <AccountProfileProvider>
         <ToastProvider>
-          <WorkspaceShell>{children}</WorkspaceShell>
+          {landing ? children : <WorkspaceShell>{children}</WorkspaceShell>}
           {auth}
         </ToastProvider>
       </AccountProfileProvider>

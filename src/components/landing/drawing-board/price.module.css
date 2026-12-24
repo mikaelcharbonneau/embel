@@ -1,0 +1,169 @@
+/* Thirty credits on a ruler. Upright on a phone, where every credit gets a readable height. */
+.ruler {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  margin: 0;
+}
+
+.ruler ol {
+  display: flex;
+  flex-direction: column;
+  order: 1;
+  height: calc(var(--count) * 15px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ruler li {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  height: calc(var(--credits) / var(--count) * 100%);
+  padding: 9px 14px;
+  border: 1px solid var(--ink);
+  border-top-width: 0;
+  font: 400 15px/1.35 var(--notes);
+}
+
+.ruler li:first-child {
+  border-top-width: 1px;
+}
+
+.ruler li strong {
+  font-family: var(--type);
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.ruler .left {
+  border: 2px solid var(--signal);
+  background: #fff;
+}
+
+.ticks {
+  position: relative;
+  background:
+    repeating-linear-gradient(var(--ink) 0 1px, transparent 1px calc((100% - 1px) / 6)) 100% 0 / 16px 100% no-repeat,
+    repeating-linear-gradient(var(--ink) 0 1px, transparent 1px calc((100% - 1px) / 30)) 100% 0 / 8px 100% no-repeat;
+}
+
+.ticks span {
+  position: absolute;
+  top: calc(var(--mark) * 100%);
+  right: 22px;
+  font: 400 13px/1 var(--notes);
+  transform: translateY(-50%);
+}
+
+.ticks span:first-child {
+  transform: none;
+}
+
+.ticks span:last-child {
+  transform: translateY(-100%);
+}
+
+.ruler figcaption {
+  grid-column: 1 / -1;
+  order: 2;
+  margin-top: 14px;
+  color: var(--quiet);
+  font-size: 15px;
+}
+
+.plans {
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+  margin-top: 40px;
+}
+
+.plans p {
+  max-width: 34em;
+  font-size: 19px;
+  line-height: 1.45;
+}
+
+@container (min-width: 640px) {
+  .ruler {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ruler ol {
+    flex-direction: row;
+    order: 0;
+    height: calc(var(--u) * 5);
+  }
+
+  .ruler li {
+    display: block;
+    width: calc(var(--credits) / var(--count) * 100%);
+    height: 100%;
+    padding: 10px 6px;
+    border-top-width: 1px;
+    border-left-width: 0;
+  }
+
+  .ruler li:first-child {
+    border-left-width: 1px;
+  }
+
+  .ruler li strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 15px;
+  }
+
+  .ticks {
+    height: 44px;
+    background:
+      repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px calc((100% - 1px) / 6)) 0 0 / 100% 18px
+        no-repeat,
+      repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px calc((100% - 1px) / 30)) 0 0 / 100% 10px
+        no-repeat;
+  }
+
+  .ticks span {
+    top: 24px;
+    right: auto;
+    left: calc(var(--mark) * 100%);
+    transform: translateX(-50%);
+  }
+
+  .ticks span:last-child {
+    transform: translateX(-100%);
+  }
+
+  .ruler figcaption {
+    margin-top: 6px;
+  }
+}
+
+@container (min-width: 960px) {
+  .ruler ol {
+    height: calc(var(--u) * 5.5);
+  }
+
+  .ruler li {
+    padding: calc(var(--u) * 0.6);
+  }
+
+  .ruler li strong {
+    font-size: 17px;
+  }
+
+  .plans {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    margin-top: calc(var(--u) * 2.5);
+  }
+
+  .plans p {
+    font-size: calc(var(--u) * 0.9);
+  }
+}

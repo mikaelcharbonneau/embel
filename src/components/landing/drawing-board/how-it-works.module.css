@@ -1,0 +1,535 @@
+/* One long drawing in four parts. The orange line enters each part where it left the one before. Positions are in
+   grid squares (--u). On a phone the options stack and the line runs down their left side. */
+.steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 48px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.text h3 {
+  margin: 0 0 16px;
+  font-size: calc(var(--u) * 1.5);
+  font-weight: 720;
+  font-stretch: 112%;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  word-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.text dl {
+  display: grid;
+  gap: 2px;
+  max-width: 24em;
+}
+
+.text dt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 400 13px/1.5 var(--notes);
+}
+
+.text dt::before {
+  content: "";
+  width: 24px;
+  border-top: 1.5px solid var(--ink);
+}
+
+.text dt[data-you]::before {
+  border-top: 3px solid var(--signal);
+}
+
+.text dd {
+  margin-bottom: 14px;
+}
+
+.credits,
+.question,
+.aside,
+.start,
+.filesNote,
+.measure {
+  font: 400 13px/1.35 var(--notes);
+  letter-spacing: -0.01em;
+}
+
+.credits,
+.measure {
+  color: var(--quiet);
+}
+
+.measure {
+  font-size: 12px;
+}
+
+.sheet {
+  position: relative;
+  border: 1px solid var(--ink);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: var(--u) var(--u);
+  background-position: -1px -1px;
+}
+
+.connector {
+  display: none;
+}
+
+.work {
+  stroke: var(--ink);
+  stroke-width: 0.045;
+}
+
+.decision {
+  stroke: var(--signal);
+  stroke-width: 0.09;
+  stroke-dasharray: 1;
+}
+
+.start,
+.filesNote {
+  position: relative;
+  z-index: 1;
+  width: max-content;
+  max-width: 100%;
+  padding: 5px 10px;
+  background: var(--signal);
+}
+
+.options,
+.directions,
+.files ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.options > li {
+  position: relative;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  color: var(--quiet);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.options strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.directions > li {
+  outline: 1px solid var(--ink);
+}
+
+.options > li[data-picked],
+.directions > li[data-picked] {
+  outline: 2px solid var(--signal);
+  outline-offset: -1px;
+}
+
+.options > li[data-picked] {
+  background: #fff;
+  color: var(--ink);
+}
+
+.covered {
+  display: block;
+  width: calc(var(--name) * 24px);
+  height: 17px;
+  margin-bottom: 7px;
+  background: var(--ink);
+}
+
+.logos > li {
+  padding: 6%;
+}
+
+.directions img,
+.logos img,
+.files img {
+  width: 100%;
+  height: auto;
+}
+
+.name {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+/* Phone: the line runs down the left side */
+@container (max-width: 639.98px) {
+  .sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: calc(var(--u) * 0.9) calc(var(--u) * 0.7) calc(var(--u) * 0.9) calc(var(--u) * 1.7);
+  }
+
+  .sheet::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--u) * 0.7);
+    border-left: 2px solid var(--signal);
+  }
+
+  .step:first-child .sheet::before {
+    top: calc(var(--u) * 0.9 + 14px);
+  }
+
+  .step:last-child .sheet::before {
+    bottom: auto;
+    height: calc(var(--u) * 0.9 + 14px);
+  }
+
+  .start,
+  .filesNote {
+    margin-left: calc(var(--u) * -1);
+  }
+
+  .group,
+  .names {
+    margin: 26px 0 10px;
+  }
+
+  .start + .group {
+    margin-top: 20px;
+  }
+
+  .group:first-child {
+    margin-top: 0;
+  }
+
+  .options,
+  .directions {
+    display: grid;
+    gap: 10px;
+  }
+
+  .options > li::before,
+  .directions > li::before,
+  .name::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 100%;
+    width: calc(var(--u) * 1 + 1px);
+    border-top: 1px solid var(--ink);
+  }
+
+  .options > li[data-picked]::before,
+  .directions > li[data-picked]::before,
+  .name::before {
+    border-top: 2px solid var(--signal);
+  }
+
+  .aside {
+    margin-top: 10px;
+    color: var(--quiet);
+  }
+
+  .wideAside,
+  .line {
+    display: none;
+  }
+
+  /* The hundred ticks again, without the line through them */
+  .names .question::after {
+    content: "";
+    display: block;
+    height: 14px;
+    margin-top: 10px;
+    border-bottom: 1px solid var(--ink);
+    background: repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 1%);
+  }
+
+  .name {
+    position: relative;
+    padding: 14px 16px;
+    border: 2px solid var(--signal);
+    background: #fff;
+    font-size: calc(var(--u) * 1.16);
+    line-height: 1.15;
+  }
+
+  .logos {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .logos > li::before {
+    display: none;
+  }
+
+  .directions {
+    position: relative;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .directions > li {
+    position: relative;
+  }
+
+  .directions > li[data-picked] {
+    grid-column: 1 / -1;
+  }
+
+  .directions > li:not([data-picked])::before {
+    display: none;
+  }
+
+  .files {
+    --scale: 0.0034;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    row-gap: 18px;
+    margin-left: calc(var(--u) * -1);
+  }
+
+  .filesNote,
+  .files .documents {
+    grid-column: 1 / -1;
+  }
+
+  .filesNote {
+    margin-left: 0;
+  }
+
+  .files .documents {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .files .measure {
+    font-size: min(11px, calc(var(--u) * 0.5));
+    white-space: nowrap;
+  }
+}
+
+/* From a tablet up: the drawing itself */
+@container (min-width: 640px) {
+  .sheet {
+    width: calc(var(--u) * 28);
+    padding: 0 0 0;
+  }
+
+  .group {
+    position: relative;
+    height: calc(var(--u) * 3.6);
+    view-timeline-name: --group;
+  }
+
+  .connector {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+  }
+
+  .question,
+  .wideAside {
+    position: absolute;
+    bottom: calc(var(--u) * 1.4);
+    left: calc(var(--u) * (var(--from) + 0.6));
+    max-width: calc(var(--u) * (26.8 - var(--from)));
+    padding: 1px 6px;
+    background: var(--paper);
+  }
+
+  .group[data-side="left"] .question {
+    right: calc(var(--u) * (28.6 - var(--from)));
+    left: auto;
+    max-width: calc(var(--u) * (var(--from) - 1.6));
+  }
+
+  .names .question {
+    bottom: calc(var(--u) * 3.8);
+    left: var(--u);
+    max-width: calc(var(--u) * 9);
+    padding-left: 0;
+  }
+
+  .start {
+    margin: -14px auto;
+  }
+
+  .options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: calc(var(--u) * 0.5);
+    padding-inline: var(--u);
+  }
+
+  .logos {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .wideAside {
+    top: calc(var(--u) * 0.5);
+    bottom: auto;
+    left: var(--u);
+    max-width: calc(var(--u) * 11.5);
+    padding-left: 0;
+    color: var(--quiet);
+  }
+
+  .narrowAside {
+    display: none;
+  }
+
+  .directions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: calc(var(--u) * 0.5);
+    padding-inline: var(--u);
+  }
+
+  .directions > li[data-picked] {
+    grid-row: span 2;
+    grid-column: span 2;
+  }
+
+  .line {
+    display: block;
+    height: calc(var(--u) * 1.6);
+    margin-left: calc(var(--u) * var(--from) - 1px);
+    border-left: 2px solid var(--signal);
+  }
+
+  .names {
+    position: relative;
+    height: calc(var(--u) * 6);
+    view-timeline-name: --group;
+  }
+
+  .name {
+    position: relative;
+    width: max-content;
+    margin-left: calc(var(--u) * 1);
+    padding: calc(var(--u) * 0.55) calc(var(--u) * 0.9);
+    border: 2px solid var(--signal);
+    background: #fff;
+    font-size: calc(var(--u) * 2.1);
+    line-height: 1.1;
+  }
+
+  .files {
+    --scale: 0.0063;
+    position: relative;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    margin: 0 calc(var(--u) * 1) var(--u);
+    padding: calc(var(--u) * 1.2) calc(var(--u) * 0.6) calc(var(--u) * 0.6);
+    border: 2px solid var(--signal);
+    background: var(--paper);
+  }
+
+  .filesNote {
+    position: absolute;
+    bottom: 100%;
+    left: -2px;
+  }
+
+  .files ul:not(:nth-of-type(2), .documents) {
+    grid-row: span 2;
+  }
+
+  .files .documents {
+    grid-row: 2;
+    grid-column: 2;
+    align-content: end;
+  }
+}
+
+.files ul {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.files li {
+  width: calc(var(--u) * var(--w) * var(--scale));
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.3;
+}
+
+.files img {
+  margin-bottom: 6px;
+  outline: 1px solid var(--hair);
+}
+
+.files span {
+  display: block;
+}
+
+.files .documents {
+  gap: 4px;
+}
+
+.files .documents li {
+  width: auto;
+}
+
+@container (min-width: 960px) {
+  .steps {
+    gap: 0;
+  }
+
+  .step {
+    grid-template-columns: calc(var(--u) * 20) calc(var(--u) * 28);
+    gap: 0;
+  }
+
+  .step + .step .sheet {
+    border-top: 0;
+  }
+
+  .text {
+    position: sticky;
+    top: calc(var(--strip) + var(--u) * 1.5);
+    align-self: start;
+    padding: calc(var(--u) * 1) calc(var(--u) * 2) calc(var(--u) * 2) 0;
+  }
+
+  .step + .step {
+    border-top: 1px solid var(--ink);
+  }
+}
+
+/* The line draws itself as the page scrolls. Without support for that, or with reduced motion, it is simply there. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .decision {
+      animation: draw linear both;
+      animation-timeline: --group;
+      animation-range: cover 12% cover 42%;
+    }
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
