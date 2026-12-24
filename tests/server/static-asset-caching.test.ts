@@ -10,7 +10,10 @@ it("lets browsers keep public pictures and fonts without caching admin uploads",
     "/inspiration/brands/:path*",
     "/inspiration/logos/:path*",
     "/home-examples/:path*",
+    "/landing/:version/:picture.webp",
     "/fonts/:path*",
   ]);
   expect(cached.some((row) => row.source.startsWith("/inspiration/uploads"))).toBe(false);
+  // The landing page itself has to change with a release.
+  expect(cached.some((row) => row.source === "/landing/:path*")).toBe(false);
 });

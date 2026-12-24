@@ -150,6 +150,16 @@ afterEach(async () => {
 });
 
 describe("persistent workspace shell", () => {
+  it("stays out of the landing pages, also while a sign-in card is open over one", async () => {
+    Object.assign(route, { pathname: "/landing/dawn-to-day", background: ["landing", "dawn-to-day"] });
+    await render(<main>A landing page</main>);
+    expect(host.querySelector("main")!.textContent).toBe("A landing page");
+    expect(sidebar()).toBeNull();
+    Object.assign(route, { pathname: "/sign-in", auth: "(.)sign-in" });
+    await render(<main>A landing page</main>);
+    expect(sidebar()).toBeNull();
+  });
+
   it("keeps the sidebar, mark and focus across route changes", async () => {
     await render();
     await until(() => expect(avatar().textContent).toBe("PN"));

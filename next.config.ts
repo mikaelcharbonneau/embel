@@ -111,12 +111,16 @@ const nextConfig: NextConfig = {
       // inspiration pictures, Home examples and brand fonts (up to several megabytes each).
       // They change only with a release, so browsers keep them a day and may show a kept copy
       // for a month while checking for a newer one. Admin uploads (/inspiration/uploads) set their own.
-      ...["/inspiration/brands/:path*", "/inspiration/logos/:path*", "/home-examples/:path*", "/fonts/:path*"].map(
-        (source) => ({
-          source,
-          headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }],
-        }),
-      ),
+      ...[
+        "/inspiration/brands/:path*",
+        "/inspiration/logos/:path*",
+        "/home-examples/:path*",
+        "/landing/:version/:picture.webp",
+        "/fonts/:path*",
+      ].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }],
+      })),
       {
         source: "/(.*)",
         headers: [
