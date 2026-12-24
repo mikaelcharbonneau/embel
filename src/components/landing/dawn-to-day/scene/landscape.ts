@@ -48,19 +48,24 @@ function framing(width: number, height: number) {
 /** How far the hills beside the words rise above the horizon, as a part of the window's height. */
 export const hillsIn = (width: number, height: number) => (0.0775 * framing(width, height).focal) / height;
 
+/** Plants the farm in a worker, or on the page's own thread in a browser that can't start one. */
 function plant(options: FieldOptions): { field: Promise<Field>; stop: () => void } {
-  if (typeof Worker === "undefined")
-    return { field: import("./field").then(({ buildField }) => buildField(options)), stop: () => {} };
-  const worker = new Worker(new URL("./field.worker.ts", import.meta.url), { type: "module" });
+  const here = () => import("./field").then(({ buildField }) => buildField(options));
+  let worker: Worker;
+  try {
+    worker = new Worker(new URL("./field.worker.ts", import.meta.url), { type: "module" });
+  } catch {
+    return { field: here(), stop: () => {} };
+  }
   return {
-    field: new Promise((resolve, reject) => {
+    field: new Promise((resolve) => {
       worker.onmessage = ({ data }: MessageEvent<Field>) => {
         worker.terminate();
         resolve(data);
       };
-      worker.onerror = (event) => {
+      worker.onerror = () => {
         worker.terminate();
-        reject(new Error(event.message || "The farm could not be planted"));
+        resolve(here());
       };
       worker.postMessage(options);
     }),
