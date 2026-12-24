@@ -10,6 +10,7 @@ it("lets browsers keep public pictures and fonts without caching admin uploads",
     "/inspiration/brands/:path*",
     "/inspiration/logos/:path*",
     "/home-examples/:path*",
+    "/landing/:path*",
     "/fonts/:path*",
   ]);
   expect(cached.some((row) => row.source.startsWith("/inspiration/uploads"))).toBe(false);
