@@ -1,0 +1,310 @@
+/* Steps on the left, one large picture on the right that runs to the edge of the section. */
+.steps {
+  --picture: 57%;
+}
+.list {
+  position: relative;
+  min-height: 640px;
+  padding: 0 calc(var(--picture) + 40px) 40px 40px;
+}
+.step {
+  border-top: 1.5px solid color-mix(in srgb, var(--field-text) 34%, transparent);
+}
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  width: 100%;
+  min-height: 76px;
+  padding: 18px 0;
+  border: 0;
+  background: none;
+  color: var(--field-soft);
+  font-family: var(--face);
+  font-size: clamp(28px, 2.7vw, 40px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-align: left;
+}
+.number {
+  width: 0.8em;
+  font-variant-numeric: lining-nums;
+}
+.step[data-active] .title {
+  color: var(--field-strong);
+}
+@media (hover: hover) {
+  .title:hover {
+    color: var(--field-strong);
+  }
+}
+.body {
+  display: none;
+}
+.step[data-active] .body {
+  display: block;
+}
+.body > p {
+  max-width: 24em;
+  padding: 0 0 28px 50px;
+}
+.picture {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--picture);
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--ink);
+}
+.picture picture {
+  display: contents;
+}
+
+/* 1. A question */
+.question {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  width: 128%;
+  padding: 48px 0 0 48px;
+  font-size: 25px;
+  line-height: 1.3;
+}
+.question > p {
+  max-width: 11em;
+  margin-bottom: 12px;
+  font-size: clamp(34px, 3.4vw, 50px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+.answer {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  min-height: 132px;
+  padding: 22px 34px;
+  border: 3px solid #cfcfc8;
+  background: #fff;
+}
+.answer[data-on] {
+  border-color: var(--field);
+  background: var(--field);
+  color: var(--field-text);
+}
+.answer i {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 4px solid currentColor;
+  border-radius: 50%;
+}
+.answer[data-on] i {
+  border-width: 14px;
+}
+.answer b {
+  display: block;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+/* 2. The voice */
+.voice {
+  display: grid;
+  grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gap);
+  height: 100%;
+}
+.nameTile {
+  display: grid;
+  grid-column: 1 / -1;
+  place-items: center;
+  padding: 24px;
+  background: var(--name-bg);
+  color: var(--name-fg);
+  font-family: var(--name-font);
+  font-size: clamp(56px, 6.6vw, 104px);
+  font-weight: var(--name-weight);
+  letter-spacing: var(--name-tracking);
+  line-height: 0.98;
+  text-align: center;
+  text-wrap: balance;
+}
+.voiceTile {
+  display: grid;
+  align-content: space-between;
+  padding: 26px 28px;
+  background: #c8553d;
+  color: #000;
+  font-family: var(--face);
+  font-size: clamp(26px, 2.5vw, 36px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+.voiceTile span {
+  font-family: var(--hanken);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.voiceSlogan {
+  background: #e8e3c9;
+}
+
+/* 3. Six logos */
+.logos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--gap);
+  height: 100%;
+  background: var(--field);
+}
+.logos li {
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: var(--panel);
+  color: #141414;
+}
+.logos li > span {
+  width: 100%;
+  max-width: 172px;
+}
+.logos li[data-chosen] {
+  background: #c8553d;
+  color: #fbf9f4;
+}
+
+/* 4. The kit */
+.kit {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: var(--gap);
+  height: 100%;
+  background: var(--field);
+}
+.kit img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+}
+.kit .kitBoard {
+  grid-row: 1 / -1;
+}
+
+@media (max-width: 899px) {
+  .list {
+    min-height: 560px;
+    padding-left: 24px;
+  }
+  .step {
+    margin-right: -16px;
+  }
+  .title {
+    gap: 10px;
+    font-size: 28px;
+  }
+  .body > p {
+    padding-left: 32px;
+  }
+  .question {
+    padding: 32px 0 0 28px;
+    font-size: 18px;
+  }
+  .answer {
+    gap: 16px;
+    min-height: 104px;
+    padding: 16px 20px;
+  }
+  .answer i {
+    width: 34px;
+    height: 34px;
+  }
+  .answer[data-on] i {
+    border-width: 11px;
+  }
+  .answer b {
+    font-size: 25px;
+  }
+  .logos li {
+    padding: 18px;
+  }
+}
+/* Phones show every step with its picture, one under the other. */
+@media (max-width: 767px) {
+  .list {
+    min-height: 0;
+    padding: 0;
+  }
+  .step {
+    margin: 0;
+    border: 0;
+  }
+  .title {
+    gap: 12px;
+    min-height: 0;
+    padding: 28px 20px 10px;
+    color: var(--field-strong);
+    font-size: 30px;
+  }
+  .body {
+    display: block;
+  }
+  .body > p {
+    padding: 0 20px 24px;
+  }
+  .picture {
+    position: relative;
+    width: auto;
+    aspect-ratio: 1;
+  }
+  .picture:has(.question) {
+    aspect-ratio: auto;
+  }
+  .question {
+    gap: 8px;
+    width: auto;
+    padding: 24px 20px 20px;
+    font-size: 16px;
+  }
+  .question > p {
+    margin-bottom: 4px;
+    font-size: 28px;
+  }
+  .answer {
+    gap: 14px;
+    min-height: 84px;
+    padding: 12px 16px;
+    border-width: 2px;
+  }
+  .answer i {
+    width: 28px;
+    height: 28px;
+    border-width: 3px;
+  }
+  .answer[data-on] i {
+    border-width: 9px;
+  }
+  .answer b {
+    font-size: 20px;
+  }
+  .nameTile {
+    font-size: 15vw;
+  }
+  .voiceTile {
+    padding: 16px;
+    font-size: 23px;
+  }
+  .logos li {
+    padding: 14px;
+  }
+}

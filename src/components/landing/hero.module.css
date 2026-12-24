@@ -1,0 +1,356 @@
+/* The first screen: the headline and the sentence on the left, what that sentence became on the right. The board is a
+   square as tall as the screen allows; the big label takes what is left under it. */
+.hero {
+  --board: min(calc(50vw - 100px), calc(100svh - 250px));
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) var(--board);
+  gap: var(--gap);
+  min-height: max(calc(100svh - var(--gap) * 2), 740px);
+  color: var(--ink);
+}
+.title {
+  grid-area: 1 / 1;
+  padding: 40px;
+}
+.request {
+  position: relative;
+  grid-area: 2 / 1;
+  display: grid;
+  gap: 28px;
+  padding: 36px 40px;
+  background: var(--panel);
+  color: var(--panel-text);
+}
+/* The right column is its own stack, so a longer sentence never moves the board. */
+.result {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: start;
+  width: var(--board);
+  height: var(--board);
+  background: var(--panel);
+}
+.label {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: end;
+  height: calc(100% - var(--board) - var(--gap));
+}
+
+.headline {
+  font-size: clamp(42px, min(5vw, 7.8svh), 100px);
+}
+.headline > span {
+  display: block;
+}
+.lead {
+  max-width: 31em;
+  margin-top: 24px;
+}
+
+.sentence {
+  font-family: var(--hanken);
+  font-size: clamp(27px, min(3.1vw, 4.6svh), 48px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.24;
+}
+.slot {
+  position: relative;
+  display: inline;
+}
+.word {
+  max-width: 100%;
+  padding: 0 0.6em 0 0;
+  border: 0;
+  background: none;
+  color: var(--panel-pick);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+/* The small triangle at the end of the word says it opens. */
+.word::after {
+  content: "";
+  display: inline-block;
+  width: 0.34em;
+  height: 0.2em;
+  margin: 0 -0.5em 0.12em 0.16em;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+@media (hover: hover) {
+  .word:hover {
+    text-decoration-thickness: 6px;
+  }
+}
+.word[aria-expanded="true"] {
+  text-decoration-thickness: 6px;
+}
+
+.menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 16px);
+  width: min(320px, calc(100vw - 48px));
+  padding: 20px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+.menu[data-above] {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+.menuTitle {
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+.menu ul {
+  display: grid;
+  gap: 5px;
+}
+.option {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--base);
+  color: var(--ink);
+  text-align: left;
+}
+@media (hover: hover) {
+  .option:hover {
+    background: var(--block);
+  }
+}
+.option[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+.own {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 15px;
+}
+.ownField {
+  position: relative;
+  display: block;
+}
+.ownField input {
+  width: 100%;
+  height: 48px;
+  padding: 0 52px 0 18px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 17px;
+}
+.ownField input:focus-visible {
+  outline-offset: 1px;
+}
+.ownField button {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+}
+
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+}
+.start {
+  --start: var(--panel-text);
+  --start-text: var(--panel);
+  --start-circle: var(--panel);
+  --start-arrow: var(--panel-text);
+}
+.safe {
+  flex: 1 1 14em;
+  max-width: 24em;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.board {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nothing {
+  display: grid;
+  align-content: end;
+  height: 100%;
+  padding: 40px;
+  background: #fff;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 24px;
+  line-height: 1.35;
+}
+
+/* The big label */
+.label {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: space-between;
+  gap: 10px 24px;
+  padding: 22px 44px 20px;
+  background: #fff;
+}
+.label::before,
+.label::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 18px;
+  border-left: 3px dashed #b9b9b3;
+}
+.label::after {
+  right: 18px;
+  left: auto;
+}
+.labelName {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+.labelName strong {
+  font-size: clamp(24px, 2.2vw, 32px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.letters {
+  display: grid;
+  grid-area: 1 / 2;
+  justify-items: end;
+  font-size: 22px;
+  line-height: 1.3;
+}
+.colors {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 18px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.colors li {
+  display: grid;
+  gap: 5px;
+}
+/* The page has four shapes: circle, square, quarter round and half round. */
+.colors i {
+  width: 44px;
+  height: 44px;
+  forced-color-adjust: none;
+}
+.colors li:nth-child(1) i {
+  border-radius: 50%;
+}
+.colors li:nth-child(3) i {
+  border-radius: 100% 0 0 0;
+  box-shadow: inset 0 0 0 1px #d5d5cf;
+}
+.colors li:nth-child(4) i {
+  height: 22px;
+  margin-top: 22px;
+  border-radius: 44px 44px 0 0;
+}
+.how {
+  grid-column: 1 / -1;
+  max-width: 34em;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+@media (min-width: 1120px) and (max-width: 1279px) {
+  .sentence {
+    font-size: clamp(27px, min(2.8vw, 4.6svh), 36px);
+  }
+}
+@media (max-width: 1119px) {
+  .hero {
+    --board: min(calc(50vw - 12px), calc(100svh - 320px));
+    min-height: max(calc(100svh - 68px), 680px);
+  }
+}
+@media (max-width: 899px) {
+  .hero {
+    --board: calc(100vw - var(--gap) * 2);
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .title,
+  .request,
+  .result,
+  .label {
+    grid-area: auto;
+    align-self: auto;
+    width: auto;
+    height: auto;
+  }
+  .result {
+    aspect-ratio: 1;
+  }
+}
+@media (max-width: 767px) {
+  .title {
+    padding: 28px 20px 32px;
+  }
+  .headline {
+    font-size: clamp(42px, 12.4vw, 60px);
+  }
+  .lead {
+    margin-top: 18px;
+  }
+  .request {
+    gap: 24px;
+    padding: 28px 20px;
+  }
+  .sentence {
+    font-size: clamp(24px, 7.1vw, 38px);
+  }
+  .label {
+    padding: 24px 36px;
+  }
+  .label::before {
+    left: 14px;
+  }
+  .label::after {
+    right: 14px;
+  }
+}
+@media (max-width: 479px) {
+  .label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .letters {
+    display: flex;
+    grid-area: auto;
+    gap: 16px;
+  }
+}

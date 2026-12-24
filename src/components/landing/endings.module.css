@@ -1,0 +1,305 @@
+/* ---------- Before and after ---------- */
+.halves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.with,
+.without {
+  padding: 0 40px 56px;
+}
+.without {
+  background: #fff;
+  color: #1a1a1a;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.poster {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 28px;
+  min-height: 500px;
+  text-align: center;
+}
+.poster p {
+  font-size: 26px;
+  line-height: 1.2;
+}
+.poster .posterName {
+  max-width: 8em;
+  font-size: clamp(38px, 4vw, 58px);
+}
+.with .poster p {
+  color: var(--field-soft);
+  font-family: var(--face);
+  font-weight: 600;
+}
+.with .poster > span {
+  width: min(100%, 350px);
+}
+.halves h3 {
+  margin-bottom: 14px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.with h3 {
+  color: var(--field-strong);
+  font-family: var(--face);
+  letter-spacing: -0.015em;
+}
+.halves li {
+  padding: 12px 0;
+  border-top: 1.5px solid color-mix(in srgb, currentColor 26%, transparent);
+}
+
+/* ---------- Questions ---------- */
+.questions {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--gap);
+  scroll-margin-top: var(--gap);
+}
+.ask {
+  padding: 0 40px 40px;
+}
+.ask h2 {
+  margin: 48px 0 40px;
+}
+.askStart {
+  position: sticky;
+  top: calc(100svh - 120px);
+}
+.answers {
+  align-self: stretch;
+  padding: 24px 40px 40px;
+  background: #fbf9f4;
+  color: #141414;
+}
+.answers details + details {
+  border-top: 1.5px solid #cfccc2;
+}
+.answers summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 84px;
+  padding: 18px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.answers summary::-webkit-details-marker {
+  display: none;
+}
+.answers h3 {
+  color: var(--field);
+  font-size: clamp(20px, 1.75vw, 25px);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+/* A plus that becomes a minus, in the circle everything clickable has. */
+.answers summary > span {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--field);
+}
+.answers summary > span::before,
+.answers summary > span::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  background: #fbf9f4;
+  transform: translate(-50%, -50%);
+}
+.answers summary > span::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.answers details[open] summary > span::after {
+  content: none;
+}
+.answers p {
+  max-width: 34em;
+  padding: 0 68px 28px 0;
+}
+
+/* ---------- The end ---------- */
+.closing {
+  overflow: hidden;
+}
+.closing .closingTitle {
+  max-width: 7.8em;
+}
+/* A curtain hung from the top seam, and two socks that don't match under it. */
+.curtain {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(46%, 620px);
+  forced-color-adjust: none;
+}
+.folds {
+  position: absolute;
+  inset: 0 0 116px;
+  display: flex;
+}
+.folds i {
+  flex: 1;
+  margin-right: -1px;
+  border-radius: 0 0 50% 50% / 0 0 34px 34px;
+  background: var(--panel);
+}
+.folds i:nth-child(even) {
+  background: #e4554a;
+}
+.folds i:last-child {
+  margin-right: 0;
+}
+.socks {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: min(340px, 84%);
+  height: 160px;
+  margin: auto;
+}
+.closing .closingStart {
+  --start: #fbf9f4;
+  --start-text: #141414;
+  --start-circle: #2b2d6e;
+  --start-arrow: #fff;
+  position: relative;
+  margin-top: 40px;
+}
+
+/* The way to the plans: a line of its own, as tall as a finger needs. */
+.plans {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+.footer {
+  padding: 48px 0 0;
+}
+.topics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px;
+  padding: 0 40px 64px;
+  font-size: 17px;
+}
+.topics h2 {
+  margin-bottom: 10px;
+  font-size: 17px;
+  font-weight: 600;
+}
+/* On a phone each link is as tall as a finger needs. */
+.topics li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+}
+/* Each letter has the block it needs, like metal type, and all five stand on one baseline. */
+.letters {
+  display: grid;
+  grid-template-columns: 1.06fr 1.4fr 1.02fr 1.02fr 0.9fr;
+  gap: var(--gap);
+  container-type: inline-size;
+}
+.letters span {
+  overflow: hidden;
+  height: 27cqw;
+  font-size: 25cqw;
+  font-weight: 600;
+  line-height: 0;
+  text-align: center;
+  white-space: nowrap;
+  forced-color-adjust: none;
+}
+.letters span::before {
+  content: "";
+  display: inline-block;
+  height: 84%;
+}
+.end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 40px 20px;
+  font-size: 15px;
+}
+
+@media (max-width: 899px) {
+  .questions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .askStart {
+    position: static;
+  }
+}
+@media (max-width: 767px) {
+  .halves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .with,
+  .without {
+    padding: 0 20px 36px;
+  }
+  .poster {
+    min-height: 340px;
+  }
+  .ask {
+    padding: 0 20px 28px;
+  }
+  .ask h2 {
+    margin: 32px 0 28px;
+  }
+  .answers {
+    padding: 8px 20px 24px;
+  }
+  .answers p {
+    padding-right: 0;
+  }
+  /* The curtain hangs beside the text on wide screens, above it on phones. */
+  .closing.closing {
+    padding-top: 400px;
+    padding-bottom: 88px;
+  }
+  .curtain {
+    bottom: auto;
+    width: 100%;
+    height: 330px;
+  }
+  .socks {
+    width: 298px;
+    height: 140px;
+  }
+  .topics {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px 20px;
+    padding: 0 20px 40px;
+  }
+  .topics h2 {
+    margin-bottom: 2px;
+  }
+  .topics li a {
+    min-height: 44px;
+  }
+  .letters {
+    gap: 5px;
+  }
+  .end {
+    padding: 20px 20px 12px;
+  }
+}

@@ -40,6 +40,18 @@ Notes for implementation.
 
 Slots with no change from `04_image_needs.md` and nothing produced here: IMG-001, 002, 005, 009, 013, 014, 015, 016, 017, 027, 028, 029 (kept, removed or execution fixes). IMG-011, 012, 020, 021, 026 are the person's own output served as previews in implementation (sizes in the "Update after the redesign" section of `04_image_needs.md`).
 
+### Landing page "A new outfit each time" (December 24)
+
+`public/landing/`, prepared by `tools/landing-images.mjs` without any AI request. Used only by the page at `/welcome` (`docs/landing-outfits.md`).
+
+| Files | Source | Treatment |
+| --- | --- | --- |
+| `board-{k,o,t}{1,2,3}` (560 and 1024 wide) | `design-audit/seed/showcase/{kestrel,orchardlane,tidewild}/board-{1,2,3}.png`, the creative directions Embel generated in November | Whole, resized to AVIF and WebP. On `board-k1` the invented phone number, email and web address on the business card are blurred. |
+| `logo-*` | The logo concepts and one logo change in the same folders | Trimmed, kept as transparency only; the page gives them their color. |
+| `kit-{orchard,tidewild}-*` | The downloads of Orchard Lane Cider and Tidewild Hot Sauce, built on December 24 from the chosen logo and direction with the app's own code (`src/features/brand-assets`) | Resized to AVIF and WebP. |
+
+The names, slogans and requests were written for these examples; Embel made the pictures.
+
 ## 3. Icons (Lucide)
 
 - **Library and licence.** Lucide, ISC licence, `lucide-static` 0.460.0 (the version pinned by the design-system generator). 24 px grid, 1.5 stroke, drawn as CSS masks so they take the text colour.
@@ -71,4 +83,4 @@ The registrar's price (USD, per year) comes from the domain provider at check ti
 
 ## 6. Tools (all in `design-assets/tools/`)
 
-`capture-home-example.mjs` (Home crops from the local app), `compare-home-row.py` (approved against candidate rows), `share-image.html` with `render-share-image.mjs` (share image), `optimize.py` (AVIF and WebP), `probe-boards.mjs` (lists the board images on a brand page), `embel-mark-clean.svg` (the mark without its 18.6 KB embedded record) and `fonts/` (Instrument Sans, SIL Open Font License, copied from `@fontsource-variable/instrument-sans` 5.1.0, used only to render the share image).
+`capture-home-example.mjs` (Home crops from the local app), `compare-home-row.py` (approved against candidate rows), `share-image.html` with `render-share-image.mjs` (share image), `optimize.py` (AVIF and WebP), `probe-boards.mjs` (lists the board images on a brand page), `landing-images.mjs` (pictures of the landing page at `/welcome`), `embel-mark-clean.svg` (the mark without its 18.6 KB embedded record) and `fonts/` (Instrument Sans, SIL Open Font License, copied from `@fontsource-variable/instrument-sans` 5.1.0, used only to render the share image).

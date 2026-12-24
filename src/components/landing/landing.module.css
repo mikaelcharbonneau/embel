@@ -1,0 +1,405 @@
+/* The landing page at /welcome: "A new outfit each time". Everything Embel says itself (the list of sections, the text,
+   the buttons, the labels) keeps one look; each section wears the two colors and the headline face of a real brand.
+   Pictures and cards are square, only what can be clicked is round, and 8 px separates every piece of the wall. */
+
+.page {
+  --gap: 8px;
+  --rail: 176px;
+  --base: #f2f2f0;
+  --ink: #1a1a1a;
+  --block: #e3e3df;
+  --block-text: var(--ink);
+  --hanken: var(--face-hanken), system-ui, sans-serif;
+  position: relative;
+  min-height: 100svh;
+  padding: var(--gap) var(--gap) var(--gap) calc(var(--rail) + var(--gap) * 2);
+  background: var(--base);
+  color: var(--ink);
+  font-family: var(--hanken);
+  font-size: 18px;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+.main {
+  display: grid;
+  gap: var(--gap);
+}
+.page p {
+  text-wrap: pretty;
+}
+/* Sources are not boxes, also where a <picture> steps aside for its image. */
+.page source {
+  display: none;
+}
+.page a,
+.page button,
+.page summary {
+  touch-action: manipulation;
+}
+.page :is(a, button, summary, input):focus-visible {
+  outline: 3px solid var(--focus, currentColor);
+  outline-offset: 3px;
+}
+/* The list scrolls when the window is low, which cuts off whatever stands outside a block. */
+.page .rail :is(a, button):focus-visible {
+  outline-offset: -3px;
+}
+.skip {
+  position: absolute;
+  z-index: 40;
+  top: var(--gap);
+  left: var(--gap);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  transform: translateY(-200%);
+}
+.skip:focus {
+  transform: none;
+}
+
+/* ---------- The list of sections ---------- */
+
+.rail {
+  position: fixed;
+  z-index: 20;
+  top: var(--gap);
+  bottom: var(--gap);
+  left: max(var(--gap), env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: var(--rail);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.railTop,
+.railList,
+.railList ul,
+.railEnd {
+  display: grid;
+  gap: 5px;
+}
+.railList {
+  flex: 1;
+  grid-template-rows: auto 1fr;
+}
+.railEnd {
+  align-content: end;
+}
+.block {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--block);
+  color: var(--block-text);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+}
+@media (hover: hover) {
+  .block:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+}
+.blockBrand {
+  gap: 9px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.mark {
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  mask: url("/embel-mark.svg") center / contain no-repeat;
+  forced-color-adjust: none;
+}
+.blockMenu,
+.rail .railStartTop {
+  display: none;
+}
+
+/* ---------- Start free: the label, and an arrow in its own circle ---------- */
+
+.start {
+  --start: var(--ink);
+  --start-text: #fff;
+  --start-circle: #fff;
+  --start-arrow: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  min-height: 56px;
+  padding: 6px 6px 6px 28px;
+  border-radius: 999px;
+  background: var(--start);
+  color: var(--start-text);
+  font-family: var(--hanken);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.startCircle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--start-circle);
+  color: var(--start-arrow);
+}
+.arrow {
+  display: block;
+  transition: transform 120ms ease-out;
+}
+@media (hover: hover) {
+  .start:hover .arrow {
+    transform: translateX(4px);
+  }
+}
+.startSmall {
+  gap: 10px;
+  min-height: 44px;
+  padding: 5px 5px 5px 18px;
+  font-size: 15px;
+}
+.startSmall .startCircle {
+  width: 34px;
+  height: 34px;
+}
+.startSmall .arrow {
+  width: 17px;
+  height: 17px;
+}
+
+/* ---------- What a section wears ---------- */
+
+.wall {
+  position: relative;
+  min-width: 0;
+  background: var(--field, var(--base));
+  color: var(--field-text, var(--ink));
+  scroll-margin-top: var(--gap);
+}
+.headline {
+  color: var(--field-strong, inherit);
+  font-family: var(--face, var(--hanken));
+  font-size: clamp(38px, 5vw, 72px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.soft {
+  color: var(--field-soft, inherit);
+}
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+  gap: 24px 48px;
+  padding: 64px 40px;
+}
+.head .headline {
+  max-width: 13em;
+}
+.headAside {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  max-width: 400px;
+}
+.headAside .label {
+  margin-top: -64px;
+}
+
+/* The label is sewn into the top seam of whatever wears it: white, with a line of stitches at each end. */
+.label {
+  position: relative;
+  display: grid;
+  justify-self: start;
+  width: max-content;
+  max-width: 100%;
+  padding: 18px 26px 12px;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--hanken);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.label::before,
+.label::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 9px;
+  border-left: 2px dashed #b9b9b3;
+}
+.label::after {
+  right: 9px;
+  left: auto;
+}
+.label strong {
+  font-weight: 650;
+}
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+}
+.labelRow i {
+  width: 13px;
+  height: 13px;
+  forced-color-adjust: none;
+}
+.labelRow span {
+  margin-left: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.labelMade {
+  margin-top: 5px;
+  color: #5e5e59;
+}
+
+/* A quiet screen: one line, and room. Written so that a section's own rules win. */
+.quiet:where(.quiet) {
+  padding: clamp(120px, 17vw, 240px) 40px;
+}
+.quiet :where(.headline) {
+  max-width: 12em;
+}
+.quiet > .label {
+  position: absolute;
+  top: 0;
+  right: 40px;
+}
+.quietNote {
+  max-width: 30em;
+  margin-top: 28px;
+}
+
+.whole {
+  white-space: nowrap;
+}
+.logo {
+  display: block;
+  background: currentColor;
+  mask: var(--logo) center / contain no-repeat;
+  forced-color-adjust: none;
+}
+.link {
+  border-radius: 2px;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+@media (hover: hover) {
+  .link:hover {
+    text-decoration-thickness: 3px;
+  }
+}
+
+/* ---------- Smaller screens: the list moves behind Menu, above the page ---------- */
+
+@media (max-width: 1119px) {
+  .page {
+    padding: 0 max(var(--gap), env(safe-area-inset-right)) var(--gap) max(var(--gap), env(safe-area-inset-left));
+  }
+  .wall {
+    scroll-margin-top: 60px;
+  }
+  .rail {
+    position: sticky;
+    top: 0;
+    bottom: auto;
+    left: auto;
+    width: auto;
+    padding: max(var(--gap), env(safe-area-inset-top)) 0 var(--gap);
+    overflow: visible;
+    background: var(--base);
+  }
+  .railTop {
+    grid-template-columns: 1fr auto auto;
+  }
+  .blockMenu,
+  .rail .railStartTop {
+    display: inline-flex;
+    width: auto;
+  }
+  .blockMenu {
+    padding: 0 18px;
+  }
+  .railList {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    max-height: calc(100svh - 60px);
+    padding-bottom: var(--gap);
+    overflow-y: auto;
+    background: var(--base);
+  }
+  .rail[data-open] .railList {
+    display: grid;
+  }
+  .rail .railStart {
+    display: none;
+  }
+}
+@media (min-width: 640px) and (max-width: 1119px) {
+  .railList ul {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 767px) {
+  .page {
+    font-size: 17px;
+  }
+  .head {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 20px 40px;
+  }
+  /* The label stays on the seam, and the headline follows it. */
+  .headAside {
+    display: contents;
+  }
+  .headAside .label {
+    order: -1;
+    margin: 0 0 16px;
+  }
+  .head > .headline:first-child {
+    padding-top: 0;
+  }
+  .head:not(:has(.label)) {
+    padding-top: 40px;
+  }
+  .quiet:where(.quiet) {
+    padding: 104px 20px;
+  }
+  .quiet:has(> .label) {
+    padding-top: 164px;
+  }
+  .quiet > .label {
+    right: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrow {
+    transition: none;
+  }
+}

@@ -47,6 +47,8 @@ import { useAccountHint } from "./shell-hints";
 import { counted, initials } from "@/components/ui/text";
 
 const ACCOUNT_PAGES = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
+/** Pages for people who don't use the app yet. They bring their own header and footer and never ask who is signed in. */
+const PUBLIC_PAGES = ["/welcome"];
 
 // Library is the existing /assets page under the redesign's name.
 const primary: NavItem[] = [
@@ -57,6 +59,8 @@ const primary: NavItem[] = [
 ];
 
 export function AppShell({ children, auth }: { children: React.ReactNode; auth: React.ReactNode }) {
+  const pathname = usePathname();
+  if (PUBLIC_PAGES.includes(pathname)) return children;
   return (
     <AccountSessionProvider>
       <AccountProfileProvider>

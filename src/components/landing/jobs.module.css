@@ -1,0 +1,143 @@
+.jobs {
+  scroll-margin-top: var(--gap);
+}
+.arial {
+  --face: Arial, Helvetica, sans-serif;
+  --field-soft: #767672;
+}
+.intro {
+  background: var(--base);
+}
+.intro > header {
+  padding-top: 0;
+}
+.wall {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+/* One flat color a card. What it holds is cut by its bottom edge. */
+.card {
+  position: relative;
+  display: grid;
+  grid-column: span 4;
+  grid-template-rows: auto 1fr auto;
+  min-height: 460px;
+  overflow: hidden;
+  padding: 28px 32px 0;
+}
+.card:nth-child(1) {
+  grid-column: span 7;
+}
+.card:nth-child(2) {
+  grid-column: span 5;
+}
+.card:nth-child(-n + 2) {
+  min-height: 540px;
+}
+/* One line high in both states, so nothing moves when a card changes. */
+.before {
+  height: 22px;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 16px;
+  line-height: 22px;
+}
+.card[data-dressed="true"] .before {
+  text-decoration: line-through;
+}
+.after {
+  align-self: start;
+  margin-top: 20px;
+}
+.after h3 {
+  max-width: 11em;
+  color: var(--field-strong);
+  font-family: var(--face);
+  font-size: clamp(30px, 2.9vw, 42px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+.after p {
+  max-width: 24em;
+  margin-top: 14px;
+  font-size: 17px;
+  line-height: 1.45;
+}
+.stage {
+  position: relative;
+  align-self: end;
+  margin: 24px -32px 0;
+}
+.scene {
+  display: block;
+  width: 100%;
+  margin-bottom: -10px;
+  overflow: visible;
+  forced-color-adjust: none;
+}
+.logos {
+  height: 176px;
+}
+.cutApple,
+.cutChili {
+  position: absolute;
+  color: var(--panel);
+}
+.cutApple {
+  bottom: -40px;
+  left: 28px;
+  width: 200px;
+  transform: rotate(-6deg);
+}
+.cutChili {
+  right: -24px;
+  bottom: -44px;
+  width: 218px;
+  color: #fbf9f4;
+  transform: rotate(6deg);
+}
+
+/* Before it is dressed, a card is a to-do on white paper. */
+.card[data-dressed="false"] {
+  background: #fff;
+}
+.card[data-dressed="false"] .before {
+  max-width: 9em;
+  font-size: clamp(30px, 2.9vw, 42px);
+  line-height: 1.12;
+}
+.card[data-dressed="false"] :is(.after, .stage) {
+  visibility: hidden;
+}
+
+@media (max-width: 1119px) {
+  .card,
+  .card:nth-child(1),
+  .card:nth-child(2) {
+    grid-column: span 6;
+  }
+  .card:nth-child(1) {
+    grid-column: span 12;
+  }
+}
+@media (max-width: 767px) {
+  .intro > header {
+    padding-top: 0;
+  }
+  .card,
+  .card:nth-child(1),
+  .card:nth-child(2) {
+    grid-column: span 12;
+    min-height: 0;
+    padding: 24px 20px 0;
+  }
+  .stage {
+    margin-inline: -20px;
+  }
+  .scene {
+    width: 84%;
+    margin-inline: auto;
+  }
+}
