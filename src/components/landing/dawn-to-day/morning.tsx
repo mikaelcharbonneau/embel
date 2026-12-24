@@ -124,7 +124,9 @@ export function Morning({ children }: { children: React.ReactNode }) {
   return (
     <StartProvider>
       <div ref={root} id="top" className={styles.page} data-light="night">
-        <canvas ref={sky} className={styles.sky} aria-hidden="true" />
+        <div className={styles.sky} aria-hidden="true">
+          <canvas ref={sky} />
+        </div>
         <a className={styles.skip} href="#main-content">
           Skip to content
         </a>

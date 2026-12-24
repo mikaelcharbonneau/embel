@@ -35,8 +35,9 @@ and cream that swap at sunrise; sharp corners; no cards; the day moves only with
   browser's bar and both canvases read it, so they agree.
 - `scene/field.ts` plants the farm (always the same one) in a worker; `scene/renderer.ts` draws it with WebGL 2. The sky
   is behind the words and the farm in front of them. It draws only while something moves, and for 3.5 seconds of wind after.
-- Without WebGL 2 or without scripts, a drawn strip of the same hills stands at the bottom and the page stays readable.
-  With reduced motion the camera stays in one place and only the light changes.
+- `scene/pace.ts` watches the time per frame. A computer that can't keep up gets less detail, and if that doesn't help,
+  the still version: the same hills as a picture at the bottom of a sky that still changes. That version also shows
+  without WebGL 2, and by night without scripts. With reduced motion the camera stays in one place and only the light changes.
 - "Start my brand" opens Home with the sentence in the prompt box, signed in or not (`start.tsx`).
 - `AppShell` leaves the sidebar out for everything under `/landing`.
 

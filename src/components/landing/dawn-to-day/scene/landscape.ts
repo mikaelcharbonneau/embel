@@ -7,6 +7,7 @@
 import type { Moment } from "../day";
 import type { Field, FieldOptions } from "./field";
 import { lightAt, type Light } from "./light";
+import { createPace } from "./pace";
 import { createFarmRenderer, createSkyRenderer, type Renderer, type View } from "./renderer";
 
 export type Landscape = {
@@ -25,7 +26,7 @@ type Options = {
   still: boolean;
   /** The farm is planted and on the canvas. */
   onReady: () => void;
-  /** This browser or this graphics card can't do it. */
+  /** It can't be drawn here, or not quickly enough. Nothing is drawn after this. */
   onFail: () => void;
 };
 
@@ -33,6 +34,9 @@ type Options = {
 const WIND = 3.5;
 /** Above this many pixels, the picture is drawn a little coarser instead of slower. */
 const MOST_PIXELS = 5_600_000;
+/** Each time the frames come too slowly there is this much less detail, down to a limit. */
+const COARSER = 0.7;
+const COARSEST = 0.45;
 
 const between = (low: number, value: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -77,16 +81,20 @@ export function startLandscape({ sky, farm, still, onReady, onFail }: Options): 
   let width = 0;
   let height = 0;
   let ratio = 1;
+  let detail = 1;
   const measure = () => {
     width = sky.clientWidth;
     height = sky.clientHeight;
     ratio = Math.min(globalThis.devicePixelRatio || 1, 2, Math.sqrt(MOST_PIXELS / Math.max(1, width * height)));
+    ratio *= detail;
   };
   measure();
 
+  // Without a graphics card the browser would draw this at a frame or two a second.
+  const graphicsCard = { failIfMajorPerformanceCaveat: true };
   // Squares have straight edges, so a sharp screen doesn't need them smoothed.
-  const skyContext = sky.getContext("webgl2", { alpha: false, antialias: false, depth: false });
-  const farmContext = farm.getContext("webgl2", { alpha: true, antialias: ratio < 1.5 });
+  const skyContext = sky.getContext("webgl2", { ...graphicsCard, alpha: false, antialias: false, depth: false });
+  const farmContext = farm.getContext("webgl2", { ...graphicsCard, alpha: true, antialias: ratio < 1.5 });
   if (!skyContext || !farmContext) return null;
 
   type Drawing = Renderer<[light: Light, view: View]>;
@@ -102,6 +110,8 @@ export function startLandscape({ sky, farm, still, onReady, onFail }: Options): 
   let wind = 0;
   let breeze = 0;
   let windUntil = 0;
+  let flowing = false;
+  let pace = createPace();
 
   const ask = () => {
     if (!asked && !gone) asked = requestAnimationFrame(frame);
@@ -109,8 +119,21 @@ export function startLandscape({ sky, farm, still, onReady, onFail }: Options): 
 
   function frame(now: number) {
     asked = 0;
-    const seconds = Math.min(0.05, Math.max(0, (now - before) / 1000));
+    const elapsed = now - before;
     before = now;
+    const seconds = Math.min(0.05, Math.max(0, elapsed / 1000));
+    if (flowing && farmRenderer) {
+      const verdict = pace(elapsed);
+      if (verdict === "coarser") {
+        detail *= COARSER;
+        measure();
+      }
+      if (verdict === "stop" || detail < COARSEST) {
+        dispose();
+        onFail();
+        return;
+      }
+    }
 
     const part = still ? 1 : 1 - Math.exp(-seconds * 14);
     const step = (from: number, to: number, close: number) =>
@@ -142,7 +165,8 @@ export function startLandscape({ sky, farm, still, onReady, onFail }: Options): 
     farmRenderer?.draw(light, view);
 
     const moving = shown.hour !== target.hour || shown.eye !== target.eye || shown.horizon !== target.horizon;
-    if (moving || breeze > 0 || blowing) ask();
+    flowing = moving || breeze > 0 || blowing;
+    if (flowing) ask();
   }
 
   const load = async () => {
@@ -157,6 +181,7 @@ export function startLandscape({ sky, farm, still, onReady, onFail }: Options): 
       if (gone || planted.spread !== spread) return;
       farmRenderer?.dispose();
       farmRenderer = createFarmRenderer(farmContext, field);
+      pace = createPace();
       ask();
       onReady();
     } catch {
@@ -175,6 +200,16 @@ export function startLandscape({ sky, farm, still, onReady, onFail }: Options): 
   for (const canvas of [sky, farm]) canvas.addEventListener("webglcontextlost", lost);
   farm.addEventListener("webglcontextrestored", restored);
 
+  function dispose() {
+    gone = true;
+    cancelAnimationFrame(asked);
+    planted.stop();
+    for (const canvas of [sky, farm]) canvas.removeEventListener("webglcontextlost", lost);
+    farm.removeEventListener("webglcontextrestored", restored);
+    skyRenderer?.dispose();
+    farmRenderer?.dispose();
+  }
+
   return {
     goTo(moment, atOnce = false) {
       target = moment;
@@ -187,19 +222,12 @@ export function startLandscape({ sky, farm, still, onReady, onFail }: Options): 
       ask();
     },
     resize() {
+      if (gone) return;
       measure();
       // A wider window can look past the edge of the farm.
       if (framing(width, height).spread > planted.spread * 1.03) void load();
       ask();
     },
-    dispose() {
-      gone = true;
-      cancelAnimationFrame(asked);
-      planted.stop();
-      for (const canvas of [sky, farm]) canvas.removeEventListener("webglcontextlost", lost);
-      farm.removeEventListener("webglcontextrestored", restored);
-      skyRenderer?.dispose();
-      farmRenderer?.dispose();
-    },
+    dispose,
   };
 }

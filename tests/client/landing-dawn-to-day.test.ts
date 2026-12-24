@@ -14,6 +14,7 @@ import { display } from "@/components/landing/dawn-to-day/scene/colour";
 import { buildField, SQUARE_BYTES } from "@/components/landing/dawn-to-day/scene/field";
 import { lightAt, linear, type Rgb } from "@/components/landing/dawn-to-day/scene/light";
 import { MARK_SQUARES } from "@/components/landing/dawn-to-day/scene/mark";
+import { createPace } from "@/components/landing/dawn-to-day/scene/pace";
 import { FIRST_WORDS, sentence } from "@/components/landing/dawn-to-day/words";
 
 /** A page with sections of these heights, in windows. */
@@ -152,6 +153,24 @@ describe("the farm", () => {
     const perSquare = SQUARE_BYTES / 4;
     for (let square = 0; square < planted.squareCount; square += 7)
       for (let axis = 0; axis < 3; axis++) expect(Number.isFinite(numbers[square * perSquare + axis])).toBe(true);
+  });
+});
+
+describe("a computer that can't keep up", () => {
+  const run = (times: number[]) => {
+    const pace = createPace();
+    return times.map((time) => pace(time)).filter((verdict) => verdict !== "fine");
+  };
+
+  it("gets the full picture at an ordinary pace, also with a hiccup or a battery saver", () => {
+    expect(run(Array(60).fill(16.7))).toEqual([]);
+    expect(run(Array(60).fill(33.4))).toEqual([]);
+    expect(run([...Array(20).fill(16.7), 900, ...Array(20).fill(16.7)])).toEqual([]);
+  });
+
+  it("gets a coarser picture, and a still one when nothing else helps", () => {
+    expect(run(Array(24).fill(60))).toEqual(["coarser", "coarser"]);
+    expect(run(Array(4).fill(260))).toEqual(["stop"]);
   });
 });
 
