@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Download, type Page } from "@playwright/test";
 import { unzipSync } from "fflate";
+import { read } from "./requests";
 import { journeyStack } from "./stack.mjs";
 
 // The whole brand journey in a real browser: the real app, this checkout's local Supabase and
@@ -20,7 +21,7 @@ const COST_ESTIMATE =
   /[$€£]\s?\d|\b\d+(?:[.,]\d+)?\s?(?:USD|EUR|CAD|dollars?|cents?)\b|\bcost estimates?\b|\bestimated (?:cost|price)\b|\bthis will cost\b/iu;
 
 async function creditBalance(page: Page): Promise<number> {
-  const response = await page.request.get("/api/credits");
+  const response = await read(page, "/api/credits");
   expect(response.status()).toBe(200);
   const balance = (await response.json()).credits?.balance;
   expect(typeof balance).toBe("number");
@@ -383,7 +384,7 @@ test("a dictated prompt with an attached file starts competitor research without
     await expect(file).toContainText("Notes");
     await expect(file).toContainText("Baking starts at 4am; the tone is warm with dry humour.");
     // The stand-in provider counts what it was sent: one reading, and research that carried it.
-    const { responses } = await (await page.request.get(`${journeyStack().fakeProviderOrigin}/__stats`)).json();
+    const { responses } = await (await read(page, `${journeyStack().fakeProviderOrigin}/__stats`)).json();
     expect(responses["brief.files"]).toBe(1);
     expect(responses["strategy.competitors+attachedFiles"]).toBe(1);
     // Competitor research costs its usual 2 credits; reading the file adds nothing.
@@ -427,7 +428,7 @@ test("a dictated prompt with an attached file starts competitor research without
     // The chip left the reply box, and the typed message was sent after the reading.
     await expect(reply.getByRole("list", { name: "Attached files", exact: true })).toHaveCount(0);
     await expect(reply.getByRole("textbox")).toHaveValue("", { timeout: GENERATION });
-    const { responses } = await (await page.request.get(`${journeyStack().fakeProviderOrigin}/__stats`)).json();
+    const { responses } = await (await read(page, `${journeyStack().fakeProviderOrigin}/__stats`)).json();
     // One reading on the first research run, one for the file added here.
     expect(responses["brief.files"]).toBe(2);
   });
@@ -450,7 +451,7 @@ test("a picture from the Library is attached to a new brand and read with it", a
   await form.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/sign-in/u);
   const stats = async () =>
-    ((await (await page.request.get(`${journeyStack().fakeProviderOrigin}/__stats`)).json()).responses as Record<
+    ((await (await read(page, `${journeyStack().fakeProviderOrigin}/__stats`)).json()).responses as Record<
       string,
       number
     >) ?? {};

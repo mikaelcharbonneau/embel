@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import pg from "pg";
 import sharp from "sharp";
 import { captureUiEvidence } from "../e2e/ui-evidence";
+import { read } from "./requests";
 import { journeyStack } from "./stack.mjs";
 
 // The admin area against the real local stack: the admin list in the database, a real
@@ -46,7 +47,7 @@ test("only a listed admin opens the admin area; an uploaded logo reaches the gal
     await expect(page).not.toHaveURL(/sign-in/u);
     await page.goto("/admin");
     await expect(page.getByText("This page is not available to this account")).toBeVisible();
-    expect((await page.request.get("/api/admin/inspiration")).status()).toBe(404);
+    expect((await read(page, "/api/admin/inspiration")).status()).toBe(404);
   });
 
   await test.step("listed as an admin: the page opens with the whole catalog", async () => {
@@ -79,7 +80,7 @@ test("only a listed admin opens the admin area; an uploaded logo reaches the gal
     await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(480);
     const source = await image.getAttribute("src");
     expect(source).toMatch(/^\/inspiration\/uploads\/[a-f0-9]{64}-small\.webp$/u);
-    const served = await page.request.get(source!);
+    const served = await read(page, source!);
     expect(served.headers()["content-type"]).toBe("image/webp");
     expect(served.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
     return source!.slice("/inspiration/uploads/".length, -"-small.webp".length);
@@ -95,7 +96,7 @@ test("only a listed admin opens the admin area; an uploaded logo reaches the gal
       ),
     );
     expect(rows.rows).toEqual([{ brand: name, kind: "logo", uploaded: true, hidden: false }]);
-    const state = await (await page.request.get("/api/admin/inspiration")).json();
+    const state = await (await read(page, "/api/admin/inspiration")).json();
     expect(state.catalog.added.some((entry: { brand: string }) => entry.brand === name)).toBe(true);
   });
 

@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
 import { captureUiEvidence } from "../e2e/ui-evidence";
 import { createJourneyAccount } from "./prepare.mjs";
+import { read } from "./requests";
 import { journeyStack } from "./stack.mjs";
 
 // Two people in one workspace (docs/workspaces.md): the owner invites a second account by email, the
@@ -34,7 +35,7 @@ async function signIn(page: Page, email: string, password: string) {
   await expect(page).not.toHaveURL(/sign-in/u);
 }
 async function creditBalance(page: Page): Promise<number> {
-  const response = await page.request.get("/api/credits");
+  const response = await read(page, "/api/credits");
   expect(response.status()).toBe(200);
   const balance = (await response.json()).credits?.balance;
   expect(typeof balance).toBe("number");

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
 import { createJourneyAccount } from "./prepare.mjs";
+import { read } from "./requests";
 import { journeyStack } from "./stack.mjs";
 
 // What happens when things go wrong on the way into a brand, in a real browser against this checkout's local
@@ -51,7 +52,7 @@ async function signIn(page: Page, email: string, password: string) {
   await expect(page).not.toHaveURL(/sign-in/u);
 }
 async function creditBalance(page: Page): Promise<number> {
-  const response = await page.request.get("/api/credits");
+  const response = await read(page, "/api/credits");
   expect(response.status()).toBe(200);
   const balance = (await response.json()).credits?.balance;
   expect(typeof balance).toBe("number");
@@ -100,7 +101,7 @@ test("a new person creates an account, confirms it by email and starts with the 
     await form.getByRole("button", { name: "Create account", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Check your email", exact: true })).toBeVisible();
     // Not signed in before the email is confirmed.
-    expect((await page.request.get("/api/credits")).status()).toBe(401);
+    expect((await read(page, "/api/credits")).status()).toBe(401);
   });
 
   await test.step("the confirmation link in the email confirms the account", async () => {
@@ -128,7 +129,7 @@ test("a new person creates an account, confirms it by email and starts with the 
 
   await test.step("the confirmed account signs in and has the Free plan's credits", async () => {
     // The confirmation may already have signed this browser in; signing in again is harmless either way.
-    if ((await page.request.get("/api/credits")).status() !== 200) await signIn(page, email, password);
+    if ((await read(page, "/api/credits")).status() !== 200) await signIn(page, email, password);
     expect(await creditBalance(page)).toBe(FREE_CREDITS);
     await page.goto("/");
     await expect(page.getByRole("textbox", { name: "Your prompt", exact: true })).toBeVisible();

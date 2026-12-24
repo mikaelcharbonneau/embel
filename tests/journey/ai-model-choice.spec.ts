@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
 import { createJourneyAccount } from "./prepare.mjs";
+import { read } from "./requests";
 import { journeyStack } from "./stack.mjs";
 
 // Choosing the AI model that answers (docs/ai-models.md), in a real browser against this checkout's local stack.
@@ -38,7 +39,7 @@ async function served(key: string): Promise<number> {
   return responses[key] ?? 0;
 }
 async function creditBalance(page: Page): Promise<number> {
-  const response = await page.request.get("/api/credits");
+  const response = await read(page, "/api/credits");
   expect(response.status()).toBe(200);
   return (await response.json()).credits.balance;
 }
