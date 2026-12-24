@@ -77,7 +77,12 @@ export function Hero() {
 
       <div className={s.request}>
         <div className={s.sentence} role="group" aria-label="Your idea in a sentence">
-          I’m starting {menu("business")} for {menu("audience")} and it should feel {menu("feel")}.
+          <div>
+            I’m starting {menu("business")} for {menu("audience")} and it should feel {menu("feel")}.
+          </div>
+          {entrance.map((each) => (
+            <Room key={each.business} idea={each} />
+          ))}
         </div>
         <div className={s.go}>
           <StartFree
@@ -120,6 +125,17 @@ export function Hero() {
           : ""}
       </p>
     </section>
+  );
+}
+
+/** An invisible copy of a sentence. The entrance's three lie under the real one, so that the block is as tall as the
+ * longest from the start, and the button below never moves while the outfits change. */
+function Room({ idea }: { idea: Idea }) {
+  return (
+    <div className={s.room} aria-hidden="true">
+      I’m starting <span className={s.word}>{idea.business}</span> for <span className={s.word}>{idea.audience}</span>{" "}
+      and it should feel <span className={s.word}>{idea.feel}</span>.
+    </div>
   );
 }
 

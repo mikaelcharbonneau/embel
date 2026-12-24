@@ -49,17 +49,26 @@
 }
 
 .sentence {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   font-family: var(--hanken);
   font-size: clamp(27px, min(3.1vw, 4.6svh), 48px);
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.24;
 }
+.sentence > div {
+  grid-area: 1 / 1;
+}
+.room {
+  visibility: hidden;
+}
 .slot {
   position: relative;
   display: inline;
 }
 .word {
+  display: inline-block;
   max-width: 100%;
   padding: 0 0.6em 0 0;
   border: 0;
