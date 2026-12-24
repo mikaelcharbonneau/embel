@@ -33,8 +33,8 @@ alterations, care labels, a fitting room.
   them. Any other words undress the page: white, and Arial. A sentence the visitor changed is kept in their browser
   (`carry-idea.ts`, the same draft Home uses) and is waiting on Home after they sign up. Nothing is sent before that.
 - The Names section uses the app's own name styles (`naming/name-style.tsx`), so a typed name looks as it would in Embel.
-- Motion: the first screen changes three times, once every 1.2 seconds, then rests. Its sentence keeps room for the
-  longest of the three, so the button and the picture never move meanwhile. The five job cards get dressed once.
+- Motion: the first screen changes three times, once every 1.2 seconds, then rests. Its sentence always has the same four
+  lines and room for the longest of the three, so nothing around the words moves. The five job cards get dressed once.
   Both stop for reduced motion; the first also stops as soon as the visitor touches the page or scrolls away.
 
 ## The pictures
@@ -55,3 +55,6 @@ with `src/features/brand-assets`). `design-assets/tools/landing-images.mjs` prep
 - Check the three invented names against real companies.
 - Two of Kestrel's boards ("Precision at altitude" and "Confident enterprise") show AI-made people. The November image
   audit preferred boards without faces for Home; decide whether that also holds here.
+- The root layout loads the app shell's code on this page too, although nothing of it shows. A root layout of its own
+  would make the page lighter.
+- Look at it in Safari and on real phones; so far it has only been checked in Chrome, at phone sizes.

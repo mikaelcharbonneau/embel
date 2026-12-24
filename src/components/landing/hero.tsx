@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { carryIdea } from "./carry-idea";
 import { changeIdea, firstIdea, ideaFor, ideaText, lookFor, optionsFor, type Idea, type IdeaPart } from "./idea";
 import { ARIAL, face, INK, looks, PAPER, undressed, wear } from "./looks";
@@ -77,11 +77,15 @@ export function Hero() {
 
       <div className={s.request}>
         <div className={s.sentence} role="group" aria-label="Your idea in a sentence">
-          <div>
-            I’m starting {menu("business")} for {menu("audience")} and it should feel {menu("feel")}.
-          </div>
+          <div>{sentence(menu)}</div>
+          {/* The entrance's three sentences lie invisibly under the real one, so that the block is as tall as the longest
+              from the start and the button below never moves while the outfits change. */}
           {entrance.map((each) => (
-            <Room key={each.business} idea={each} />
+            <div key={each.business} className={s.room} aria-hidden="true">
+              {sentence((part) => (
+                <span className={s.word}>{each[part]}</span>
+              ))}
+            </div>
           ))}
         </div>
         <div className={s.go}>
@@ -128,16 +132,18 @@ export function Hero() {
   );
 }
 
-/** An invisible copy of a sentence. The entrance's three lie under the real one, so that the block is as tall as the
- * longest from the start, and the button below never moves while the outfits change. */
-function Room({ idea }: { idea: Idea }) {
-  return (
-    <div className={s.room} aria-hidden="true">
-      I’m starting <span className={s.word}>{idea.business}</span> for <span className={s.word}>{idea.audience}</span>{" "}
-      and it should feel <span className={s.word}>{idea.feel}</span>.
-    </div>
-  );
-}
+/** Always the same four lines, so that only the words change when the sentence does. */
+const sentence = (word: (part: IdeaPart) => ReactNode) => (
+  <>
+    I’m starting
+    <br />
+    {word("business")} for
+    <br />
+    {word("audience")}
+    <br />
+    and it should feel {word("feel")}.
+  </>
+);
 
 /** The label, large: the one place that says how to read the small ones further down. */
 function BigLabel({ idea }: { idea: Idea }) {
