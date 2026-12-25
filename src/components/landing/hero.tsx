@@ -110,7 +110,7 @@ export function Hero() {
             look={look}
             eager
             className={s.board}
-            sizes="(min-width: 1120px) min(calc(50vw - 100px), calc(100svh - 240px)), 100vw"
+            sizes="(min-width: 1120px) min(calc(50vw - 100px), max(calc(100svh - 276px), 360px)), (min-width: 900px) calc(50vw - 12px), 100vw"
           />
         ) : (
           <div className={s.nothing}>
@@ -182,7 +182,7 @@ function BigLabel({ idea }: { idea: Idea }) {
           <span style={{ fontFamily: face(look.body) }}>{look.body}</span>
         </p>
       )}
-      <p className={s.how}>Each section of this page wears a look made with Embel. Its label says which.</p>
+      <p className={s.how}>Each section wears a look made with Embel.</p>
     </div>
   );
 }

@@ -1,13 +1,13 @@
 /* The first screen: the headline and the sentence on the left, what that sentence became on the right. The board is a
-   square as tall as the screen allows; the big label takes what is left under it. */
+   square as tall as the screen allows with 252 px for the big label under it, which is what the label's text needs. */
 .hero {
-  --board: min(calc(50vw - 100px), calc(100svh - 250px));
+  --board: min(calc(50vw - 100px), max(calc(100svh - 276px), 360px));
   position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr) var(--board);
   gap: var(--gap);
-  min-height: max(calc(100svh - var(--gap) * 2), 740px);
+  min-height: max(calc(100svh - var(--gap) * 2), 620px);
   color: var(--ink);
 }
 .title {
@@ -33,8 +33,7 @@
 }
 .label {
   grid-area: 1 / 2 / 3 / 3;
-  align-self: end;
-  height: calc(100% - var(--board) - var(--gap));
+  margin-top: calc(var(--board) + var(--gap));
 }
 
 .headline.headline {
@@ -248,7 +247,7 @@
   line-height: 1.25;
 }
 .labelName strong {
-  font-size: clamp(24px, 2.2vw, 32px);
+  font-size: min(calc(var(--board) * 0.058), 32px);
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -256,7 +255,7 @@
   display: grid;
   grid-area: 1 / 2;
   justify-items: end;
-  font-size: 22px;
+  font-size: min(calc(var(--board) * 0.045), 22px);
   line-height: 1.3;
 }
 .colors {
@@ -302,8 +301,14 @@
 }
 @media (max-width: 1119px) {
   .hero {
-    --board: min(calc(50vw - 12px), calc(100svh - 320px));
-    min-height: max(calc(100svh - 68px), 680px);
+    --board: min(calc(50vw - 12px), max(calc(100svh - 328px), 360px));
+    min-height: max(calc(100svh - 68px), 620px);
+  }
+}
+/* An upright tablet has more height than this screen has to say. */
+@media (min-width: 900px) and (orientation: portrait) {
+  .hero {
+    min-height: calc(var(--board) + 400px);
   }
 }
 @media (max-width: 899px) {
@@ -321,6 +326,7 @@
     align-self: auto;
     width: auto;
     height: auto;
+    margin-top: 0;
   }
   .result {
     aspect-ratio: 1;
@@ -345,6 +351,12 @@
   }
   .label {
     padding: 24px 36px;
+  }
+  .labelName strong {
+    font-size: 24px;
+  }
+  .letters {
+    font-size: 22px;
   }
   .label::before {
     left: 14px;
