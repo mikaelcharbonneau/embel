@@ -58,25 +58,28 @@
   overflow: hidden;
   background: var(--panel);
   color: var(--ink);
+  container-type: inline-size;
 }
 .picture picture {
   display: contents;
 }
 
-/* 1. A question */
+/* 1. A question, sized by its picture, so that it looks the same on a small laptop and on a wide screen. The answers
+   run 40 px past the edge, which cuts them; what they say stays in view. */
 .question {
   display: grid;
-  align-content: start;
-  gap: 16px;
-  width: 128%;
-  padding: 48px 0 0 48px;
-  font-size: 25px;
+  grid-template-rows: auto repeat(3, minmax(0, 1fr));
+  gap: 0.64em;
+  height: 100%;
+  margin-right: -40px;
+  padding: 1.9em 0 1.9em 1.9em;
+  font-size: clamp(15px, 3.4cqi, 25px);
   line-height: 1.3;
 }
 .question > p {
   max-width: 11em;
-  margin-bottom: 12px;
-  font-size: clamp(34px, 3.4vw, 50px);
+  margin-bottom: 0.25em;
+  font-size: 2em;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.08;
@@ -84,9 +87,8 @@
 .answer {
   display: flex;
   align-items: center;
-  gap: 26px;
-  min-height: 132px;
-  padding: 22px 34px;
+  gap: 1.04em;
+  padding: 0 68px 0 1.36em;
   border: 3px solid #cfcfc8;
   background: #fff;
 }
@@ -97,17 +99,17 @@
 }
 .answer i {
   flex: none;
-  width: 44px;
-  height: 44px;
-  border: 4px solid currentColor;
+  width: 1.76em;
+  height: 1.76em;
+  border: 0.16em solid currentColor;
   border-radius: 50%;
 }
 .answer[data-on] i {
-  border-width: 14px;
+  border-width: 0.56em;
 }
 .answer b {
   display: block;
-  font-size: 34px;
+  font-size: 1.36em;
   font-weight: 600;
   letter-spacing: -0.015em;
 }
@@ -216,25 +218,6 @@
   .body > p {
     padding-left: 32px;
   }
-  .question {
-    padding: 32px 0 0 28px;
-    font-size: 18px;
-  }
-  .answer {
-    gap: 16px;
-    min-height: 104px;
-    padding: 16px 20px;
-  }
-  .answer i {
-    width: 34px;
-    height: 34px;
-  }
-  .answer[data-on] i {
-    border-width: 11px;
-  }
-  .answer b {
-    font-size: 25px;
-  }
   .logos li {
     padding: 18px;
   }
@@ -271,8 +254,10 @@
     aspect-ratio: auto;
   }
   .question {
+    grid-template-rows: none;
     gap: 8px;
-    width: auto;
+    height: auto;
+    margin-right: 0;
     padding: 24px 20px 20px;
     font-size: 16px;
   }
@@ -286,14 +271,6 @@
     padding: 12px 16px;
     border-width: 2px;
   }
-  .answer i {
-    width: 28px;
-    height: 28px;
-    border-width: 3px;
-  }
-  .answer[data-on] i {
-    border-width: 9px;
-  }
   .answer b {
     font-size: 20px;
   }
@@ -302,7 +279,7 @@
   }
   .voiceTile {
     padding: 16px;
-    font-size: 23px;
+    font-size: clamp(18px, 6vw, 23px);
   }
   .logos li {
     padding: 14px;

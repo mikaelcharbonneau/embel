@@ -390,7 +390,7 @@
   .quiet:where(.quiet) {
     padding: 104px 20px;
   }
-  .quiet:has(> .label) {
+  .quiet:where(:has(> .label)) {
     padding-top: 164px;
   }
   .quiet > .label {

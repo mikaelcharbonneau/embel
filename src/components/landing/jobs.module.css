@@ -5,7 +5,7 @@
   --face: Arial, Helvetica, sans-serif;
   --field-soft: #767672;
 }
-.intro {
+.intro.intro {
   background: var(--base);
 }
 .intro > header {

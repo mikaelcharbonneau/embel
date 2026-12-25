@@ -37,7 +37,7 @@
   height: calc(100% - var(--board) - var(--gap));
 }
 
-.headline {
+.headline.headline {
   font-size: clamp(42px, min(5vw, 7.8svh), 100px);
 }
 .headline > span {
@@ -189,7 +189,7 @@
   align-items: center;
   gap: 14px 24px;
 }
-.start {
+.start.start {
   --start: var(--panel-text);
   --start-text: var(--panel);
   --start-circle: var(--panel);
@@ -330,7 +330,7 @@
   .title {
     padding: 28px 20px 32px;
   }
-  .headline {
+  .headline.headline {
     font-size: clamp(42px, 12.4vw, 60px);
   }
   .lead {
