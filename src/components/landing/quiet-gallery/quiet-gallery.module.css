@@ -568,11 +568,11 @@ body:has(.landing) {
   padding: 0 var(--margin);
 }
 
-.plans [data-plan="free"] {
+.plans [data-plan="free"] .photo {
   width: 60%;
 }
 
-.plans [data-plan="pro"] {
+.plans [data-plan="pro"] .photo {
   width: 80%;
 }
 
@@ -892,16 +892,21 @@ body:has(.landing) {
     grid-row: 2;
   }
 
+  /* The picture and the five lines under it share their rows, so prices and buttons stay level when a line wraps. */
   .plans {
-    grid-template-rows: auto auto;
+    grid-template-rows: repeat(6, auto);
     row-gap: 0;
   }
 
   .plans li[data-plan] {
     display: grid;
     grid-template-rows: subgrid;
-    grid-row: 1 / span 2;
-    width: auto;
+    grid-row: 1 / span 6;
+  }
+
+  .planWords {
+    grid-template-rows: subgrid;
+    grid-row: 2 / span 5;
   }
 
   .plans [data-plan="free"] {
@@ -916,12 +921,13 @@ body:has(.landing) {
     grid-column: 8 / span 5;
   }
 
-  .plans .photo {
+  .plans li[data-plan] .photo {
+    width: 100%;
     height: 100%;
     object-fit: cover;
   }
 
-  .plans [data-plan="studio"] .photo {
+  .plans li[data-plan="studio"] .photo {
     height: auto;
     aspect-ratio: 1.185;
   }

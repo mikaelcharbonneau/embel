@@ -64,16 +64,16 @@ Names, slogans, logos, directions and files are what Embel gave back, not edited
 | An app that reads recipes aloud while you cook. | Whisken | You cook. We'll read. |
 | A small bookshop that only opens at night. | Nightshelf | A quieter kind of night out. |
 
-- `app-*`: the app itself with the Quettle brand, captured at each step the first time it was reached.
+- `app-*`: the app itself with the Quettle brand, as each of the four steps first shows it.
 - `quettle-board`, `regrind-direction-*`: the brand board from the downloaded files, and the three directions as generated.
 - The photographs are staged and the page says so. They were made for it with the app's own image model
-  (`gpt-image-2.6-sunburst`, high quality) from the real logo files: one object, a set of two colors, soft light from one side.
+  (`gpt-image-2.6-sunburst`, high quality) from the real logo files: one object, a two-color set, soft light from one side.
 - `plan-*`: one book for each whole brand a month a plan's credits cover (1, 7 and 26, counted). New credits need new pictures.
 
 **The comparison was run once.** On the same day, "Make a brand for this idea: A tea for people who sleep badly." went to
-`chat-latest`, the model behind ChatGPT, through OpenAI's API with no other instructions. The first reply is in
-`chat-reply-text.ts`, whole. It has an idea of its own called "Tomorrow Can Wait", the same words as Quettle's slogan; that is
-chance, and it stays. When the page is updated, ask again and replace the reply with its date.
+OpenAI's `chat-latest` (its changelog: the latest model in ChatGPT) through the API, with no other instructions. The first
+reply is in `chat-reply-text.ts`, whole. It has an idea of its own called "Tomorrow Can Wait", the same words as Quettle's
+slogan; that is chance, and it stays. When the page is updated, ask again and replace the reply with its date.
 
 ## Before it becomes the public page
 
