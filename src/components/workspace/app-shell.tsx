@@ -57,11 +57,13 @@ const primary: NavItem[] = [
 ];
 
 export function AppShell({ children, auth }: { children: React.ReactNode; auth: React.ReactNode }) {
+  // Landing pages stand outside the app: no sidebar, and the window itself scrolls.
+  const [firstSegment] = useSelectedLayoutSegments();
   return (
     <AccountSessionProvider>
       <AccountProfileProvider>
         <ToastProvider>
-          <WorkspaceShell>{children}</WorkspaceShell>
+          {firstSegment === "landing" ? children : <WorkspaceShell>{children}</WorkspaceShell>}
           {auth}
         </ToastProvider>
       </AccountProfileProvider>

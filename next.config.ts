@@ -72,6 +72,8 @@ const logoRuntimeFiles = [
 const nextConfig: NextConfig = {
   // The development badge otherwise covers the floating composer's grip on phones.
   devIndicators: false,
+  // 75 is the default. The photographs of soft light on the landing page need 95 (docs/landing-quiet-gallery.md).
+  images: { qualities: [75, 95] },
   // Confirmation callbacks carry a one-time sign-in code in the query string.
   logging: { incomingRequests: { ignore: [/^\/auth\/callback(?:[/?]|$)/] } },
   serverExternalPackages: [

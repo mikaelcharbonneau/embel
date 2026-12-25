@@ -1,0 +1,969 @@
+/*
+ * The public landing page (docs/landing-quiet-gallery.md): black on white, one typeface, square corners, no cards, and only
+ * space between sections. The pictures bring all the color. Below 800 px the page is one column; from there the
+ * pieces sit on twelve columns, each placed by hand.
+ */
+.landing {
+  --ink: #111;
+  --quiet: #6b6b6b;
+  --panel: #f3f3f3;
+  --margin: 20px;
+  --gutter: 16px;
+  /* Above and below every section heading. */
+  --space: 72px;
+
+  overflow-x: clip;
+  background: #fff;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The white runs on past the ends of the page, where the app's own canvas is grey. */
+body:has(.landing) {
+  background: #fff;
+}
+
+.landing h1,
+.landing h2,
+.stepWords h3,
+.large {
+  font-family: inherit;
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 38px;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.landing p {
+  text-wrap: pretty;
+}
+
+.landing strong {
+  font-weight: 600;
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ---------- Links and buttons: words, and an arrow for buttons. They change color and nothing moves. ---------- */
+
+.landing a,
+.landing button {
+  transition: color 150ms ease;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 2px;
+  border-bottom: 1.5px solid currentColor;
+}
+
+.inlineLink {
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .landing a:hover,
+  .landing button:hover {
+    color: var(--quiet);
+  }
+
+  .tabs button:hover {
+    color: var(--ink);
+  }
+}
+
+.landing a:active,
+.landing button:active {
+  color: var(--quiet);
+}
+
+/* ---------- Header: a line of words on the page. It scrolls away. ---------- */
+
+.header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  min-height: 72px;
+  padding: env(safe-area-inset-top) var(--margin) 0;
+}
+
+.header nav {
+  display: none;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.ways {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.ways > a:first-child {
+  padding-block: 8px;
+}
+
+/* A list set as a sentence: words with commas between them. */
+.sentence {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.3em;
+}
+
+.sentence a {
+  display: inline-block;
+  padding-block: 8px;
+}
+
+.sentence li:not(:last-child)::after {
+  content: ",";
+}
+
+/* ---------- The opening and the closing: a headline, a line and the field ---------- */
+
+.opening {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding: 0 var(--margin);
+  text-align: center;
+}
+
+.hero .opening {
+  padding-top: 48px;
+}
+
+.opening > p {
+  margin-top: 12px;
+  color: var(--quiet);
+}
+
+.field {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: min(640px, 100%);
+  height: 64px;
+  margin-top: 36px;
+  border: 1.5px solid var(--ink);
+}
+
+.field:has(input:focus-visible) {
+  outline: 1.5px solid var(--ink);
+}
+
+.field input {
+  /* Begin in the header and under Free lead here: the headline stays in view above the field. */
+  scroll-margin-top: 40vh;
+  flex: 1;
+  min-width: 0;
+  padding: 0 0 0 20px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.field input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+
+.field .button {
+  padding: 0 20px;
+}
+
+.fieldMessage {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  left: 0;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+/* ---------- The product on a picture ---------- */
+
+.tabs {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin: 44px 0 12px;
+}
+
+.tabs button {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--quiet);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Every tab is as wide as its bold word, so the row keeps still when the tab changes. */
+.tabs button::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  font-weight: 600;
+  visibility: hidden;
+}
+
+.stage {
+  position: relative;
+  background: #f2c95c;
+}
+
+.stage > picture > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 390 / 830;
+  object-fit: cover;
+  object-position: 50% 100%;
+}
+
+.window {
+  position: absolute;
+  top: 3.6%;
+  left: 13%;
+  width: 74%;
+  aspect-ratio: 390 / 760;
+  overflow: hidden;
+  background: #f7f7f5;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.26);
+}
+
+.window > div {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.window > div[data-open] {
+  visibility: visible;
+}
+
+.window img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+/* ---------- Sections ---------- */
+
+.section,
+.closing {
+  padding-top: var(--space);
+}
+
+.heading {
+  padding: 0 var(--margin);
+  margin-bottom: var(--space);
+  text-align: center;
+}
+
+.heading p {
+  max-width: 560px;
+  margin: 12px auto 0;
+  color: var(--quiet);
+}
+
+/* ---------- Examples: large results, each with the request under it ---------- */
+
+.gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 56px;
+  padding: 0 var(--margin);
+}
+
+.gallery figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.gallery figcaption span {
+  color: var(--quiet);
+}
+
+.gallery [data-piece="patch"],
+.gallery [data-piece="nightshelf"] {
+  margin-left: 22%;
+}
+
+.gallery [data-piece="regrind"] {
+  margin-right: 22%;
+}
+
+.gallery [data-piece="dimble"] {
+  margin-right: calc(var(--margin) * -1);
+}
+
+.gallery [data-piece="dimble"] figcaption {
+  padding-right: var(--margin);
+}
+
+/* ---------- How it works: one line down the page, a full screen for each step ---------- */
+
+.steps {
+  padding: 0 var(--margin);
+}
+
+.steps li {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.steps li:not(:first-child)::before {
+  content: "";
+  width: 1px;
+  height: 72px;
+  background: var(--ink);
+}
+
+.number {
+  padding: 16px 0;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.stepWords p {
+  max-width: 380px;
+  margin-top: 8px;
+}
+
+.steps .photo {
+  margin-top: 32px;
+}
+
+/* ---------- Features: pieces of the app in four sizes ---------- */
+
+.features {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 56px;
+  padding: 0 var(--margin);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 48px;
+  min-height: 380px;
+  padding: 20px;
+  background: var(--panel);
+}
+
+.lines li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--ink);
+}
+
+.lines strong {
+  font-size: clamp(26px, 2.8vw, 40px);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+
+.features [data-piece="research"] li:not([data-chosen]),
+.features [data-piece="model"] li:not([data-chosen]) {
+  color: var(--quiet);
+}
+
+/* The kept board is as tall as the two others with the space between them. All three are square. */
+.directions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 20px;
+  background: var(--panel);
+}
+
+.directions .photo:first-child {
+  grid-area: 1 / 1 / span 2 / span 2;
+}
+
+.words {
+  margin-top: 16px;
+}
+
+.words h3,
+.answers h3,
+.planWords h3 {
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.words p {
+  color: var(--quiet);
+}
+
+/* ---------- Comparison ---------- */
+
+.comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 40px;
+  padding: 0 var(--margin);
+}
+
+.request {
+  display: grid;
+  align-items: center;
+  justify-self: center;
+  width: min(640px, 100%);
+  min-height: 64px;
+  padding: 16px 20px;
+  border: 1.5px solid var(--ink);
+  text-align: center;
+}
+
+.comparison figcaption {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  margin-top: 16px;
+}
+
+.comparison figcaption span {
+  color: var(--quiet);
+}
+
+/* Both answers are cut at the same height, the board under its typefaces. Read all opens the reply. */
+.comparison .photo {
+  aspect-ratio: 0.968;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.reply {
+  height: 440px;
+  overflow: hidden;
+  padding: 20px;
+  background: var(--panel);
+  font-size: 15px;
+  line-height: 23px;
+  letter-spacing: 0;
+}
+
+.reply[data-whole] {
+  height: auto;
+}
+
+.reply > * + * {
+  margin-top: 14px;
+}
+
+.reply .replyTitle {
+  margin-top: 28px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.reply .replyTitle:first-child {
+  margin-top: 0;
+}
+
+.reply ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.reply blockquote {
+  margin: 14px 0 0;
+  padding-left: 16px;
+  border-left: 1px solid var(--quiet);
+}
+
+.reply table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.reply :is(th, td) {
+  padding: 6px 12px 6px 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+/* ---------- Pricing: one shelf, with a book for every brand a month ---------- */
+
+.plans {
+  display: grid;
+  row-gap: 56px;
+  padding: 0 var(--margin);
+}
+
+.plans [data-plan="free"] {
+  width: 60%;
+}
+
+.plans [data-plan="pro"] {
+  width: 80%;
+}
+
+.planWords {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  margin-top: 16px;
+}
+
+.planWords .large {
+  margin: 4px 0 12px;
+}
+
+.planWords small {
+  color: var(--quiet);
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.planWords .button {
+  margin-top: 16px;
+}
+
+.note {
+  padding: 56px var(--margin) 0;
+  color: var(--quiet);
+  text-align: center;
+}
+
+/* ---------- FAQ: every answer visible ---------- */
+
+.faq {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 56px;
+  padding: 0 var(--margin);
+}
+
+.answers {
+  display: grid;
+  gap: 32px var(--gutter);
+}
+
+.answers p {
+  margin-top: 4px;
+  color: var(--quiet);
+}
+
+/* ---------- Closing and footer ---------- */
+
+.closing > .photo {
+  height: 125vw;
+  margin-top: var(--space);
+  object-fit: cover;
+  object-position: 66% 50%;
+}
+
+.footer {
+  display: grid;
+  gap: 8px 24px;
+  padding: var(--space) var(--margin) 0;
+  container-type: inline-size;
+}
+
+.footer > p {
+  color: var(--quiet);
+}
+
+/*
+ * The page cuts the name: the lower quarter of the letters is hidden. In this typeface what is left of the word begins
+ * 0.074em in and is 2.58em wide, and its letters stand 0.734em tall. That sets it from margin to margin.
+ */
+.name {
+  height: 0.551em;
+  margin: 40px 0 0 -0.074em;
+  overflow-y: clip;
+  font-size: calc(100cqi / 2.58);
+  font-weight: 600;
+  line-height: 0.75;
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+}
+
+@media (min-width: 800px) {
+  .landing {
+    --margin: 32px;
+    --gutter: 24px;
+    --space: 160px;
+  }
+
+  .landing h1,
+  .landing h2,
+  .stepWords h3,
+  .large {
+    font-size: 40px;
+    line-height: 44px;
+  }
+
+  .header {
+    grid-template-columns: 1fr auto 1fr;
+  }
+
+  .header nav {
+    display: block;
+  }
+
+  .ways {
+    justify-self: end;
+  }
+
+  .hero .opening {
+    padding-top: 88px;
+  }
+
+  .tabs {
+    gap: 32px;
+    margin: 48px 0 12px;
+  }
+
+  .stage > picture > img {
+    aspect-ratio: 16 / 9;
+  }
+
+  .window {
+    top: 8.89%;
+    left: 2.2222%;
+    aspect-ratio: 16 / 10;
+  }
+
+  .gallery,
+  .features,
+  .comparison,
+  .plans,
+  .faq {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gutter);
+  }
+
+  .gallery {
+    align-items: start;
+    row-gap: 96px;
+  }
+
+  .gallery [data-piece="raft"] {
+    grid-column: 1 / span 7;
+  }
+
+  .gallery [data-piece="patch"] {
+    grid-column: 9 / span 4;
+    margin: 96px 0 0;
+  }
+
+  .gallery [data-piece="regrind"] {
+    grid-column: 2 / span 4;
+    margin: 0;
+  }
+
+  .gallery [data-piece="dimble"] {
+    grid-column: 7 / span 6;
+    margin-top: 64px;
+  }
+
+  .gallery [data-piece="whisken"] {
+    grid-column: 1 / span 6;
+  }
+
+  .gallery [data-piece="nightshelf"] {
+    grid-column: 8 / span 4;
+    margin: 96px 0 0;
+  }
+
+  /* A step fills one screen: its picture runs to the page's edge, as tall as the screen allows. */
+  .steps {
+    --tall: min(100svh - 72px, 60vw);
+
+    position: relative;
+    padding: 0;
+  }
+
+  .steps::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1px;
+    background: var(--ink);
+  }
+
+  .steps li {
+    position: relative;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 96px;
+    align-items: center;
+    min-height: calc(var(--tall) + 72px);
+  }
+
+  .steps li:not(:first-child)::before {
+    content: none;
+  }
+
+  .number {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    padding: 16px 8px;
+    background: #fff;
+    transform: translate(-50%, -50%);
+  }
+
+  .steps li > :is(.stepWords, .photo) {
+    grid-row: 1;
+    margin: 0;
+  }
+
+  .stepWords {
+    padding-inline: 24px;
+  }
+
+  .steps .photo {
+    justify-self: start;
+    max-width: calc(var(--tall) * 1.05);
+    height: var(--tall);
+    object-fit: cover;
+    object-position: 50% 70%;
+  }
+
+  .steps li:nth-child(even) > .photo {
+    justify-self: end;
+  }
+
+  .steps li:nth-child(odd) > .stepWords,
+  .steps li:nth-child(even) > .photo {
+    grid-column: 2;
+  }
+
+  .stepWords p {
+    margin-top: 12px;
+  }
+
+  .features {
+    align-items: start;
+    row-gap: 96px;
+  }
+
+  .features [data-piece="research"] {
+    grid-column: 1 / span 7;
+  }
+
+  .features [data-piece="names"] {
+    grid-column: 8 / span 5;
+    margin-top: 64px;
+  }
+
+  .features [data-piece="model"] {
+    grid-column: 1 / span 5;
+    margin-top: 64px;
+  }
+
+  .features [data-piece="directions"] {
+    grid-column: 6 / span 7;
+  }
+
+  .panel {
+    min-height: auto;
+    padding: 32px;
+  }
+
+  .features [data-piece="research"] .panel {
+    aspect-ratio: 3 / 2;
+  }
+
+  .features :is([data-piece="names"], [data-piece="model"]) .panel {
+    aspect-ratio: 559 / 529;
+  }
+
+  .directions {
+    gap: 24px;
+    padding: 32px;
+  }
+
+  .comparison {
+    align-items: start;
+    row-gap: 0;
+  }
+
+  .request {
+    grid-column: 1 / -1;
+    margin-bottom: 96px;
+  }
+
+  .comparison figure {
+    display: grid;
+    grid-row: 2 / span 2;
+    grid-template-rows: subgrid;
+  }
+
+  .comparison figure:nth-of-type(1) {
+    grid-column: 1 / span 5;
+  }
+
+  .comparison figure:nth-of-type(2) {
+    grid-column: 7 / span 6;
+  }
+
+  .reply {
+    height: 0;
+    min-height: 100%;
+    padding: 32px;
+  }
+
+  /* Opened, the reply runs on and the board keeps its place and its caption. */
+  .comparison:has(.reply[data-whole]) figure {
+    display: block;
+    grid-row: 2;
+  }
+
+  .plans {
+    grid-template-rows: auto auto;
+    row-gap: 0;
+  }
+
+  .plans li[data-plan] {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: 1 / span 2;
+    width: auto;
+  }
+
+  .plans [data-plan="free"] {
+    grid-column: 1 / span 3;
+  }
+
+  .plans [data-plan="pro"] {
+    grid-column: 4 / span 4;
+  }
+
+  .plans [data-plan="studio"] {
+    grid-column: 8 / span 5;
+  }
+
+  .plans .photo {
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .plans [data-plan="studio"] .photo {
+    height: auto;
+    aspect-ratio: 1.185;
+  }
+
+  .note {
+    padding-top: 96px;
+  }
+
+  .faq {
+    align-items: start;
+  }
+
+  .faq > .photo {
+    grid-column: 1 / span 5;
+    width: calc(100% + var(--margin));
+    max-width: none;
+    margin-left: calc(var(--margin) * -1);
+  }
+
+  .answers {
+    grid-column: 7 / span 6;
+  }
+
+  .closing > .photo {
+    height: auto;
+  }
+
+  .footer {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+
+  .name {
+    grid-column: 1 / -1;
+    margin-top: 72px;
+  }
+}
+
+/* A tablet held upright has room for one column of answers beside the picture. */
+@media (min-width: 1000px) {
+  .answers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px var(--gutter);
+  }
+}
