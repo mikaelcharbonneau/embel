@@ -1,8 +1,8 @@
 # Landing page, version "Quiet gallery"
 
-One of five versions of the public landing page that the owner asked to compare (December 24, 2026), and the one that
-follows the owner's own picks. It is at `/landing/quiet-gallery`; nothing in the app links to it, search engines are
-asked to leave it out, and Home at `/` is unchanged.
+The public landing page that follows the owner's own picks (December 24, 2026). It was one of five versions to compare;
+the pull requests of the other four were closed that evening. It is at `/landing/quiet-gallery`; nothing in the app links
+to it, search engines are asked to leave it out, and Home at `/` is unchanged.
 
 ## The idea
 
@@ -82,5 +82,7 @@ slogan; that is chance, and it stays. When the page is updated, ask again and re
 - **AI models.** "Your choice of AI" shows the two models that are switched on (`docs/ai-models.md`). Change it with them.
 - **The app's look.** The four screens show the app of December 24. Capture them again after a redesign.
 - **The front page.** To show the page at `/` to people who aren't signed in, rewrite `/` in `src/proxy.ts` when a request
-  has no Supabase session cookie, and remove `robots` from the page's metadata.
+  has no Supabase session cookie.
+- **Search engines.** The root layout asks them to leave out every page, so removing `robots` from this page isn't enough:
+  set it to `{ index: true, follow: true }`, and add the page's one address as `alternates.canonical`.
 - Not looked at in Safari or Firefox, or on a real phone.

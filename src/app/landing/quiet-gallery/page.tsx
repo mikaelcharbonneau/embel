@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: hero.text,
   openGraph: { type: "website", siteName: "Embel", title, description: hero.text },
   twitter: { card: "summary_large_image", title, description: hero.text },
-  // One of several versions to compare, so search engines leave it out.
+  // Not the front page yet, so search engines leave it out.
   robots: { index: false },
 };
 
