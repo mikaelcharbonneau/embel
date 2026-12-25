@@ -58,6 +58,8 @@ the document.
   close, pressed colours, how to check that an animation can be interrupted.
 - [worst-case-text.md](worst-case-text.md): what the app does with the longest and oddest text it accepts (160-character
   names, one 50-letter word, counts of one): the limits, the seven rules, what broke and was fixed, how to check again.
+- [landing-quiet-gallery.md](landing-quiet-gallery.md): the "Quiet gallery" version of the landing page, from the owner's own
+  picks: how it works, which pictures are real Embel results, and what to check before it goes public.
 - [custom-styles.md](custom-styles.md): saving custom styles (tables, access, routes, saving as you go) and the Unsplash stock search.
 
 ## Accounts and data

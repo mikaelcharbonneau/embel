@@ -39,7 +39,7 @@ import {
 /** The one place the layout changes, here for the pictures and in quiet-gallery.module.css for the rest. */
 const NARROW = "(max-width: 799.98px)";
 
-/** The landing page built from Mikaël's own picks (docs/landing-quiet-gallery.md). */
+/** The landing page built from the owner's own picks (docs/landing-quiet-gallery.md). */
 export function QuietGalleryPage({ font }: { font: string }) {
   return (
     <IdeaProvider>
